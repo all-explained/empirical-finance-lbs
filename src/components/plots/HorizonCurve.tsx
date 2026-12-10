@@ -263,7 +263,7 @@ function SpreadHorizonCurve() {
             { value: 'excessReturn', label: 'excess return' },
           ]} />
           <Slider label="Maturity $n$ for the band" value={n} min={SPREAD_MATURITIES[0]} max={SPREAD_MATURITIES[SPREAD_MATURITIES.length - 1]} onChange={setN} format={(v) => `${v} years`} />
-          <Button onClick={draw} disabled={!rows}>Draw samples where the hypothesis holds</Button>
+          <Button onClick={draw} disabled={!rows}>Draw samples under the hypothesis</Button>
         </>
       }
       readout={
@@ -272,7 +272,7 @@ function SpreadHorizonCurve() {
           <p style={{ margin: '0 0 0.5rem' }}>
             <span style={{ color: 'var(--c-data)' }}>● slope ±2 s.e.</span> ·{' '}
             <span>– – hypothesis</span>
-            {shown && <> · <span style={{ color: 'var(--c-prob)' }}>▮ 90% of samples</span></>}
+            {shown && <> · <span style={{ color: 'var(--c-prob)' }}>▮ band</span></>}
           </p>
           <dl className="readout-grid">
             <dt><RichText>{`${text.slope}, $n = ${n}$`}</RichText></dt>
