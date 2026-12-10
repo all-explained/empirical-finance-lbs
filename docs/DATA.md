@@ -1,6 +1,6 @@
 # Public data
 
-These twenty datasets are small teaching extracts of public source files. They keep source units.
+These twenty-two datasets are small teaching extracts of public source files. They keep source units.
 Public access does not imply an open licence. The site's code and content licences do not cover third-party data.
 
 1. Install Node dependencies: `npm ci`.
@@ -10,7 +10,7 @@ Public access does not imply an open licence. The site's code and content licenc
 5. Check the results: `npm test && npm run build`.
 
 The script also needs `curl`, included with macOS. It runs from the repository root.
-Raw files stay in the ignored `data-raw/` directory. A normal run reuses this cache and rewrites all twenty outputs.
+Raw files stay in the ignored `data-raw/` directory. A normal run reuses this cache and rewrites all twenty-two outputs.
 A fresh checkout downloads all sources without API keys. A failed download exits with an error.
 Remove its raw cache file, or use `--refresh`, to try a source again.
 The script validates all datasets and their sizes before replacing any JSON file.
@@ -22,6 +22,7 @@ Coverage below describes the checked-in extract retrieved on 2026-10-22 (`fred-c
 The four French 2×3 and daily extracts were retrieved on 2026-10-24.
 The French 30-industry extract was retrieved on 2026-11-01.
 The annual consumption extract was retrieved on 2026-11-02.
+The macro and debt extracts (`fred-macro-monthly`, `fred-debt-gdp-annual`) were retrieved on 2026-11-20.
 Dates identify observation periods, not publication dates. Historical values can change after a source revision.
 The source links provide the files or their download pages. Terms links give the available source notices.
 
@@ -45,6 +46,8 @@ The source links provide the files or their download pages. Terms links give the
 | `fred-consumption-quarterly` | [FRED public CSV](https://fred.stlouisfed.org/graph/fredgraph.csv?id=PCNDGC96,PCESVC96,B230RC0Q173SBEA) | U.S. government BEA data; cite BEA and FRED. [BEA policy](https://www.bea.gov/about/policies-and-information), [FRED terms](https://fred.stlouisfed.org/legal/). | U.S. Bureau of Economic Analysis, NIPA; retrieved from FRED, Federal Reserve Bank of St. Louis. | 2007-Q1–2026-Q2 |
 | `fred-consumption-annual` | [FRED public CSV](https://fred.stlouisfed.org/graph/fredgraph.csv?id=PCNDA,PCESVA,DNDGRG3A086NBEA,DSERRG3A086NBEA,B230RC0A052NBEA) | U.S. government BEA data; cite BEA and FRED. [BEA policy](https://www.bea.gov/about/policies-and-information), [FRED terms](https://fred.stlouisfed.org/legal/). | U.S. Bureau of Economic Analysis, NIPA; retrieved from FRED, Federal Reserve Bank of St. Louis. | 1929–2025, complete years only |
 | `fred-cay-quarterly` | [FRED public CSV](https://fred.stlouisfed.org/graph/fredgraph.csv?id=PCND,PCESV,DNDGRG3Q086SBEA,DSERRG3Q086SBEA,TNWBSHNO,COE,A577RC1Q027SBEA,A061RC1Q027SBEA,PCECTPI,B230RC0Q173SBEA) | BEA data and Board Financial Accounts data; public domain unless indicated; cite BEA, the Board and FRED. [BEA policy](https://www.bea.gov/about/policies-and-information), [Board terms](https://www.federalreserve.gov/disclaimer.htm), [FRED terms](https://fred.stlouisfed.org/legal/). | U.S. Bureau of Economic Analysis, NIPA; Board of Governors, Financial Accounts of the United States (Z.1); retrieved from FRED, Federal Reserve Bank of St. Louis. Lettau and Ludvigson (2001). | 1951-Q4–2026-Q2 |
+| `fred-macro-monthly` | [FRED public CSV](https://fred.stlouisfed.org/graph/fredgraph.csv?id=INDPRO,CPIAUCSL,CFNAI) | Board, BLS and Chicago Fed data. FRED labels `INDPRO` and `CPIAUCSL` "Public Domain: Citation requested" and `CFNAI` "Copyrighted: Citation required"; FRED allows use with attribution of the source and FRED. [Board terms](https://www.federalreserve.gov/disclaimer.htm), [BLS terms](https://www.bls.gov/opub/copyright-information.htm), [Chicago Fed legal notices](https://www.chicagofed.org/utilities/legal-notices), [FRED terms](https://fred.stlouisfed.org/legal/). | Board of Governors of the Federal Reserve System, G.17 Industrial Production and Capacity Utilization; U.S. Bureau of Labor Statistics, Consumer Price Index; Federal Reserve Bank of Chicago, Chicago Fed National Activity Index; retrieved from FRED, Federal Reserve Bank of St. Louis. | 1967-03–2026-09, complete months only |
+| `fred-debt-gdp-annual` | [FRED public CSV](https://fred.stlouisfed.org/graph/fredgraph.csv?id=FYPUGDA188S) | Series labelled "Public Domain: Citation requested"; FRED allows use with attribution of the source and FRED. [FRED terms](https://fred.stlouisfed.org/legal/). | U.S. Office of Management and Budget and Federal Reserve Bank of St. Louis, Gross Federal Debt Held by the Public as Percent of Gross Domestic Product [FYPUGDA188S]; retrieved from FRED, Federal Reserve Bank of St. Louis. | 1939–2025, complete years only |
 | `osap-ls-monthly` | [OSAP October 2025 data](https://www.openassetpricing.com/data/), [PredictorLSretWide.csv](https://drive.google.com/file/d/10sOryk_ddjkXagaajTKUk1nwJs2ZLRiI/view) | Public academic download; no explicit data redistribution licence located on the data page or signal browser. Small derived teaching extract under the goal assumption below; cite OSAP. | Chen and Zimmermann (2022), *Open Source Cross-Sectional Asset Pricing*. | 1963-01–2024-12; 165 clear predictors; percent/month |
 | `osap-signals` | [October 2025 SignalDoc.csv](https://drive.google.com/file/d/1rdi0jTPSA6xtn6TpQAMT5WyEczQ1gK59/view), [signal browser](https://openassetpricing.com/SignalDoc-Browser.html) | Same OSAP terms and limited-extract assumption. Journal names retain OSAP abbreviations. | Chen and Zimmermann (2022). | 165 signal records; publication and original sample years |
 
@@ -159,6 +162,23 @@ No gaps are filled, no returns are calculated, and no source units are converted
     Table 2.1 line, replaces it.
   - FRED sends these series as a ZIP with one CSV per aggregation type (`quarterly.csv` and
     `quarterly,_end_of_period.csv`). The script joins the CSVs by observation date.
+- Macro monthly: industrial production (`INDPRO`), the consumer price index for all urban consumers (`CPIAUCSL`)
+  and the Chicago Fed National Activity Index (`CFNAI`). Keep months with all three fields, from 1967-03,
+  when CFNAI starts, to 2026-09. Latest months of `INDPRO` and `CPIAUCSL` without a `CFNAI` value are dropped.
+  Source units, no growth rates or averages: the library computes them.
+  - `INDPRO`: index 2017=100, seasonally adjusted.
+  - `CPIAUCSL`: index 1982–1984=100, seasonally adjusted.
+  - `CFNAI`: a weighted average of standardised monthly indicators, 0 = trend growth; positive means
+    above-trend growth. Bauer and Hamilton (2018) measure growth with its three-month average.
+  - All three IDs and units were checked against the CSV header and FRED series pages on 2026-11-20; no swaps.
+- Debt to GDP, annual: `FYPUGDA188S`, gross federal debt held by the public as a percent of GDP, 1939–2025.
+  FRED builds it as `FYGFDPUB / GDPA * 100`. The numerator is debt at the end of the **fiscal year**
+  (30 June until 1976, 30 September after); the denominator is calendar-year GDP. Each row is dated
+  `YYYY-01-01` for that year. The FRED page does not state the valuation; `FYGFDPUB` comes from the OMB and
+  CEA tables, which count debt held by the public at face value, as Krishnamurthy and Vissing-Jorgensen (2012) do.
+  Chosen because it has the longest annual history of the FRED debt-to-GDP series. The quarterly series
+  `FYGFGDQ188S` starts in 1970. The ID and units were checked against the CSV header and FRED series page on
+  2026-11-20; no swaps.
 
 ### OSAP returns and signal documentation
 
