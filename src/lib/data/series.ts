@@ -73,6 +73,7 @@ export const seriesColumns = {
     'SVENY19', 'SVENY20', 'SVENY21', 'SVENY22', 'SVENY23', 'SVENY24',
     'SVENY25', 'SVENY26', 'SVENY27', 'SVENY28', 'SVENY29', 'SVENY30',
   ],
+  'gsw-svensson-parameters': ['BETA0', 'BETA1', 'BETA2', 'BETA3', 'TAU1', 'TAU2'],
   'fred-consumption-quarterly': ['PCNDGC96', 'PCESVC96', 'B230RC0Q173SBEA'],
   'fred-consumption-annual': ['PCNDA', 'PCESVA', 'DNDGRG3A086NBEA', 'DSERRG3A086NBEA', 'B230RC0A052NBEA'],
   'fred-cay-quarterly': [

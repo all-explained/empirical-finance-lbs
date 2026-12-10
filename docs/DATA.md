@@ -1,6 +1,6 @@
 # Public data
 
-These nineteen datasets are small teaching extracts of public source files. They keep source units.
+These twenty datasets are small teaching extracts of public source files. They keep source units.
 Public access does not imply an open licence. The site's code and content licences do not cover third-party data.
 
 1. Install Node dependencies: `npm ci`.
@@ -10,7 +10,7 @@ Public access does not imply an open licence. The site's code and content licenc
 5. Check the results: `npm test && npm run build`.
 
 The script also needs `curl`, included with macOS. It runs from the repository root.
-Raw files stay in the ignored `data-raw/` directory. A normal run reuses this cache and rewrites all nineteen outputs.
+Raw files stay in the ignored `data-raw/` directory. A normal run reuses this cache and rewrites all twenty outputs.
 A fresh checkout downloads all sources without API keys. A failed download exits with an error.
 Remove its raw cache file, or use `--refresh`, to try a source again.
 The script validates all datasets and their sizes before replacing any JSON file.
@@ -41,6 +41,7 @@ The source links provide the files or their download pages. Terms links give the
 | `goyal-welch-monthly` | [Goyal source page](https://sites.google.com/view/agoyal145), [2025 workbook export](https://docs.google.com/spreadsheets/d/1qwpl2R_DNujpU5YUkk8lacP1tTeMb9iJ/export?format=xlsx) | Public research download; no explicit redistribution licence stated. Source notes that `ltr`/`corpr` use Bloomberg indices from 2022. | Welch and Goyal (2008); Amit Goyal's update through 2025. | 1871-01–2025-12; optional columns have gaps |
 | `fred-treasury-monthly` | [FRED public CSV](https://fred.stlouisfed.org/graph/fredgraph.csv?id=GS1,GS2,GS3,GS5,GS7,GS10,GS20,GS30,TB3MS) | Board data are public domain unless indicated; cite the source. [Board terms](https://www.federalreserve.gov/disclaimer.htm), [FRED terms](https://fred.stlouisfed.org/legal/). | Board of Governors, H.15 Selected Interest Rates; retrieved from FRED, Federal Reserve Bank of St. Louis. | 1977-02–2026-09, complete months only; no rows from 1987-01 to 1993-09, when FRED has no 20-year yield (`GS20`) |
 | `gsw-zero-coupon` | [Federal Reserve GSW CSV](https://www.federalreserve.gov/data/yield-curve-tables/feds200628.csv) | [Board terms](https://www.federalreserve.gov/disclaimer.htm): public domain unless indicated; cite the Board. Staff research product, subject to revision. | Gürkaynak, Sack and Wright (2007), FEDS 2006-28. | 1985-11-29–2026-09-30, end of completed month |
+| `gsw-svensson-parameters` | [Federal Reserve GSW CSV](https://www.federalreserve.gov/data/yield-curve-tables/feds200628.csv) | [Board terms](https://www.federalreserve.gov/disclaimer.htm): public domain unless indicated; cite the Board. Staff research product, subject to revision. | Gürkaynak, Sack and Wright (2007), FEDS 2006-28. | 1985-11-29–2026-09-30, end of completed month |
 | `fred-consumption-quarterly` | [FRED public CSV](https://fred.stlouisfed.org/graph/fredgraph.csv?id=PCNDGC96,PCESVC96,B230RC0Q173SBEA) | U.S. government BEA data; cite BEA and FRED. [BEA policy](https://www.bea.gov/about/policies-and-information), [FRED terms](https://fred.stlouisfed.org/legal/). | U.S. Bureau of Economic Analysis, NIPA; retrieved from FRED, Federal Reserve Bank of St. Louis. | 2007-Q1–2026-Q2 |
 | `fred-consumption-annual` | [FRED public CSV](https://fred.stlouisfed.org/graph/fredgraph.csv?id=PCNDA,PCESVA,DNDGRG3A086NBEA,DSERRG3A086NBEA,B230RC0A052NBEA) | U.S. government BEA data; cite BEA and FRED. [BEA policy](https://www.bea.gov/about/policies-and-information), [FRED terms](https://fred.stlouisfed.org/legal/). | U.S. Bureau of Economic Analysis, NIPA; retrieved from FRED, Federal Reserve Bank of St. Louis. | 1929–2025, complete years only |
 | `fred-cay-quarterly` | [FRED public CSV](https://fred.stlouisfed.org/graph/fredgraph.csv?id=PCND,PCESV,DNDGRG3Q086SBEA,DSERRG3Q086SBEA,TNWBSHNO,COE,A577RC1Q027SBEA,A061RC1Q027SBEA,PCECTPI,B230RC0Q173SBEA) | BEA data and Board Financial Accounts data; public domain unless indicated; cite BEA, the Board and FRED. [BEA policy](https://www.bea.gov/about/policies-and-information), [Board terms](https://www.federalreserve.gov/disclaimer.htm), [FRED terms](https://fred.stlouisfed.org/legal/). | U.S. Bureau of Economic Analysis, NIPA; Board of Governors, Financial Accounts of the United States (Z.1); retrieved from FRED, Federal Reserve Bank of St. Louis. Lettau and Ludvigson (2001). | 1951-Q4–2026-Q2 |
@@ -113,6 +114,12 @@ No gaps are filled, no returns are calculated, and no source units are converted
   `SVENY01`–`SVENY30` are continuously compounded annual zero-coupon yields in percent.
   Round to four decimal places, consistent with the precision of recent source rows.
   Partial historical maturity coverage before November 1985 is excluded.
+  The pin `GSW_LAST_MONTH` in `scripts/data/fetch.py` ends both GSW datasets at the last month of the committed extract,
+  because chapters pin numbers on it. A later month needs a review of those chapters first.
+- GSW Svensson parameters: the same final daily observations as `gsw-zero-coupon`, from the same helper, so the dates are equal.
+  `BETA0`–`BETA3` are in percent per year and `TAU1`, `TAU2` in years, as in the source header. Values keep full source precision.
+  The yield of any maturity follows from the six parameters (Gürkaynak, Sack and Wright, 2007); the formula lives in the library.
+  `BETA0` is below 1e-6 in absolute value in 34 months, the first on 1990-10-31, as in the source. No month has a missing parameter.
 - Consumption: use quarterly real nondurable goods (`PCNDGC96`), real services (`PCESVC96`) and total population
   (`B230RC0Q173SBEA`). Keep quarters with all three fields. No monthly-to-quarterly averaging occurs.
   Real consumption is billions of chained 2017 dollars at a seasonally adjusted annual rate (SAAR).

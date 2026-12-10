@@ -300,38 +300,50 @@ def shiller(refresh: bool) -> dict:
     )
 
 
-def gsw(refresh: bool) -> dict:
-    url = "https://www.federalreserve.gov/data/yield-curve-tables/feds200628.csv"
-    path = download("feds200628.csv", url, refresh)
+GSW_URL = "https://www.federalreserve.gov/data/yield-curve-tables/feds200628.csv"
+GSW_CITATION = (
+    "Gürkaynak, Sack and Wright (2007), The U.S. Treasury yield curve: 1961 "
+    "to the present, Journal of Monetary Economics 54, 2291–2304; FEDS 2006-28."
+)
+GSW_YIELDS = [f"SVENY{year:02}" for year in range(1, 31)]
+# Last month of the committed extract. Chapters 40 to 42 pin numbers on it; raise it only
+# together with a review of those chapters, so a rerun adds no month after this one.
+GSW_LAST_MONTH = "2026-09"
+
+
+def gsw_month_ends(refresh: bool) -> tuple[Path, list[dict[str, str]]]:
+    """Final daily GSW record of each completed month with all 30 yields.
+
+    Both GSW datasets take their dates from here, so they cover the same months.
+    """
+    path = download("feds200628.csv", GSW_URL, refresh)
     text = path.read_text(encoding="utf-8-sig")
-    header = text.index("Date,BETA0,")
-    names = [f"SVENY{year:02}" for year in range(1, 31)]
-    monthly = {}
-    for record in csv.DictReader(StringIO(text[header:])):
-        stamp = record["Date"]
-        # Keep the last source observation, even if incomplete, before dropping missing months.
-        monthly[stamp[:7]] = [
-            stamp,
-            *[
-                round(value, 4)
-                if (value := numeric(record[name])) is not None
-                else None
-                for name in names
-            ],
-        ]
+    reader = csv.DictReader(StringIO(text[text.index("Date,BETA0,") :]))
+    # Keep the last source observation, even if incomplete, before dropping missing months.
+    monthly = {record["Date"][:7]: record for record in reader}
     # Exclude the current, unfinished month; retain last trading-day date for auditability.
+    records = [
+        record
+        for month, record in sorted(monthly.items())
+        if month <= GSW_LAST_MONTH
+        and month < date.today().strftime("%Y-%m")
+        and all(numeric(record[name]) is not None for name in GSW_YIELDS)
+    ]
+    return path, records
+
+
+def gsw(refresh: bool) -> dict:
+    path, records = gsw_month_ends(refresh)
     rows = [
-        row
-        for month, row in sorted(monthly.items())
-        if month < date.today().strftime("%Y-%m") and complete(row)
+        [record["Date"], *[round(numeric(record[name]), 4) for name in GSW_YIELDS]]
+        for record in records
     ]
     return series(
         "gsw-zero-coupon",
         "GSW zero-coupon Treasury yields, end of month",
         "Board of Governors of the Federal Reserve System",
-        url,
-        "Gürkaynak, Sack and Wright (2007), The U.S. Treasury yield curve: 1961 "
-        "to the present, Journal of Monetary Economics 54, 2291–2304; FEDS 2006-28.",
+        GSW_URL,
+        GSW_CITATION,
         "monthly",
         [
             column(
@@ -339,7 +351,39 @@ def gsw(refresh: bool) -> dict:
                 "percent/year",
                 f"{year}-year continuously compounded zero-coupon yield",
             )
-            for year, name in enumerate(names, 1)
+            for year, name in enumerate(GSW_YIELDS, 1)
+        ],
+        rows,
+        [path],
+    )
+
+
+def gsw_svensson(refresh: bool) -> dict:
+    path, records = gsw_month_ends(refresh)
+    names = ["BETA0", "BETA1", "BETA2", "BETA3", "TAU1", "TAU2"]
+    descriptions = {
+        "BETA0": ("percent/year", "Svensson level parameter"),
+        "BETA1": ("percent/year", "Svensson slope parameter"),
+        "BETA2": ("percent/year", "Svensson first curvature parameter"),
+        "BETA3": ("percent/year", "Svensson second curvature parameter"),
+        "TAU1": ("years", "Svensson first decay parameter"),
+        "TAU2": ("years", "Svensson second decay parameter"),
+    }
+    # Full precision: the yields at any maturity follow from these six numbers.
+    rows = [
+        [record["Date"], *[numeric(record[name]) for name in names]]
+        for record in records
+    ]
+    return series(
+        "gsw-svensson-parameters",
+        "GSW Svensson curve parameters, end of month",
+        "Board of Governors of the Federal Reserve System",
+        GSW_URL,
+        GSW_CITATION,
+        "monthly",
+        [
+            {**column(name, *descriptions[name]), "required": False}
+            for name in names
         ],
         rows,
         [path],
@@ -686,6 +730,7 @@ def build_all(refresh: bool) -> list[dict]:
         )
     )
     datasets.append(gsw(refresh))
+    datasets.append(gsw_svensson(refresh))
     datasets.append(
         fred(
             "fred-consumption-quarterly",
