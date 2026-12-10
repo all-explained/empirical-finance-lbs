@@ -617,7 +617,7 @@ Each chapter entry lists:
   b_1' PC_t + b_2' z_t + \varepsilon$ with null $b_2 = 0$; the bootstrap under the spanning null.
 - **Widgets:** `SpanningBootstrap`: the distribution of the $R^2$ gain under the null, with the actual gain and a
   slider for the persistence of $z_t$.
-- **Data:** `gsw-zero-coupon`, `fred-treasury-monthly`, simulated (seeded).
+- **Data:** `gsw-zero-coupon`, `fred-treasury-monthly`, `fred-macro-monthly`, simulated (seeded).
 - **Readings:** Duffee (2013); Bauer & Hamilton (2018).
 - **Prereqs:** 12, 43.
 
@@ -628,7 +628,7 @@ Each chapter entry lists:
   with $b < 0$; a demand curve for safe assets.
 - **Widgets:** `ConvenienceDemand`: a downward-sloping demand for Treasuries, a supply shifter, and the
   equilibrium spread.
-- **Data:** `fred-treasury-monthly`, simulated (seeded).
+- **Data:** `fred-treasury-monthly`, `fred-debt-gdp-annual`, `goyal-welch-annual`, simulated (seeded).
 - **Readings:** Krishnamurthy & Vissing-Jorgensen (2012).
 - **Prereqs:** 40.
 
@@ -1031,7 +1031,6 @@ simulated (seeded) data or the nearest listed dataset.
 | Published anomaly portfolios and signals | Open Source Asset Pricing (Chen & Zimmermann) | 21, 29, 30, 65 |
 | Firm characteristics panel | Open Source Asset Pricing, or CRSP/Compustat (licensed) | 32, 33 |
 | Cross-country consumption disasters | Barro–Ursúa macroeconomic data | 39 |
-| Corporate bond yields (Aaa, Baa) and federal debt to GDP | FRED | 46 |
 | Dividend futures or option-implied strip prices | Exchange data (licensed) or published series | 49 |
 | Survey expectations of returns and growth | Michigan, SPF, Graham–Harvey, Gallup/UBS | 54, 62 |
 | Long-term growth forecasts | I/B/E/S (licensed) | 63 |

@@ -48,6 +48,10 @@ const references: Record<SeriesId, readonly (readonly [string, string, number])[
   // fred-cay-quarterly.csv is a FRED ZIP (transcribed 2026-10-23): quarterly.csv lines 21/B and 319/F,
   // quarterly,_end_of_period.csv line 179/B.
   'fred-cay-quarterly': [['1951-10-01', 'PCND', 95.454], ['2026-04-01', 'COE', 16349.724], ['1990-01-01', 'TNWBSHNO', 22015993]],
+  // Transcribed 2026-11-20: fred-macro-monthly.csv lines 580/B, 974/C and 1282/D.
+  'fred-macro-monthly': [['1967-03-01', 'INDPRO', 34.6292], ['2000-01-01', 'CPIAUCSL', 169.3], ['2025-09-01', 'CFNAI', -0.31]],
+  // Transcribed 2026-11-20: fred-debt-gdp-annual.csv lines 2, 63 and 88, column B.
+  'fred-debt-gdp-annual': [['1939-01-01', 'FYPUGDA188S', 44.30793], ['2000-01-01', 'FYPUGDA188S', 33.26325], ['2025-01-01', 'FYPUGDA188S', 97.75093]],
 };
 
 for (const id of Object.keys(seriesColumns) as SeriesId[]) {

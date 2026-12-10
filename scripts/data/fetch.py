@@ -787,6 +787,50 @@ def build_all(refresh: bool) -> list[dict]:
             "Reserve Bank of St. Louis.",
         )
     )
+    datasets.append(
+        fred(
+            "fred-macro-monthly",
+            "Industrial production, CPI and Chicago Fed National Activity Index",
+            ["INDPRO", "CPIAUCSL", "CFNAI"],
+            [
+                column("INDPRO", "index 2017=100", "Industrial production, total index; SA"),
+                column(
+                    "CPIAUCSL",
+                    "index 1982-1984=100",
+                    "Consumer price index for all urban consumers, all items; SA",
+                ),
+                column(
+                    "CFNAI",
+                    "index, 0 = trend growth",
+                    "Chicago Fed National Activity Index; weighted average of standardised monthly indicators",
+                ),
+            ],
+            "monthly",
+            refresh,
+            "Board of Governors of the Federal Reserve System (G.17), U.S. Bureau of Labor "
+            "Statistics and Federal Reserve Bank of Chicago, retrieved from FRED, Federal "
+            "Reserve Bank of St. Louis.",
+        )
+    )
+    datasets.append(
+        fred(
+            "fred-debt-gdp-annual",
+            "Federal debt held by the public as a share of GDP",
+            ["FYPUGDA188S"],
+            [
+                column(
+                    "FYPUGDA188S",
+                    "percent of GDP",
+                    "Gross federal debt held by the public at fiscal year end over "
+                    "calendar-year GDP, dated by year",
+                )
+            ],
+            "annual",
+            refresh,
+            "U.S. Office of Management and Budget and Federal Reserve Bank of St. Louis, "
+            "retrieved from FRED, Federal Reserve Bank of St. Louis.",
+        )
+    )
     # Lettau–Ludvigson cay inputs; see docs/DATA.md for the two quarterly ID swaps.
     nipa = "billions of USD/year"
     cay = fred(
