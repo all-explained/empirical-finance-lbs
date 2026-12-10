@@ -606,7 +606,7 @@ Each chapter entry lists:
   (\Sigma) + \sigma^2\iota) + \beta' v_{t+1} + e_{t+1}$; $\lambda_0$ and $\lambda_1$ from a cross-sectional
   regression on $\beta$.
 - **Widgets:** `TermPremium` preset on the estimated model; `RegressionLab` preset for each of the three steps.
-- **Data:** `gsw-zero-coupon`.
+- **Data:** `gsw-zero-coupon`, `gsw-svensson-parameters`.
 - **Readings:** Adrian, Crump & Moench (2013).
 - **Prereqs:** 42, 43.
 

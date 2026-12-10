@@ -39,6 +39,8 @@ const references: Record<SeriesId, readonly (readonly [string, string, number])[
   // feds200628.csv lines 6393/SVENY01, 10089/SVENY10, 15308/SVENY30.
   // Last two raw cells = 6.686583424321 and 2.16499996185303.
   'gsw-zero-coupon': [['1985-11-29', 'SVENY01', 7.7914], ['2000-01-31', 'SVENY10', 6.6866], ['2020-01-31', 'SVENY30', 2.165]],
+  // feds200628.csv lines 6393/BETA0, 10089/TAU1, 15308/BETA3 (columns 2, 99, 5); raw cells are not rounded.
+  'gsw-svensson-parameters': [['1985-11-29', 'BETA0', 11.4011382675084], ['2000-01-31', 'TAU1', 1.02298444025636], ['2020-01-31', 'BETA3', -2.85976527521338]],
   // fred-consumption-quarterly.csv lines 294/B, 314/C, 294/D.
   'fred-consumption-quarterly': [['2020-01-01', 'PCNDGC96', 3020.002], ['2025-01-01', 'PCESVC96', 10755.176], ['2020-01-01', 'B230RC0Q173SBEA', 331545]],
   // Transcribed 2026-11-02: fred-consumption-annual.csv lines 2/B, 73/E and 98/F.
@@ -126,6 +128,16 @@ describe('typed loader helpers', () => {
     const accruals = getColumn(series, 'AbnormalAccruals');
     expect(accruals[0]).toBeNull();
     expect(accruals.some((value) => value !== null)).toBe(true);
+  });
+
+  it('dates the Svensson parameters exactly like the GSW yields', async () => {
+    const yields = await loadSeries('gsw-zero-coupon');
+    const parameters = await loadSeries('gsw-svensson-parameters');
+    expect(parameters.rows.map(([date]) => date)).toEqual(yields.rows.map(([date]) => date));
+    expect(dateRange(parameters)).toEqual({ start: '1985-11-29', end: '2026-09-30' });
+    expect(parameters.columns.slice(1).map(({ unit }) => unit)).toEqual([
+      'percent/year', 'percent/year', 'percent/year', 'percent/year', 'years', 'years',
+    ]);
   });
 
   it('accesses columns and slices an inclusive date range without changing the original', async () => {
