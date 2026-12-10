@@ -7,7 +7,7 @@ import { useElementWidth, useTweened } from './animation';
 import { extent, niceTicks } from './format';
 import { Label, PlotFrame } from './PlotFrame';
 import { factorComparison, latentPanel, MAX_K, useLatentData } from './latentSample';
-import { PRESETS, presetPanel, seriesName, type Preset } from './pcaSample';
+import { isYields, PRESETS, presetPanel, seriesName, type Preset } from './pcaSample';
 
 type View = 'cloud' | 'scree' | 'loadings' | 'factors';
 const HEIGHT = 380;
@@ -30,6 +30,7 @@ const FACTOR_LABELS = ['Mkt-RF', 'SMB', 'HML'];
  * yield changes. Three views: a two-series cloud with its principal axes (and the
  * distances the first axis leaves out), a scree plot, and the loadings of the first
  * three components. A rotation slider and a sign flip show what PCA does not pin down.
+ * Chapter 42 opens on the loadings of the 1- to 5-year yield levels.
  * Chapter 31 opens on a fourth view, "factors": the canonical and plain correlations of the first K PCs of
  * the excess returns with Mkt-RF, SMB and HML. Only initialView="factors" offers it and loads ff3-monthly.
  */
@@ -59,18 +60,20 @@ export default function PCAExplorer({ initialPreset = 'ff25', initialView = 'clo
     setPreset(next);
     setPair(PRESETS[next].pair);
   };
-  // The factors view compares portfolio PCs with equity factors, so it has no yield-change sample.
+  // The factors view compares portfolio PCs with equity factors, so it has no yield sample.
   const changeView = (next: View) => {
     setView(next);
-    if (next === 'factors' && preset === 'gsw') changePreset('ff25-1963');
+    if (next === 'factors' && isYields(preset)) changePreset('ff25-1963');
   };
-  const latent = useMemo(() => (data?.ff3 && preset !== 'gsw' ? latentPanel(data.ff3, data.ff25, preset) : null), [data, preset]);
+  const latent = useMemo(() => (data?.ff3 && !isYields(preset) ? latentPanel(data.ff3, data.ff25, preset) : null), [data, preset]);
   // The discrete flip, not the tweened sign: H must stay invertible.
   const comparison = useMemo(() => latent && factorComparison(latent, K, omega, flipped), [latent, K, omega, flipped]);
 
   // Components 1 and 2 after the rotation; 3 onward are unchanged.
   const fullAxes = full && rotatePair(full.loadings[0], full.loadings[1], omega);
   const total = full ? full.values.reduce((s, v) => s + v, 0) : 1;
+  // Five yield levels have only five components.
+  const screeK = full ? Math.min(SCREE_K, full.values.length) : SCREE_K;
   const shares = full && fullAxes
     ? [...fullAxes.map((w) => directionVariance(full.covariance, w) / total), ...full.share.slice(2)]
     : [];
@@ -122,16 +125,16 @@ export default function PCAExplorer({ initialPreset = 'ff25', initialView = 'clo
   } else if (full && view === 'scree') {
     const pcaShares = full.share;
     let running = 0;
-    const cumulative = shares.slice(0, SCREE_K).map((s) => (running += s));
+    const cumulative = shares.slice(0, screeK).map((s) => (running += s));
     plot = (
       <PlotFrame
-        x={[0.4, SCREE_K + 0.6]} y={[0, 1.12]} height={HEIGHT}
-        xTicks={Array.from({ length: SCREE_K }, (_, i) => i + 1)} yTicks={[0, 0.2, 0.4, 0.6, 0.8, 1]}
+        x={[0.4, screeK + 0.6]} y={[0, 1.12]} height={HEIGHT}
+        xTicks={Array.from({ length: screeK }, (_, i) => i + 1)} yTicks={[0, 0.2, 0.4, 0.6, 0.8, 1]}
         formatY={(v) => pct(v, 0)}
         xLabel="component k"
         yLabel="share of total variance"
       >
-        {shares.slice(0, SCREE_K).map((s, i) => (
+        {shares.slice(0, screeK).map((s, i) => (
           <Polygon key={`b${i}`} points={[[i + 0.65, 0], [i + 1.35, 0], [i + 1.35, s], [i + 0.65, s]]} color="var(--c-factor)" fillOpacity={0.45} weight={1.5} />
         ))}
         {degrees !== 0 && [0, 1].map((i) => (
@@ -148,17 +151,17 @@ export default function PCAExplorer({ initialPreset = 'ff25', initialView = 'clo
     const n = full.loadings[0].length;
     const lines = [fullAxes[0], fullAxes[1], full.loadings[2]].map((q) => q.map((v, i) => [i + 1, sign * v] as [number, number]));
     // Portfolios: one line per size group, so a jump between groups is not drawn as a slope.
-    const groupSize = preset === 'gsw' ? n : 5;
+    const isGsw = isYields(preset);
+    const groupSize = isGsw ? n : 5;
     const pieces = (points: [number, number][]) => Array.from({ length: n / groupSize }, (_, g) => points.slice(g * groupSize, (g + 1) * groupSize));
     const bound = 1.1 * Math.max(
       ...full.loadings[0].map((v, i) => Math.hypot(v, full.loadings[1][i])),
       ...full.loadings[2].map(Math.abs),
     );
-    const isGsw = preset === 'gsw';
     plot = (
       <PlotFrame
         x={[0.5, n + 0.5]} y={[-bound, bound]} height={HEIGHT}
-        xTicks={isGsw ? [1, 5, 10, 15, 20, 25, 30] : [3, 8, 13, 18, 23]}
+        xTicks={preset === 'gsw' ? [1, 5, 10, 15, 20, 25, 30] : isGsw ? [1, 2, 3, 4, 5] : [3, 8, 13, 18, 23]}
         yTicks={niceTicks(-bound, bound, 6)}
         formatX={(v) => (isGsw ? String(v) : `ME${(v + 2) / 5}`)}
         formatY={(v) => num(v, 1)}
@@ -208,7 +211,7 @@ export default function PCAExplorer({ initialPreset = 'ff25', initialView = 'clo
     : view === 'cloud'
       ? `Scatter of ${cloud.points.length} months: ${seriesName(preset, panel, pair[0])} across and ${seriesName(preset, panel, pair[1])} up, ${info.unit}, ${sample}. Two arrows from the mean show the principal axes${degrees ? `, rotated by ${degrees} degrees` : ''}. Axis 1 carries ${pct(cloudVar[0] / cloudTotal)} of the variance of the pair. Thin lines join each point to axis 1.`
       : view === 'scree'
-        ? `Scree plot for the ${info.label}: bars give the share of total variance of components 1 to ${SCREE_K}. Component 1 has ${pct(shares[0])}, component 2 ${pct(shares[1])}, component 3 ${pct(shares[2])}. A dashed line adds them up.`
+        ? `Scree plot for the ${info.label}: bars give the share of total variance of components 1 to ${screeK}. Component 1 has ${pct(shares[0])}, component 2 ${pct(shares[1])}, component 3 ${pct(shares[2])}. A dashed line adds them up.`
         : `Loadings of components 1, 2 and 3 on each of the ${full.loadings[0].length} series of the ${info.label}. Component 1 is a ${STYLES[0].word} line, 2 is ${STYLES[1].word}, 3 is ${STYLES[2].word}.${flipped ? ' The signs are flipped.' : ''}`;
 
   const names = panel ? panel.names.map((_, i) => ({ value: String(i), label: seriesName(preset, panel, i) })) : [];
@@ -251,7 +254,7 @@ export default function PCAExplorer({ initialPreset = 'ff25', initialView = 'clo
       plot={<div ref={ref}>{plot}</div>}
       controls={
         <>
-          <Select label="Data" value={preset} onChange={changePreset} options={(Object.keys(PRESETS) as Preset[]).filter((p) => view !== 'factors' || p !== 'gsw').map((p) => ({ value: p, label: PRESETS[p].label }))} />
+          <Select label="Data" value={preset} onChange={changePreset} options={(Object.keys(PRESETS) as Preset[]).filter((p) => view !== 'factors' || !isYields(p)).map((p) => ({ value: p, label: PRESETS[p].label }))} />
           {/* Cloud (or factors) last: the click-through then ends in the view whose controls follow. */}
           <Segmented label="Show" value={view} onChange={changeView} options={[
             { value: 'scree', label: 'scree' },
@@ -310,7 +313,7 @@ export default function PCAExplorer({ initialPreset = 'ff25', initialView = 'clo
           </>
         ) : loading
       }
-      caption={view === 'factors' ? `Data: ff25-size-bm-monthly and ff3-monthly (Kenneth French Data Library), value-weighted monthly returns of the 25 portfolios in excess of RF, ${latentSampleText}, against Mkt-RF, SMB and HML. PCA of the sample covariance matrix of the excess returns; each component is scaled to unit variance. Turning components 1 and 2 by $\\omega$, or flipping the signs, changes the plain correlations but no canonical correlation $\\mathit{cc}_k$.` : `Data: ${preset === 'gsw' ? 'gsw-zero-coupon (Gürkaynak, Sack and Wright (2007)), month-end 1- to 30-year zero-coupon yields, November 1985 to September 2026; PCA of their monthly changes, in basis points' : `ff25-size-bm-monthly (Kenneth French Data Library), value-weighted monthly returns, ${preset === 'ff25' ? 'July 1926' : 'July 1963'} to August 2026`}. PCA of the sample covariance matrix. A component is fixed only up to its sign: flipping it changes no share. Components 1 and 2 together are fixed only up to a rotation $\\omega$ inside their plane: their joint share stays the same.`}
+      caption={view === 'factors' ? `Data: ff25-size-bm-monthly and ff3-monthly (Kenneth French Data Library), value-weighted monthly returns of the 25 portfolios in excess of RF, ${latentSampleText}, against Mkt-RF, SMB and HML. PCA of the sample covariance matrix of the excess returns; each component is scaled to unit variance. Turning components 1 and 2 by $\\omega$, or flipping the signs, changes the plain correlations but no canonical correlation $\\mathit{cc}_k$.` : `Data: ${preset === 'gsw' ? 'gsw-zero-coupon (Gürkaynak, Sack and Wright (2007)), month-end 1- to 30-year zero-coupon yields, November 1985 to September 2026; PCA of their monthly changes, in basis points' : preset === 'gsw-levels' ? 'gsw-zero-coupon (Gürkaynak, Sack and Wright (2007)), month-end 1- to 5-year zero-coupon yields, November 1985 to September 2026; PCA of their levels, in percent' : `ff25-size-bm-monthly (Kenneth French Data Library), value-weighted monthly returns, ${preset === 'ff25' ? 'July 1926' : 'July 1963'} to August 2026`}. PCA of the sample covariance matrix. A component is fixed only up to its sign: flipping it changes no share. Components 1 and 2 together are fixed only up to a rotation $\\omega$ inside their plane: their joint share stays the same.`}
     />
   );
 }

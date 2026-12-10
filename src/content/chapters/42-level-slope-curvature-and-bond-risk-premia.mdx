@@ -1,0 +1,259 @@
+---
+title: "Level, slope, curvature and bond risk premia"
+part: 11
+chapter: 42
+difficulty: 2
+prerequisites: [6, 41]
+summary: "One combination of forward rates forecasts the excess returns of all bonds at once; on our data it keeps that one-factor structure but loses the famous tent shape."
+---
+
+import PCAExplorer from '../../components/plots/PCAExplorer';
+import TentFactor from '../../components/plots/TentFactor';
+import Callout from '../../components/ui/Callout.astro';
+import { Quiz } from '../../components/ui/Quiz';
+
+<Callout type="note" title="What you need from Chapters 6 and 40">
+[Chapter 6](/empirical-finance-lbs/chapters/06-principal-components/) finds the few directions in which many series
+move together, the principal components. [Chapter 40](/empirical-finance-lbs/chapters/40-yields-forwards-and-bond-returns/)
+defines the log yield $y^{(n)}_t$, the forward rate $f^{(n)}_t$ and the one-year excess return
+$\Ret{rx^{(n)}_{t+1}}$ of an $n$-year bond. Chapter 41, "Testing the expectations hypothesis", tests that
+hypothesis one bond at a time. Here we use all bonds at once.
+</Callout>
+
+## <span class="section-tag">Hook</span> One signal for every bond?
+
+Buy a 2-, 3-, 4- or 5-year Treasury bond, sell it a year later, and compare your return with the 1-year yield. Under
+the expectations hypothesis of Chapter 40, the expected gap never changes. Can today's yield curve tell you that next
+year's gap will be large? And if it can, do you need a different signal for each bond?
+
+Cochrane & Piazzesi (2005) gave a striking answer. Regress the average excess return of the four bonds on the 1-year
+yield and four forward rates. The fitted value forecasts every bond, each with its own scale, and the five weights
+form a tent: negative at both ends, positive in the middle. On their data, from 1964 to 2003, this one signal
+explains 35% of the variance of the average excess return (their Table 1, p. 143).
+
+We run the same regression on the `gsw-zero-coupon` curve, for the 455 months from 1985-11 to 2025-09 that have a
+curve a year later. Our file lacks the curve at twelve month-ends, so 24 months of that span drop out. The signal
+explains 13.5%. The structure the paper found, one signal for all bonds, survives on our data. The tent does not. This chapter shows both facts and why the second should not surprise you.
+
+## <span class="section-tag">Intuition</span> The shape of the curve and its smallest wiggles
+
+Chapter 6 found level, slope and curvature in the monthly *changes* of 30 yields. Here we need the *levels* of
+the five yields the regression uses, from 1 to 5 years. The widget opens on the loadings of their first three
+principal components.
+
+<PCAExplorer client:visible initialPreset="gsw-levels" initialView="loadings" />
+
+<p class="try-this"><strong>Try this:</strong> look at the solid line, component 1. It puts between 0.43 and 0.46 on
+every yield: it is the level. Component 2 falls from 0.69 on the 1-year yield to −0.56 on the 5-year one: the
+slope. Component 3 is 0.52 at both ends and −0.48 at 2 and 3 years: a bend, the curvature. Then switch to "scree".</p>
+
+The scree view shows how unequal the components are. Over the 479 months from 1985-11 to 2026-09, the level carries
+98.8% of the variance of the five yields, the slope 1.2% and the curvature 0.03%. The last two components together
+carry less than 0.002%. Cochrane & Piazzesi report 98.6, 1.4, 0.03, 0.02 and 0.01% on their sample (p. 147).
+
+So nearly all the movement of the curve is the level going up and down. A model of yields can stop after three
+components and miss almost nothing. The question of this chapter is different: does a model of *expected returns*
+miss something if it stops there? A wiggle too small to matter for yields can still carry a forecast, just as the
+dividend–price ratio, a slow and small series, forecasts stock returns in
+[Chapter 9](/empirical-finance-lbs/chapters/09-time-varying-expected-returns/).
+
+<Callout type="key">Principal components rank directions by how much yields move along them. That is not a ranking by
+how much they tell you about future returns.</Callout>
+
+## <span class="section-tag">Formalisation</span> The tent, its loadings and its rivals
+
+We write the paper's symbols in this course's notation (style guide §3). Cochrane & Piazzesi write $f_t$ for the
+forward-rate vector, $\gamma$ for its weights, $\overline{rx}_{t+1}$ for the average excess return and $b_n$ for the
+loadings. Here $f_t$ is a vector of factors, $\gamma$ is risk aversion and a bar is a mean over time. So we write
+$\mathbf{f}_t$, $\vartheta$, $\Ret{rx^{\text{avg}}_{t+1}}$ and $b^{(n)}$.
+
+### Step 1: one regression for the average bond
+
+Put the 1-year yield and the forward rates for years 2 to 5 in one vector, with a 1 for the constant:
+
+$$
+\mathbf{f}_t = \big[\,1,\; y^{(1)}_t,\; f^{(2)}_t,\; f^{(3)}_t,\; f^{(4)}_t,\; f^{(5)}_t\,\big]'.
+$$
+
+Average the excess returns of the four bonds, $\Ret{rx^{\text{avg}}_{t+1}} = \tfrac14\sum_{n=2}^{5}\Ret{rx^{(n)}_{t+1}}$,
+and regress it on $\mathbf{f}_t$ by OLS:
+
+$$
+\Ret{rx^{\text{avg}}_{t+1}} = \vartheta'\mathbf{f}_t + \varepsilon_{t+1}.
+$$
+
+The fitted value is the **return-forecasting factor**, $\Signal{\mathit{cp}_t} = \vartheta'\mathbf{f}_t$, named after
+the authors. It is known at $t$. The data are monthly, but each return covers a year, so two returns one month apart
+share eleven months. The standard errors are Hansen–Hodrick with 12 lags, as in the paper's Table 1 (p. 143), the
+overlap correction of [Chapter 4](/empirical-finance-lbs/chapters/04-autocorrelation-and-newey-west/).
+
+### Step 2: one loading for each bond
+
+Now regress each bond's excess return on $\Signal{\mathit{cp}_t}$, with no constant of its own, for $n = 2, \dots, 5$:
+
+$$
+\Ret{rx^{(n)}_{t+1}} = b^{(n)}\,\Signal{\mathit{cp}_t} + \varepsilon^{(n)}_{t+1}.
+$$
+
+This is the **single-factor model** (p. 142). Without it, each bond would have its own six coefficients on
+$\mathbf{f}_t$, a $4 \times 6$ table of numbers. The model says that table is $b^{(n)}\vartheta'$: the same six
+weights for every bond, stretched by one number per bond. To test it, compare each bond's $R^2$ under the model with
+its $R^2$ when all six coefficients are free.
+
+### Why the loadings average to 1
+
+You could double every $b^{(n)}$ and halve $\vartheta$ and fit just as well, so the paper fixes the scale by asking
+the four loadings to average to 1 (p. 142). With the two steps above, that holds by construction. Here is why.
+
+1. A regression with no constant has slope $b^{(n)} = \sum_t \Signal{\mathit{cp}_t}\,\Ret{rx^{(n)}_{t+1}} \big/ \sum_t \Signal{\mathit{cp}_t}^2$.
+2. Average over the four bonds. The denominator is the same for all four, so the mean loading is
+   $\sum_t \Signal{\mathit{cp}_t}\,\Ret{rx^{\text{avg}}_{t+1}} \big/ \sum_t \Signal{\mathit{cp}_t}^2$.
+3. Step 1 splits the average return into $\Ret{rx^{\text{avg}}_{t+1}} = \Signal{\mathit{cp}_t} + \varepsilon_{t+1}$.
+4. OLS makes the residual orthogonal to every column of $\mathbf{f}_t$: $\sum_t \mathbf{f}_t\,\varepsilon_{t+1} = 0$.
+   So $\sum_t \Signal{\mathit{cp}_t}\,\varepsilon_{t+1} = \vartheta'\sum_t \mathbf{f}_t\,\varepsilon_{t+1} = 0$.
+5. Then $\sum_t \Signal{\mathit{cp}_t}\,\Ret{rx^{\text{avg}}_{t+1}} = \sum_t \Signal{\mathit{cp}_t}^2$, and the mean loading is exactly 1.
+
+A loading above 1 marks a bond whose expected excess return moves more than the average bond's.
+
+### Level, slope and curvature as rivals
+
+Write $\Data{z_t} = [y^{(1)}_t, \dots, y^{(5)}_t]'$ for the five yields, $\bar z$ for their mean and $\Sigma = QLQ'$
+for the eigen-decomposition of their covariance, as in Chapter 6. Component $k$ at month $t$ is
+$q_k'(\Data{z_t} - \bar z)$. Regress $\Ret{rx^{\text{avg}}_{t+1}}$ on a constant and the first $K$ components, for
+$K = 1, 2, 3$: level; level and slope; level, slope and curvature.
+
+With $K = 5$ the $R^2$ is exactly the tent's. Chapter 40 showed $f^{(n)}_t = n\,y^{(n)}_t - (n-1)\,y^{(n-1)}_t$, so
+each forward rate is a sum of yields. Each yield is in turn a sum of the five components, because $Q$ can be undone:
+$\Data{z_t} - \bar z = \sum_k q_k\,q_k'(\Data{z_t} - \bar z)$. Two regressions on sets of variables that can each be
+written with the other give the same fitted values. So the gap between the $R^2$ with three components and the tent's
+$R^2$ measures what the two smallest components add to the forecast.
+
+### What our data say
+
+Each regression runs over one of three ranges of $t$: all 455 months, the 205 months from 1985-11 to 2003-12 that
+our sample shares with the paper's, and the 250 months from 2004-01 to 2025-09 after it. The weights:
+
+| Weight on | 1985–2025 | 1985–2003 | 2004–2025 | Theirs, 1964–2003 |
+|---|---|---|---|---|
+| $y^{(1)}_t$ | 0.32 | −1.04 | 0.50 | −2.14 |
+| $f^{(2)}_t$ | 0.67 | 2.07 | 3.50 | 0.81 |
+| $f^{(3)}_t$ | −6.99 | −16.11 | −15.59 | 3.00 |
+| $f^{(4)}_t$ | 9.46 | 35.34 | 17.35 | 0.80 |
+| $f^{(5)}_t$ | −3.02 | −20.12 | −5.04 | −2.08 |
+| $R^2$ | 0.135 | 0.138 | 0.217 | 0.35 |
+
+The last column is Cochrane & Piazzesi's Table 1 (p. 143). Their weights are a tent that peaks at $f^{(3)}_t$. Ours
+are not a tent. In every range they zigzag: negative on $f^{(3)}_t$, strongly positive on $f^{(4)}_t$, negative on
+$f^{(5)}_t$. And they are noisy. Over the full sample the standard errors run from 1.41 to 26.38, against 0.34 to
+0.74 in the paper. In none of our ranges is any weight more than 1.30 standard errors from zero.
+
+The loadings, and the forecasts with yield components:
+
+| | 1985–2025 | 1985–2003 | 2004–2025 | Theirs, 1964–2003 |
+|---|---|---|---|---|
+| $b^{(2)}$ | 0.44 | 0.47 | 0.35 | 0.47 |
+| $b^{(3)}$ | 0.83 | 0.86 | 0.77 | 0.87 |
+| $b^{(4)}$ | 1.19 | 1.19 | 1.21 | 1.24 |
+| $b^{(5)}$ | 1.54 | 1.48 | 1.67 | 1.43 |
+| $R^2$, level | 0.042 | 0.010 | 0.007 | — |
+| $R^2$, + slope | 0.103 | 0.078 | 0.081 | 0.24 |
+| $R^2$, + curvature | 0.134 | 0.085 | 0.212 | 0.26 |
+| $R^2$, tent | 0.135 | 0.138 | 0.217 | 0.35 |
+
+Their loadings are from Table 1 (p. 143) and their component $R^2$ from Table 4 and the text beside it (p. 147).
+
+Three facts stand out. First, the loadings rise with maturity in every range, close to the paper's. A 5-year bond's
+expected excess return moves three to five times as much as a 2-year bond's. Second, the single-factor model costs
+little. In every range and for every bond, the restricted $R^2$ is at most 0.024 below the unrestricted one. Third,
+level, slope and curvature leave a gap only in the years we share with the paper: 0.085 against 0.138. There the
+fourth component carries 28.5% of the variance of $\Signal{\mathit{cp}_t}$, close to the paper's 24.3% (p. 147).
+Over the full sample and after 2003, the first three components carry 98.9% and 97.9% of it and reach 0.134 and
+0.212, nearly the tent's $R^2$.
+
+### Why no tent, and is it stable?
+
+Our data cannot say for sure, but the readings point to three reasons.
+
+1. **The five rates move almost as one.** The level carries 98.8% of their variance, so a regression has little to
+   separate one rate's weight from its neighbour's. Large weights of opposite sign on $f^{(3)}_t$, $f^{(4)}_t$ and
+   $f^{(5)}_t$ cancel, and the standard errors show how loosely they are pinned down.
+2. **The tent lives in the smallest components.** The paper finds that a component which explains almost none of the
+   variance of yields, loading on the gap between the 4- and 5-year yields, carries much of its forecast (p. 147).
+   Such tiny moves are where errors in measured prices matter most. Cochrane & Piazzesi spend a section on this
+   (pp. 150–154). They argue that measurement error does not create their result, but that it lowers their $R^2$
+   (p. 154). Our two smallest components carry less than 0.002% of the variance of yields.
+3. **The data and the years differ.** The paper uses the Fama–Bliss zero-coupon prices (p. 142); we use GSW,
+   a Federal Reserve staff research product. The paper starts in 1964; our sample starts in 1985 and shares only
+   205 months with it, about 17 separate years of returns.
+
+Is the tent stable after 2003? Our answer has two parts. The structure is: the loadings keep their order and size,
+and the single-factor model fits as well as before. The weights are not, or at least we cannot show they are. The
+weight on $f^{(4)}_t$ halves from 35.34 to 17.35, but with a standard error of 37.78 before 2003 that change is well
+inside the noise. And the forecast moves from the small components into curvature: after 2003, level, slope and
+curvature reach 0.212 of the tent's 0.217.
+
+## <span class="section-tag">Playground</span> One tent for every bond
+
+The thick line shows the weights $\vartheta_1, \dots, \vartheta_5$ on the chosen range, with bars of ±2 standard
+errors. Switch "Lines" to see each bond's own coefficients on the same five rates, divided by its loading
+$b^{(n)}$. If the single-factor model held exactly, all four thin lines would lie on the thick one.
+
+<TentFactor client:visible />
+
+<p class="try-this"><strong>Try this:</strong> choose 1985–2003 and "tent and each bond". At $f^{(4)}_t$ the four
+bonds give 39.58, 35.71, 34.73 and 34.27, against a weight of 35.34: one shape for all four bonds, as the model
+says. Now look at the bars. They are so wide that a flat line at zero passes through every one of them.</p>
+
+<p class="try-this"><strong>Try this too:</strong> switch to "all", 1985–2025. At $f^{(4)}_t$ the bonds now fan out, from
+3.59 for 2 years to 13.15 for 5 years. Yet each bond's restricted $R^2$ is still within 0.024 of its unrestricted
+one. The lines spread most at $f^{(3)}_t$ and $f^{(4)}_t$, where the bars are widest. Then compare
+the readout's $R^2$ with three components and with the tent on each range.</p>
+
+Read the widget the way you read any regression with five nearly identical regressors. The pattern across
+maturities, one factor with rising loadings, is robust. The exact shape of the weights is not.
+
+## <span class="section-tag">Check yourself</span> Three questions
+
+<Quiz
+  client:visible
+  question="You estimate the tent in step 1 and then the four loadings b⁽ⁿ⁾ in step 2, on the same months. Why do the loadings average exactly 1?"
+  options={["Because the paper imposes it as a constraint in the second step", "Because the first-step residuals are orthogonal to every forward rate, hence to $\\mathit{cp}_t$", "Because the 5-year bond has the largest loading", "Only by chance in this sample"]}
+  answer={1}
+  explanation="The mean loading is $\sum_t \mathit{cp}_t\, rx^{\text{avg}}_{t+1} / \sum_t \mathit{cp}_t^2$. Since $rx^{\text{avg}}_{t+1} = \mathit{cp}_t + \varepsilon_{t+1}$ and OLS residuals are orthogonal to the regressors, the numerator equals the denominator."
+/>
+
+<Quiz
+  client:visible
+  question="You forecast the average excess return with all five principal components of the 1- to 5-year yields. How does the R² compare with the tent's?"
+  options={["It is lower, because components drop information", "It is higher, because components are uncorrelated", "It is exactly the same", "It depends on the signs of the components"]}
+  answer={2}
+  explanation="The five components and the five yields can each be written with the other, and so can the yields and the forward rates. Regressions on such sets give the same fitted values, so the same $R^2$."
+/>
+
+<Quiz
+  client:visible
+  question="On 1985–2003 the weight on f⁽⁴⁾ is 35.34 with a standard error of 37.78. What can you conclude?"
+  options={["The 4-year forward rate drives bond returns", "The weight is not distinguishable from zero on its own", "The tent is confirmed", "The single-factor model is rejected"]}
+  answer={1}
+  explanation="The weight is less than one standard error from zero. With five nearly collinear rates, single weights are poorly measured even when the combination forecasts well."
+/>
+
+## <span class="section-tag">Recap & next up</span> What to remember
+
+- Principal components of yield levels give level, slope and curvature; on 1985–2026 they carry 98.8%, 1.2% and
+  0.03% of the variance of the 1- to 5-year yields.
+- Regress the average excess return on $\mathbf{f}_t$ to get $\Signal{\mathit{cp}_t} = \vartheta'\mathbf{f}_t$; regress
+  each bond on it to get $b^{(n)}$. The loadings average to 1 because the first-step residuals are orthogonal to
+  $\Signal{\mathit{cp}_t}$.
+- On our data one factor still forecasts all four bonds, with loadings rising from 0.44 to 1.54, but its weights
+  are not a tent, their standard errors are large, and the $R^2$ is 0.135 against the paper's 0.35.
+- With five components the forecast equals the tent's. Level, slope and curvature miss part of it only on
+  1985–2003, the years we share with the paper.
+
+**Next up:** "Affine term structure models" builds yields from a few factors and a price of risk, and asks how such
+a model can make expected returns move the way this chapter found.
+
+### Further reading
+
+- Cochrane & Piazzesi (2005)
+- Cochrane (2005), Ch. 19

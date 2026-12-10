@@ -3,13 +3,13 @@ import { loadSeries, type Series } from '../../lib/data/series';
 import { canonicalCorrelations, pcaFactors, rotateFactors } from '../../lib/finance/latentFactors';
 import { sampleCovariance } from '../../lib/finance/portfolio';
 import { factorPanel, type FactorPanel } from '../../lib/finance/timeSeriesTests';
-import { usePcaData, type Preset } from './pcaSample';
+import { usePcaData, type PortfolioPreset } from './pcaSample';
 
 /** Most PCs the factors view compares with Mkt-RF, SMB and HML. */
 export const MAX_K = 5;
 
 /** First month of the excess-return panel behind each preset of the 25 portfolios. */
-export const FACTOR_START: Record<Exclude<Preset, 'gsw'>, string> = { ff25: '1926-07-01', 'ff25-1963': '1963-07-01' };
+export const FACTOR_START: Record<PortfolioPreset, string> = { ff25: '1926-07-01', 'ff25-1963': '1963-07-01' };
 
 export interface LatentData {
   ff25: Series<'ff25-size-bm-monthly'>;
@@ -34,7 +34,7 @@ export function useLatentData(withFactors: boolean): { data: LatentData | null; 
 }
 
 /** The 25 portfolios in excess of RF, with Mkt-RF, SMB and HML, from the preset's first month to the last. */
-export function latentPanel(ff3: Series<'ff3-monthly'>, ff25: Series<'ff25-size-bm-monthly'>, preset: Exclude<Preset, 'gsw'>): FactorPanel {
+export function latentPanel(ff3: Series<'ff3-monthly'>, ff25: Series<'ff25-size-bm-monthly'>, preset: PortfolioPreset): FactorPanel {
   return factorPanel(ff3, ff25, { start: FACTOR_START[preset], model: 'ff3' });
 }
 
