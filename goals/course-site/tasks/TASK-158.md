@@ -41,8 +41,6 @@ Where jobs run: this is small work (public FRED CSVs, seconds), so it runs on th
 
 
 npm ci
-npm run data
-git status --short
 npm test
 npm run build
 du -k src/data/series/fred-macro-monthly.json src/data/series/fred-debt-gdp-annual.json

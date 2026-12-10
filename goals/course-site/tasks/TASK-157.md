@@ -40,9 +40,6 @@ Where jobs run: this is small work (one public CSV, seconds), so it runs on the 
 
 
 npm ci
-npm run data
-git checkout -- src/data/series/gsw-zero-coupon.json
-git status --short
 npm test
 npm run build
 du -k src/data/series/gsw-svensson-parameters.json
