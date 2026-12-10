@@ -15,8 +15,8 @@
   GDP is calendar-year GDP. The quarterly alternative `FYGFGDQ188S` starts in 1970. No ID was renamed or
   discontinued: `INDPRO`, `CPIAUCSL`, `CFNAI` and `FYPUGDA188S` all match their CSV headers and units.
 - [x] `npm test` passes, including the new schema and raw-cell tests.
-  Evidence: 89 test files, 1036 tests passed.
-- [x] `npm run build` passes. Evidence: 41 pages built.
+  Evidence: 90 test files, 1051 tests passed (after rebase on main).
+- [x] `npm run build` passes. Evidence: 42 pages built (after rebase on main).
 - [x] `git status --short` shows only the files named in the spec and this outcome file.
   Evidence: `npm run data` rewrote the `retrieved` date in 19 other JSON files of `src/data/series/` (the
   raw cache is new in this worktree). I restored all 19 with `git checkout -- <file>`.
