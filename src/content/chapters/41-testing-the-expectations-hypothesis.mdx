@@ -1,0 +1,402 @@
+---
+title: "Testing the expectations hypothesis"
+part: 11
+chapter: 41
+difficulty: 2
+prerequisites: [9, 40]
+summary: "When the yield curve is steep, the expectations hypothesis says long yields should rise; in the data they tend to fall and bonds earn more, which a sampling accident does not explain and a moving bond risk premium does."
+---
+
+import PredictiveRegression from '../../components/plots/PredictiveRegression';
+import HorizonCurve from '../../components/plots/HorizonCurve';
+import Callout from '../../components/ui/Callout.astro';
+import { Quiz } from '../../components/ui/Quiz';
+
+<Callout type="note" title="What you need from Chapters 9 and 40">
+[Chapter 40](/empirical-finance-lbs/chapters/40-yields-forwards-and-bond-returns/) defines log yields
+$y^{(n)}_t$, forward rates $f^{(n)}_t$ and the one-year excess return $\Ret{rx^{(n)}_{t+1}}$, and states the
+expectations hypothesis: a long yield is the average expected short rate plus a constant.
+[Chapter 9](/empirical-finance-lbs/chapters/09-time-varying-expected-returns/) runs predictive regressions,
+$y = a + b\,\Signal{x_t} + \varepsilon$, with overlapping observations.
+</Callout>
+
+## <span class="section-tag">Hook</span> A steep curve, and a long yield that falls
+
+At the end of September 1992 the 10-year zero-coupon yield sat 3.79 percentage points above the 1-year yield, the
+steepest curve in our data. Read it the way
+[Chapter 40](/empirical-finance-lbs/chapters/40-yields-forwards-and-bond-returns/) taught you: if long yields are
+average expected short rates, a curve this steep says that short rates will rise, and the long yield with them. A
+year later the bond's yield had fallen by 1.46 points.
+
+One month proves nothing. So take every month in our `gsw-zero-coupon` data in which the 10-year yield was more than
+2 points above the 1-year yield: 128 months, against 327 others. The hypothesis allows a constant term premium, so
+compare the two groups, where that constant cancels. After the steep months, it says, the long yield should rise
+by 0.23 points more than after the others. Instead it fell by 0.47 points more: by 0.53 points on average, against
+0.06 points after the other months. It fell in 101 of the 128.
+
+So here is the question. Does the data reject the hypothesis, or did we meet an unlucky stretch of history? And
+if it fails, what does that tell you about the returns that bonds pay?
+
+## <span class="section-tag">Intuition</span> A forecast you can check every month
+
+Today's slope of the curve says how the long yield should move over the next year. Plot that forecast against what
+happened, one dot per month, and the dots should scatter around a line of slope 1.
+
+The widget does this for one maturity $n$. The x-axis is the spread of the $n$-year yield over the 1-year yield,
+divided by $n - 1$: the rise the hypothesis predicts, up to a constant, as the next section shows. The y-axis is
+how much the bond's yield rose over the next twelve months. The dashed line has a slope of 1; the solid line is the
+fit.
+
+<PredictiveRegression client:visible predictor="spread" />
+
+<p class="try-this"><strong>Try this:</strong> the widget opens on the 10-year bond. The fitted slope is −1.25, not
+1, with a $t$-statistic against 1 of −3.20. Then switch to "simulated (seeded)". This is a world built to obey the
+hypothesis, and in this sample of the same length the slope is 2.45, though the true slope is 1.</p>
+
+<p class="try-this"><strong>Try this too:</strong> choose "constant + moving". The world now adds a term premium
+that moves over time. The slope drops to −0.18, and the "true slope here" is −0.68. Move the maturity and re-roll
+a few times.</p>
+
+Two lessons follow. In the data the line slopes the wrong way. And one sample of our length can stray far from
+1 even where the hypothesis holds, so a test must ask how far chance alone moves the slope.
+
+<Callout type="key">The expectations hypothesis predicts that a steep curve comes before rising long yields, with a
+slope of 1. In the data the slope is negative.</Callout>
+
+## <span class="section-tag">Formalisation</span> Three regressions, one identity
+
+We keep the notation of Chapter 40. Time runs in years and the data are monthly, so $t + 1$ is twelve months after
+$t$. Write the **yield spread** as
+
+$$
+\Signal{\mathit{sp}^{(n)}_t} = y^{(n)}_t - y^{(1)}_t .
+$$
+
+Each slope below carries the name of its left-hand side: $b_{\Delta y}$, $b_{\mathit{pfs}}$ or $b_{\mathit{rx}}$.
+
+### The identity behind the tests
+
+Everything in this chapter follows from one line of algebra. Start from the excess return of Chapter 40,
+written with yields:
+
+$$
+\Ret{rx^{(n)}_{t+1}} = n\,y^{(n)}_t - (n-1)\,y^{(n-1)}_{t+1} - y^{(1)}_t .
+$$
+
+Add and subtract $(n-1)\,y^{(n)}_t$ on the right:
+
+$$
+\begin{aligned}
+\Ret{rx^{(n)}_{t+1}}
+&= y^{(n)}_t - y^{(1)}_t \\
+&\quad - (n-1)\big(y^{(n-1)}_{t+1} - y^{(n)}_t\big).
+\end{aligned}
+$$
+
+The first line is the spread. Divide by $n - 1$ and move the yield change to the left:
+
+$$
+\begin{aligned}
+y^{(n-1)}_{t+1} - y^{(n)}_t
+&= \frac{\Signal{\mathit{sp}^{(n)}_t}}{n-1} \\
+&\quad - \frac{\Ret{rx^{(n)}_{t+1}}}{n-1}.
+\end{aligned}
+$$
+
+Nothing is assumed here. It holds in every month, for every bond.
+
+### Why the hypothesis gives a slope of 1
+
+Chapter 40 showed that under the hypothesis the expected excess return is a constant,
+$\mathbb{E}_t[\Ret{rx^{(n)}_{t+1}}] = n\,\mathit{tp}^{(n)} - (n-1)\,\mathit{tp}^{(n-1)}$. Take $\mathbb{E}_t$ of the
+identity. The spread is known at $t$, so it stays as it is, and the excess return becomes that constant:
+
+$$
+\begin{aligned}
+\mathbb{E}_t\big[y^{(n-1)}_{t+1} - y^{(n)}_t\big]
+&= \frac{\Signal{\mathit{sp}^{(n)}_t}}{n-1} + \text{constant}.
+\end{aligned}
+$$
+
+So regress the yield change on the spread over $n - 1$:
+
+$$
+\begin{aligned}
+y^{(n-1)}_{t+1} - y^{(n)}_t
+&= a + b_{\Delta y}\,\frac{\Signal{\mathit{sp}^{(n)}_t}}{n-1} \\
+&\quad + \varepsilon_{t+1}.
+\end{aligned}
+$$
+
+The hypothesis says $b_{\Delta y} = 1$, and the error $\varepsilon_{t+1}$ is a surprise that nothing known at $t$
+forecasts. This is the regression of Campbell & Shiller (1991, working paper, pdf p. 8, eq. 2).
+
+Why must the long yield rise? Think of the **capital loss**. A steep curve means the long bond pays a higher yield
+than the 1-year bond. Under the hypothesis both earn the same expected return, up to a constant. The only thing
+that can take the extra yield away is a fall in the bond's price over the year, and a falling price is a rising
+yield. The steeper the curve, the larger the capital loss must be. Campbell & Shiller (pdf p. 8) give this reading.
+
+### The perfect-foresight regression
+
+The second test looks further ahead. Chapter 40 compared each long yield with the short rates that followed. Call
+the average of those short rates, minus today's, the **perfect-foresight spread**:
+
+$$
+\mathit{pfs}^{(n)}_t = \frac1n\sum_{j=0}^{n-1} y^{(1)}_{t+j} - y^{(1)}_t .
+$$
+
+Under the hypothesis, $\Signal{\mathit{sp}^{(n)}_t}$ equals the expected value of $\mathit{pfs}^{(n)}_t$ plus a
+constant. So $\mathit{pfs}^{(n)}_t$ is the spread, minus a constant, plus the error in forecasting the short rates,
+which nothing known at $t$ predicts. Regress one on the other, and the slope is again 1:
+
+$$
+\mathit{pfs}^{(n)}_t = a + b_{\mathit{pfs}}\,\Signal{\mathit{sp}^{(n)}_t} + \varepsilon .
+$$
+
+This is Campbell & Shiller's eq. 3 (pdf pp. 8–9). On our data, with Newey–West errors of 18 lags for each year
+the left-hand side spans (the 18 of Cochrane & Piazzesi, 2005, p. 143, for one year), the slope is 0.73 (0.30) at
+2 years, 1.09 (0.32) at 5 years and 1.04 (0.06) at 10 years, not far from 1. Short rates did tend to rise after a
+steep curve. Campbell & Shiller find the same split: the spread forecasts short rates roughly as it should, and long
+yields the wrong way (pdf p. 23).
+
+Why Newey–West? At 10 years the left-hand side spans nine years, so neighbouring errors share up to 107 months, in a
+sample of 306 months from 1985-11 to 2017-09. The Hansen–Hodrick variance with 108 lags comes out negative: the
+failure of flat weights that [Chapter 4](/empirical-finance-lbs/chapters/04-autocorrelation-and-newey-west/) warns
+about.
+
+### The forward-spread regression
+
+The third test asks about returns directly. Under the hypothesis the expected excess return never moves, so
+nothing known at $t$ forecasts it. Fama & Bliss (1987), as Cochrane & Piazzesi (2005, p. 145) describe them, use
+the forward spread, the forward rate minus the 1-year yield:
+
+$$
+\begin{aligned}
+\Ret{rx^{(n)}_{t+1}}
+&= a + b_{\mathit{rx}}\big(f^{(n)}_t - y^{(1)}_t\big) \\
+&\quad + \varepsilon_{t+1}.
+\end{aligned}
+$$
+
+A constant cannot covary with anything, so the hypothesis says $b_{\mathit{rx}} = 0$. Its twin puts the change in
+the short rate on the left, and there the hypothesis says 1. For the 2-year bond the two left-hand sides add up to
+the forward spread itself, so the two slopes add up to 1 in any sample: on our data, 0.27 and 0.73.
+
+### Eleven months of overlap
+
+Each regression uses a one-year change, observed every month. The changes from January to January and from
+February to February share eleven months, so a shock enters twelve neighbouring errors, and the errors are
+correlated up to eleven months apart. Plain OLS treats the 455 months as 455 separate draws, but they span only
+about 38 separate years.
+
+The fix is the one of [Chapter 4](/empirical-finance-lbs/chapters/04-autocorrelation-and-newey-west/) and
+[Chapter 9](/empirical-finance-lbs/chapters/09-time-varying-expected-returns/): **Hansen–Hodrick** standard errors,
+which add the estimated error covariances up to lag 11 with full weight, because overlap creates exactly that much
+correlation.
+
+### The tests on our data
+
+Dates $t$ run from 1985-11 to 2025-09, 455 months, with Hansen–Hodrick errors in parentheses. The yield-change
+slope $b_{\Delta y}$ should be 1:
+
+| Maturity | Ours | Campbell & Shiller (1991), theirs |
+|---|---|---|
+| 2 years | 0.47 (0.68) | −1.034 (0.620) |
+| 5 years | −0.32 (0.70) | −2.022 (1.205) |
+| 10 years | −1.25 (0.70) | not reported |
+| 20 years | −2.09 (1.02) | not reported |
+
+The $t$-statistics against 1 are −0.79, −1.89, −3.20 and −3.03. Their column is the one-year horizon of Table 1a
+(pdf pp. 28–29), on monthly data from 1952 to 1987. The forward-spread
+slope $b_{\mathit{rx}}$ should be 0:
+
+| Maturity | Ours | Cochrane & Piazzesi (2005), theirs |
+|---|---|---|
+| 2 years | 0.27 (0.34) | 0.99 (0.33) |
+| 5 years | 0.75 (0.39) | 1.27 (0.64) |
+| 10 years | 1.40 (0.51) | not reported |
+| 20 years | 2.13 (0.95) | not reported |
+
+Their column is Table 2 (p. 145), with its small-sample ("Small T") standard errors, on monthly data from 1964 to
+2003 (p. 143). Our $t$-statistics against 0 are 0.79, 1.95, 2.75 and 2.24.
+
+Across every maturity from 2 to 20 years, our yield-change slopes are below 1, and negative from 4 years on. Our
+forward-spread slopes are above 0 and grow with maturity. The papers use older samples, and their slopes sit
+further from the hypothesis at 2 and 5 years, but all point the same way.
+
+### How far can chance move the slope?
+
+Campbell & Shiller simulate a world where the hypothesis holds (pdf pp. 20–22). We do the same with a simple
+world: the 1-year yield is a monthly AR(1) fitted to our data, and every long yield is the average expected short
+rate plus a constant.
+
+For the 2-year bond the answer has an exact form. In this world the spread and the yield change both depend on one
+thing, how far the short rate is from its mean $\mu_y$. Over a year the short rate keeps a share $\phi_y^{12}$ of
+that gap, since $\phi_y$ is its persistence per month. Let $\widehat{\phi_y^{12}}$ be the slope of next year's short
+rate on this year's, measured in the same sample. The steps are in the box; the result is
+
+$$
+\hat b_{\Delta y} = 1 + \frac{2\,\big(\phi_y^{12} - \widehat{\phi_y^{12}}\big)}{1 - \phi_y^{12}}.
+$$
+
+<details>
+<summary>The steps for the 2-year bond</summary>
+
+Over a year the expected gap shrinks by the factor $\phi_y^{12}$:
+$\mathbb{E}_t\big[y^{(1)}_{t+1}\big] - \mu_y = \phi_y^{12}\big(y^{(1)}_t - \mu_y\big)$. The 2-year yield averages this
+year's and next year's expected short rate:
+
+$$
+\begin{aligned}
+y^{(2)}_t = {} & \mu_y + \tfrac{1 + \phi_y^{12}}{2}\big(y^{(1)}_t - \mu_y\big) \\
+& + \mathit{tp}^{(2)}.
+\end{aligned}
+$$
+
+The regressor is the spread, since $n - 1 = 1$:
+
+$$
+\begin{aligned}
+\Signal{\mathit{sp}^{(2)}_t} = {} & \tfrac{\phi_y^{12} - 1}{2}\big(y^{(1)}_t - \mu_y\big) \\
+& + \mathit{tp}^{(2)}.
+\end{aligned}
+$$
+
+The left-hand side is
+
+$$
+\begin{aligned}
+y^{(1)}_{t+1} - y^{(2)}_t = {} & \big(y^{(1)}_{t+1} - \mu_y\big) \\
+& - \tfrac{1 + \phi_y^{12}}{2}\big(y^{(1)}_t - \mu_y\big) \\
+& - \mathit{tp}^{(2)}.
+\end{aligned}
+$$
+
+OLS with an intercept drops the constants, $\mu_y$ and $\mathit{tp}^{(2)}$. The slope is the sample covariance of
+the two sides over the sample variance of the regressor. Divide both by the sample variance of $y^{(1)}_t$, and use
+$\widehat{\operatorname{Cov}}(y^{(1)}_t, y^{(1)}_{t+1}) / \widehat{\operatorname{Var}}(y^{(1)}_t) = \widehat{\phi_y^{12}}$:
+
+$$
+\begin{aligned}
+\hat b_{\Delta y}
+&= \frac{\widehat{\phi_y^{12}} - \tfrac{1 + \phi_y^{12}}{2}}{\tfrac{\phi_y^{12} - 1}{2}} \\
+&= \frac{1 + \phi_y^{12} - 2\,\widehat{\phi_y^{12}}}{1 - \phi_y^{12}}.
+\end{aligned}
+$$
+
+Write the numerator as $(1 - \phi_y^{12}) + 2\big(\phi_y^{12} - \widehat{\phi_y^{12}}\big)$ and divide to get the
+result.
+
+</details>
+
+With $\widehat{\phi_y^{12}} = \phi_y^{12}$ the slope is exactly 1. But the fitted short rate is very persistent:
+$\phi_y^{12} = 0.914$, so the error in $\widehat{\phi_y^{12}}$ is multiplied by $2/(1 - \phi_y^{12}) = 23.2$. And
+[Chapter 12](/empirical-finance-lbs/chapters/12-stambaugh-bias/) showed that the estimated persistence of a
+persistent series is biased down, so $\widehat{\phi_y^{12}}$ tends to fall short of $\phi_y^{12}$. A sample of our
+length therefore tends to give a slope *above* 1, not below.
+
+The simulation confirms it. In 500 seeded samples of 479 months, the 2-year slope has a median of 2.83, and 90% of
+the samples fall between 0.36 and 7.88. Only 6.6% of the samples give a 2-year slope at or below our 0.47, 1.4% a
+5-year slope at or below −0.32, and 0.2% a 10-year slope at or below −1.25. Campbell & Shiller report the same
+kind of share from 1,000 runs of their own world: the share of slopes further from 1 than the data's, on the same
+side. At the one-year horizon it is 0.047 for the 2-year bond and 0.024 for the 5-year bond (Table 1a, pdf
+pp. 28–29). Chance can make the slope large, but it rarely makes it this negative.
+
+This world is deliberately simple: one factor drives every yield. So read the shares as a check of size, not as
+exact $p$-values.
+
+### What makes long yields move the wrong way
+
+Go back to the identity. It holds in every sample, so OLS on both sides gives
+
+$$
+\hat b_{\Delta y} = 1 - \frac{\widehat{\operatorname{Cov}}\big(\Ret{rx^{(n)}_{t+1}}, \Signal{\mathit{sp}^{(n)}_t}\big)}{\widehat{\operatorname{Var}}\big(\Signal{\mathit{sp}^{(n)}_t}\big)}.
+$$
+
+The fraction is the slope of the excess return on the spread. So a yield-change slope below 1 is the same fact as a
+spread that forecasts excess returns. Our 10-year slope of −1.25 says that one more point of spread came with 2.25
+more points of expected excess return over the next year.
+
+Now let the term premium move. Write the long yield as the average expected short rate, a constant
+$\mathit{tp}^{(n)}$ and a moving part, $(1 - \tfrac1n)\,\mathit{tp}_t$, whose weight leaves the 1-year yield
+alone. When $\mathit{tp}_t$ is high, three things happen at once:
+
+1. The long yield is high, so the spread is high.
+2. The bond is expected to earn the premium, so its expected excess return is high.
+3. The premium tends to fall back, and the long yield with it.
+
+The third point is the wrong-way move. The spread is high, and the long yield is expected to fall. In the identity,
+$\mathit{tp}_t$ enters the spread with a plus sign and the yield change with a minus sign. Campbell & Shiller use
+the same argument for a generic error added to the spread (pdf p. 23). In our world with a moving premium (a
+monthly AR(1) with persistence 0.95, our illustrative choice, not an estimate), the true slope is −0.77 at 2
+years, −0.76 at 5 years and −0.68 at 10 years.
+
+<Callout type="key">The yield change and the excess return are two sides of one identity. Long yields move the wrong
+way exactly because the spread forecasts bond excess returns, which is a bond risk premium that moves over time.</Callout>
+
+## <span class="section-tag">Playground</span> Every maturity, and the band of chance
+
+The widget runs a regression at every maturity from 2 to 20 years on our data. The dots are the slopes, with bars of
+two Hansen–Hodrick standard errors; the dashed line is the hypothesis. The button draws 500 seeded samples from the
+world where the hypothesis holds, at the maturity you choose, and shades the middle 90% of their slopes.
+
+<HorizonCurve client:visible predictor="spread" />
+
+<p class="try-this"><strong>Try this:</strong> with "yield change", the slope falls from 0.47 at 2 years to −2.09
+at 20 years. Press the button. At 10 years the band runs from 0.43 to 7.15, with its median at 2.64, and 0.2% of
+the samples are at or below the data's slope.</p>
+
+<p class="try-this"><strong>Try this too:</strong> switch to "excess return". The slopes rise from 0.27 at 2 years
+to 2.13 at 20, all above the line at 0. Press the button again at 10 years: the band runs from −3.44 to 0.32, and
+none of the samples reaches the data's 1.40.</p>
+
+Notice where the band sits. Where the hypothesis holds, yield-change slopes lean *above* 1 and excess-return slopes
+*below* 0. The data lean the other way in both: small samples push against the result, not towards it.
+
+## <span class="section-tag">Check yourself</span> Three questions
+
+<Quiz
+  client:visible
+  question="The 5-year yield is 2 points above the 1-year yield. Under the expectations hypothesis, by how much should the bond's yield rise over the next year, when it is a 4-year bond, apart from a constant?"
+  options={["0 points", "0.4 points", "0.5 points", "2 points"]}
+  answer={2}
+  explanation="The predicted change is $\mathit{sp}^{(n)}_t/(n-1) = 2/4 = 0.5$ points. The rise is the capital loss that takes away the bond's extra yield."
+/>
+
+<Quiz
+  client:visible
+  question="On our data the 10-year forward-spread slope is 1.40 with a standard error of 0.51. What does that say?"
+  options={["Excess returns are unpredictable, as the hypothesis says", "A higher forward spread came before higher bond excess returns, so expected excess returns move", "The forward spread forecasts the short rate perfectly", "Bonds earn less than bills on average"]}
+  answer={1}
+  explanation="The hypothesis says $b_{\mathit{rx}} = 0$. A slope of 1.40, 2.75 standard errors above zero, means the expected excess return moves with the forward spread: a time-varying bond risk premium."
+/>
+
+<Quiz
+  client:visible
+  question="In a world where the hypothesis holds, why do samples of our length tend to give a 2-year yield-change slope above 1?"
+  options={["The Hansen–Hodrick standard errors are too small", "The estimated persistence of the short rate tends to be too low, and the slope magnifies that error", "The term premium moves", "The data skip eleven months"]}
+  answer={1}
+  explanation="The sample slope is $1 + 2(\phi_y^{12} - \widehat{\phi_y^{12}})/(1 - \phi_y^{12})$. Chapter 12 shows that the estimate tends to fall short of the true persistence, and with $\phi_y^{12}$ near 1 the gap is multiplied many times."
+/>
+
+## <span class="section-tag">Recap & next up</span> What to remember
+
+- The identity $y^{(n-1)}_{t+1} - y^{(n)}_t = (\mathit{sp}^{(n)}_t - rx^{(n)}_{t+1})/(n-1)$ holds in every month;
+  with a constant expected excess return it gives a yield-change slope of 1, the capital loss that offsets a steep
+  curve.
+- On our data from 1985-11 to 2025-09 the yield-change slope is below 1 at every maturity and −1.25 at 10 years
+  ($t$ against 1 of −3.20), while the forward-spread slope is above 0 and grows to 2.13 at 20 years.
+- The spread does forecast short rates roughly as it should: the perfect-foresight slopes are 0.73 to 1.09.
+- Overlapping one-year changes need Hansen–Hodrick errors with eleven lags. Where the hypothesis holds, samples of our
+  length scatter widely but lean above 1: only 0.2% match our 10-year slope.
+- Long yields move the wrong way because the spread contains a bond risk premium that moves over time.
+
+**Next up:** "Level, slope, curvature and bond risk premia" asks which combination of today's yields forecasts that
+premium best, and finds one factor for all maturities.
+
+### Further reading
+
+- Campbell & Shiller (1991)
+- Cochrane & Piazzesi (2005)
+- Fama & Bliss (1987), as described by Cochrane & Piazzesi (2005, p. 145)
+- Campbell, Lo & MacKinlay (1997), Ch. 10
