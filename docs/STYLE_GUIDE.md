@@ -339,6 +339,20 @@ Bansal, Kiku & Yaron (2012) and Beeler & Campbell (2012) write $\mu$.
 | $y^{\text{Aaa}}_t$ | — | Log yield of a Moody's Aaa corporate bond (Chapter 46), so $\mathit{cs}_t = y^{\text{Aaa}}_t - y^{(n)}_t$ with a Treasury of the same maturity. The superscript is a rating in upright letters; a maturity is always a number in parentheses. The curriculum writes $y^{\text{other}}_t$ and $y^{\text{Treas}}_t$; here a Treasury yield is $y^{(n)}_t$ |
 | $\text{loss}_{t+1}$ | — | Fraction of a corporate bond's promised payment lost to default at $t+1$ (Chapter 46), so the bond pays $1 - \text{loss}_{t+1}$. A word, not a letter: $L$ counts Newey–West lags and is the entropy $L(X)$, and $D_t$ is a dividend. Krishnamurthy & Vissing-Jorgensen (2012) write $D^C_{t+\tau}$, with the opposite sign |
 
+### Part XIII: entropy, horizons and dividend strips (Chapters 47–49)
+
+Backus, Chernov & Zin (2014) write $m$ for the SDF $M_{t+1}$, $r$ for the gross return $1 + R_{t+1}$ and $r^1$ for
+$1 + R^f_t$; here $m$ is $\log M$ and $r$ a log return, so Chapters 47–49 translate their symbols. The entropy
+$L(X)$ of Part III always keeps its argument, so it never reads as the lag count $L$ or the eigenvalue matrix $L$.
+
+| Symbol | Macro | Meaning |
+|---|---|---|
+| $M^{\mathrm{P}}_{t+1}$, $M^{\mathrm{T}}_{t+1}$ | `\SDF` | Permanent and transitory parts of the SDF (Chapter 47), $M_{t+1} = M^{\mathrm{P}}_{t+1}M^{\mathrm{T}}_{t+1}$, each the one-period growth of its part: $\mathbb{E}_t[M^{\mathrm{P}}_{t+1}] = 1$, a martingale's growth, and $M^{\mathrm{T}}_{t+1} = 1/(1 + R^{(\infty)}_{t+1})$. Alvarez & Jermann (2005) write $M^P$ and $M^T$. Upright labels, so $\mathrm{T}$ never reads as the sample size $T$ and $\mathrm{P}$ never as a price $P_t$ |
+| $R^{(\infty)}_{t+1}$, $r^{(\infty)}_{t+1}$ | `\Ret` | Net and log return from $t$ to $t+1$ on the zero-coupon bond of infinite maturity (Chapter 47), the limit of $r^{(n)}_{t+1}$ as $n$ grows; in the data a 25- or 29-year bond stands in. Alvarez & Jermann (2005) write the gross return $R_{t+1,\infty}$; here the maturity is a superscript in parentheses, as in $r^{(n)}_{t+1}$, so $\infty$ never reads as a date |
+| $\kappa_j(m_{t+1})$ | — | $j$-th cumulant of the log SDF (Chapter 47): $\kappa_1$ is the mean and $\kappa_2$ the variance, and $L(M_{t+1}) = \sum_{j \ge 2}\kappa_j(m_{t+1})/j!$, so a normal $m$ leaves only $\kappa_2/2$. Backus, Chernov & Zin (2014) write $\kappa_j(\log m)$. Always indexed, so it never reads as the Campbell–Shiller constant $\kappa$ |
+| $\sigma_{\mathrm{N}}$ | — | Standard deviation of the normal part of log consumption growth in the jump model (Chapter 47), so $\sigma_c^2 = \sigma_{\mathrm{N}}^2 + \pi_{\mathrm{J}}(\mu_{\mathrm{J}}^2 + \sigma_{\mathrm{J}}^2)$. Backus, Chernov & Zin (2014) write $v^{1/2}$; $v_{t+1}$ is the state shock of Part XII. Upright, so it never reads as the number of assets $N$ |
+| $\pi_{\mathrm{J}}$, $\mu_{\mathrm{J}}$, $\sigma_{\mathrm{J}}$ | — | Jumps in log consumption growth (Chapter 47): the mean number of jumps a month, a Poisson intensity, and the mean and standard deviation of one normal jump. The SDF's entropy is $\tfrac12\gamma^2\sigma_{\mathrm{N}}^2 + \pi_{\mathrm{J}}(e^{-\gamma\mu_{\mathrm{J}} + \frac12\gamma^2\sigma_{\mathrm{J}}^2} - 1 + \gamma\mu_{\mathrm{J}})$. Backus, Chernov & Zin (2014) write $h$, $\theta$ and $\delta$; here $h$ is the habit weight, $\theta$ the GMM parameter vector and $\delta$ the time-discount factor. Upright $\mathrm{J}$, so it never reads as the statistic $J$; compare $\pi_D$ of Chapter 39 |
+
 ### Probability and statistics
 
 | Symbol | Macro | Meaning |
