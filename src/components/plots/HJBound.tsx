@@ -1,11 +1,16 @@
 import { Point, Polygon, Polyline } from 'mafs';
 import { useMemo, useState } from 'react';
 import { impliedRiskFree } from '../../lib/finance/consumptionPuzzle';
+import { lognormalMaxSharpe, lognormalSdfCurve, type SamplePreset } from '../../lib/finance/entropy';
 import { hjBoundSharpe, hjRegion } from '../../lib/finance/sdf';
 import { Button, Segmented, Slider } from '../ui/controls';
 import { RichText } from '../ui/Tex';
 import { WidgetFrame } from '../ui/WidgetFrame';
 import { useTweened } from './animation';
+import {
+  ASSET_LABELS, assetName, DEFAULT_SIGMA, PRESETS, presetLabel, RISKY_ASSETS, SIGMA, SIGMA_GRID, SIGMA_STEP, SIGMA_TICKS,
+  useEntropyViews, type RiskyAsset,
+} from './entropySample';
 import { percent } from './format';
 import { Label, PlotFrame } from './PlotFrame';
 import { DEFAULT_DELTA, HJ_GAMMAS, POSTWAR_START, powerUtilityPath, PUZZLE_SAMPLES, usePuzzleViews, type PuzzleSampleName } from './puzzleSample';
@@ -20,10 +25,13 @@ const LABELS: Record<SampleStart, string> = { '1926-07-01': '1926–2026', '1963
 /**
  * The Hansen–Jagannathan region σ(M) ≥ E[M] |SR| for the market's Sharpe ratio from ff3-monthly.
  * Default (Chapter 8): ±2 standard errors and a seeded power-utility SDF. `preset="power-utility"`
- * (Chapter 35): the power-utility curve of the measured consumption moments as γ rises.
+ * (Chapter 35): the power-utility curve of the measured consumption moments as γ rises. `preset="lognormal"`
+ * (Chapter 47): σ(M)/E[M] of a lognormal SDF against σ(log M), next to EntropyBound, with the Sharpe ratio of the
+ * same risky asset and sample.
  */
-export default function HJBound({ preset }: { preset?: 'power-utility' }) {
-  return preset === 'power-utility' ? <PowerUtilityView /> : <SimulatedView />;
+export default function HJBound({ preset }: { preset?: 'power-utility' | 'lognormal' }) {
+  if (preset === 'power-utility') return <PowerUtilityView />;
+  return preset === 'lognormal' ? <LognormalView /> : <SimulatedView />;
 }
 
 function SimulatedView() {
@@ -212,6 +220,87 @@ function PowerUtilityView() {
         </>
       }
       caption={`Data: ff3-monthly (Kenneth French Data Library), Mkt-RF from ${market.start.slice(0, 7)} to ${market.end.slice(0, 7)}, Sharpe ratio annualised as $\\sqrt{12}$ times the monthly one. Consumption: real nondurables and services per person, fred-consumption-annual for the annual samples (1930 on, postwar ${POSTWAR_START} on) and fred-cay-quarterly for the quarterly one, with $\\Rf{r^f}$ from goyal-welch-annual and goyal-welch-monthly. $\\SDF{M} = \\delta e^{-\\gamma \\Delta c}$ with $\\delta = ${DEFAULT_DELTA}$ a year and lognormal $\\Delta c$; moments annualised. Rates are log real rates.`}
+    />
+  );
+}
+
+const LN_Y: [number, number] = [0, 0.25];
+const LN_CURVE = lognormalSdfCurve(SIGMA_GRID).map((p) => [p.sigma, p.maxSharpe] as [number, number]);
+
+function LognormalView() {
+  const { views, failed } = useEntropyViews();
+  const [sigma, setSigma] = useState(DEFAULT_SIGMA);
+  const [asset, setAsset] = useState<RiskyAsset>('market');
+  const [preset, setPreset] = useState<SamplePreset>('all');
+
+  if (!views) {
+    const message = failed ? 'The data did not load.' : 'Loading the data…';
+    return (
+      <WidgetFrame
+        title="The same SDF against the Hansen–Jagannathan bound"
+        ariaLabel="The Hansen–Jagannathan ratio of a lognormal SDF against the volatility of its log, with the Sharpe ratio from the data. The data is loading."
+        plotHeight={HEIGHT}
+        plot={<p style={{ padding: '1rem', margin: 0, color: 'var(--text-muted)' }}>{message}</p>}
+        readout={<p>{message}</p>}
+      />
+    );
+  }
+
+  const view = views.presets[preset];
+  const { name, sharpe } = view.assets[asset];
+  const ratio = lognormalMaxSharpe(sigma);
+  const passes = ratio >= sharpe.value;
+  const who = assetName(name);
+
+  return (
+    <WidgetFrame
+      title="The same SDF against the Hansen–Jagannathan bound"
+      ariaLabel={`σ(log M) across, from 0 to 0.2 a month, and σ(M)/E[M] up. A solid horizontal line at ${sharpe.value.toFixed(3)}, the monthly Sharpe ratio of ${who} for ${presetLabel(views, preset)}, bounds the ratio from below; the shaded region above it holds every SDF that can price that return. A dashed curve shows the ratio of a lognormal SDF, close to σ(log M) itself. The dot at ${sigma.toFixed(3)} has ratio ${ratio.toFixed(3)}, ${passes ? 'above' : 'below'} the bound.`}
+      plotHeight={HEIGHT}
+      plot={
+        <PlotFrame
+          x={SIGMA}
+          y={LN_Y}
+          height={HEIGHT}
+          xTicks={SIGMA_TICKS}
+          yTicks={[0, 0.05, 0.1, 0.15, 0.2, 0.25]}
+          formatX={(v) => v.toFixed(2)}
+          formatY={(v) => v.toFixed(2)}
+          xLabel="σ(log M), a month"
+          yLabel="σ(M)/E[M], a month"
+        >
+          <Polygon points={[[SIGMA[0], sharpe.value], [SIGMA[1], sharpe.value], [SIGMA[1], LN_Y[1]], [SIGMA[0], LN_Y[1]]]} color="var(--c-data)" fillOpacity={0.15} weight={0} />
+          <Polyline points={[[SIGMA[0], sharpe.value], [SIGMA[1], sharpe.value]]} color="var(--c-data)" weight={2.5} fillOpacity={0} />
+          <Label x={SIGMA[0] + 0.004} y={sharpe.value} attach="ne" attachDistance={4} size={12} color="var(--c-data)">{`bound: ${who}`}</Label>
+          <Polyline points={LN_CURVE} color="var(--c-sdf)" weight={2} strokeStyle="dashed" fillOpacity={0} />
+          <Point x={sigma} y={ratio} color="var(--c-sdf)" />
+        </PlotFrame>
+      }
+      controls={
+        <>
+          <Slider label="$\sigma(\log\SDF{M})$" value={sigma} min={SIGMA[0]} max={SIGMA[1]} step={SIGMA_STEP} color="var(--c-sdf)" format={(v) => v.toFixed(3)} onChange={setSigma} />
+          <Segmented label="Risky asset" value={asset} onChange={setAsset} options={RISKY_ASSETS.map((a) => ({ value: a, label: ASSET_LABELS[a] }))} />
+          <Segmented label="Sample" value={preset} onChange={setPreset} options={PRESETS.map((p) => ({ value: p, label: presetLabel(views, p) }))} />
+        </>
+      }
+      readout={
+        <>
+          <p style={{ margin: '0 0 0.5rem' }}>
+            <span style={{ color: 'var(--c-data)' }}>— solid line: bound from the data</span>
+            <br />
+            <span style={{ color: 'var(--c-sdf)' }}>● dot: lognormal SDF; – – its curve</span>
+          </p>
+          <dl className="readout-grid">
+            <dt><RichText>{'$\\sigma(\\SDF{M})/\\mathbb{E}[\\SDF{M}]$'}</RichText></dt>
+            <dd style={{ color: 'var(--c-sdf)' }}>{ratio.toFixed(3)} a month</dd>
+            <dt>Sharpe, {name === 'Mkt' ? 'market' : name}</dt>
+            <dd style={{ color: 'var(--c-data)' }}>{sharpe.value.toFixed(3)} (s.e. {sharpe.se.toFixed(3)})</dd>
+            <dt>Prices it?</dt>
+            <dd className={passes ? 'good' : 'bad'}>{passes ? 'yes, above' : 'no, below'}</dd>
+          </dl>
+        </>
+      }
+      caption={`Data: ff3-monthly and ff25-size-bm-monthly (Kenneth French Data Library), ${view.estimate.start.slice(0, 7)} to ${view.estimate.end.slice(0, 7)}, ${view.estimate.months} months. The bound is the monthly Sharpe ratio of $\\Ret{R_{t+1}} - \\Rf{R^f_t}$, simple returns over the one-month bill, for the same asset as the entropy bound; its standard error ignores the error in the standard deviation. The SDF is lognormal: $\\sigma(\\SDF{M})/\\mathbb{E}[\\SDF{M}] = \\sqrt{e^{\\sigma^2(\\log\\SDF{M})} - 1}$.`}
     />
   );
 }
