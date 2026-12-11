@@ -141,14 +141,15 @@ deviation of consumption growth, 0.0135. We report 0.0040.
 
 ### The entropy bound, step by step
 
-Start from the pricing equation for any positive return, $\mathbb{E}_t[\SDF{M_{t+1}}(1 + \Ret{R_{t+1}})] = 1$.
+Start from the pricing equation, $\mathbb{E}_t[\SDF{M_{t+1}}(1 + \Ret{R_{t+1}})] = 1$, which holds for any positive
+return.
 
 1. The log is concave. By Jensen's inequality, the mean of a log is at most the log of the mean:
    $\mathbb{E}_t[\SDF{m_{t+1}}] + \mathbb{E}_t[\Ret{r_{t+1}}] \le \log 1 = 0$.
 2. The one-period riskless bond costs $\mathbb{E}_t[\SDF{M_{t+1}}] = 1/(1 + \Rf{R^f_t})$, so
    $\Rf{r^f_t} = -\log\mathbb{E}_t[\SDF{M_{t+1}}]$.
-3. By the definition of entropy, $\log\mathbb{E}_t[\SDF{M_{t+1}}] = L_t(\SDF{M_{t+1}}) + \mathbb{E}_t[\SDF{m_{t+1}}]$.
-   So $\Rf{r^f_t} = -L_t(\SDF{M_{t+1}}) - \mathbb{E}_t[\SDF{m_{t+1}}]$.
+3. The definition of entropy says $\log\mathbb{E}_t[\SDF{M_{t+1}}] = L_t(\SDF{M_{t+1}}) + \mathbb{E}_t[\SDF{m_{t+1}}]$
+   in every period, so the riskless rate is $\Rf{r^f_t} = -L_t(\SDF{M_{t+1}}) - \mathbb{E}_t[\SDF{m_{t+1}}]$.
 4. Subtract step 3 from step 1. The $\mathbb{E}_t[\SDF{m_{t+1}}]$ terms cancel:
    $\mathbb{E}_t[\Ret{r_{t+1}}] - \Rf{r^f_t} \le L_t(\SDF{M_{t+1}})$.
 5. Take the unconditional mean of both sides (Backus, Chernov & Zin, eq. 4, pdf p. 6):
@@ -171,7 +172,8 @@ $$
 L(\SDF{M_{t+1}}) &= \big(\log\mathbb{E}[\mathbb{E}_t\SDF{M_{t+1}}] \\
 &\qquad - \mathbb{E}[\log\mathbb{E}_t\SDF{M_{t+1}}]\big) \\
 &\quad + \mathbb{E}\big[\log\mathbb{E}_t\SDF{M_{t+1}} - \mathbb{E}_t\SDF{m_{t+1}}\big] \\
-&= L\big(1/(1 + \Rf{R^f_t})\big) + \mathbb{E}[L_t(\SDF{M_{t+1}})].
+&= L\big(1/(1 + \Rf{R^f_t})\big) \\
+&\quad + \mathbb{E}[L_t(\SDF{M_{t+1}})].
 \end{aligned}
 $$
 
