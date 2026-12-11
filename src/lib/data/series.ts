@@ -82,6 +82,9 @@ export const seriesColumns = {
     'PCND', 'PCESV', 'DNDGRG3Q086SBEA', 'DSERRG3Q086SBEA', 'TNWBSHNO',
     'COE', 'A577RC1Q027SBEA', 'A061RC1Q027SBEA', 'PCECTPI', 'B230RC0Q173SBEA',
   ],
+  'fred-broker-dealer-quarterly': ['BOGZ1FL664090005Q', 'BOGZ1FL664190005Q'],
+  'hkm-capital-quarterly': ['intermediary_capital_ratio', 'intermediary_capital_risk_factor', 'aem_leverage_factor'],
+  'hkm-capital-monthly': ['intermediary_capital_ratio', 'intermediary_capital_risk_factor'],
 } as const;
 
 export type SeriesId = keyof typeof seriesColumns;
