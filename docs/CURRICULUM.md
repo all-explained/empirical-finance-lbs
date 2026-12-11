@@ -646,7 +646,7 @@ Each chapter entry lists:
   \log R^{(\infty)}_{t+1}]$.
 - **Widgets:** `EntropyBound`: the entropy of a lognormal SDF against $\sigma(\log M)$, with the bound from the data.
   `HJBound` side by side.
-- **Data:** `ff3-monthly`, `gsw-zero-coupon`.
+- **Data:** `ff3-monthly`, `ff25-size-bm-monthly`, `gsw-svensson-parameters`.
 - **Readings:** Backus, Chernov & Zin (2014); Alvarez & Jermann (2005).
 - **Prereqs:** 8, 40.
 
