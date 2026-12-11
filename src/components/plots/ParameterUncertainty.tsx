@@ -136,13 +136,13 @@ export default function ParameterUncertainty({ initialT = 360, initialGamma = 4 
           <dl className="readout-grid">
             <dt>Horizon</dt>
             <dd>{monthCount(k)}</dd>
-            <dt>Weight with risk</dt>
+            <dt>Weight with estimation risk</dt>
             <dd style={{ color: 'var(--c-return)' }}>{num(wBayes)}</dd>
             <dt>Weight, plug-in</dt>
             <dd style={{ color: 'var(--c-model)' }}>{num(wPlug)}</dd>
             <dt>Ratio of weights</dt>
             <dd>{num(ratio)}</dd>
-            <dt>Variance a month</dt>
+            <dt>Predictive variance a month</dt>
             <dd>{num(horizon.perMonthVariance / horizon.plugIn.perMonthVariance)} × plug-in</dd>
             <dt>Sample</dt>
             <dd>{first} to {last}</dd>
