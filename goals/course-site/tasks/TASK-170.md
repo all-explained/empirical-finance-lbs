@@ -3,7 +3,7 @@ id: TASK-170
 title: 'Part XI fix: wording in chapters 40 and 41'
 milestone: M-13
 state: approved
-depends_on: []
+depends_on: [TASK-168]
 delivery: pr
 route: {platform: claude, model: opus, effort: high}
 ---
