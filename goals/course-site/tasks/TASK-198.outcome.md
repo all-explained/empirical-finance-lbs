@@ -3,8 +3,8 @@
 ## Acceptance
 
 - [x] Every exported function has a test against a reference value, and `npm test` passes, including the KaTeX
-  macro check. Evidence: `npm test` gives 117 files and 1,482 tests passed, with `tests/notation.test.ts` included.
-  The two new test files hold 29 tests. Each exported function and its reference:
+  macro check. Evidence: after merging `origin/main`, `npm test` gives 118 files and 1,508 tests passed, with
+  `tests/notation.test.ts` included. The two new test files hold 29 tests. Each exported function and its reference:
   - `benchmarkedDemand`: with $c_B = 0$ it equals $(37, 27)/105$, worked out by hand from $\Sigma^{-1}$, to 1e-12.
     Its direction equals `tangencyWeights`. At the optimum the objective equals
     $c_Bw_B'\mu + \mu'\Sigma^{-1}\mu/(2\gamma)$, and five perturbations each lower it.
@@ -31,16 +31,18 @@
   - `bandwidthPath`: at each bandwidth it equals `fuzzyRD` (with a treatment) or `sharpRD` (without one), and its
     estimates on the default seed are pinned.
   - `binnedMeans` and `binnedCounts`: hand-computed bins with the cut-off as a bin edge.
-- [x] `npm run build` passes, and `astro check` reports 0 errors. Evidence: exit 0. The check prints "Result (327
+- [x] `npm run build` passes, and `astro check` reports 0 errors. Evidence: exit 0. The check prints "Result (329
   files): 0 errors, 0 warnings, 1 hint" and the build reports "54 page(s) built". The hint is the unused `Matrix`
   import in `src/lib/finance/news.ts` (issue #88), which this PR does not touch.
 - [x] The outcome sets the seeded RD estimates by bandwidth and order next to Chang, Hong & Liskovich's Table 4
   (pdf pp. 20–21), marked as theirs, and states the derivation of the benchmarked demand. Evidence: see the sections
   "Seeded RD estimates next to Table 4" and "Derivation of the benchmarked demand" below.
-- [x] `docs/STYLE_GUIDE.md` §3 has a new table, "Part XV: asset management (Chapters 55–57)", with rows for the new
-  symbols. The outcome lists each symbol with the clash it avoids. Evidence: the table sits after the Part XIV table,
-  with 10 rows. No parallel Part XV task had added the table on `origin/main` at `bf5351d`. See "Notation" below.
-  All 64 inline formulas of the new rows render with KaTeX in `strict: 'error'` mode.
+- [x] `docs/STYLE_GUIDE.md` §3 Part XV table, "Part XV: asset management (Chapters 55–57)", has rows for the new
+  symbols. The outcome lists each symbol with the clash it avoids. Evidence: TASK-196 (#201) added the table first,
+  and the merge of `origin/main` at `754dc97` keeps one table: its 14 Chapter 55–56 rows, then this task's 10
+  Chapter 57 rows. No symbol appears twice. Four of this task's rows now also name the Chapter 55 symbols they must
+  not be read as: $c(q)$, $\tau_0$ and $\tau_t$, $p_t(\hat\alpha)$, and the $B$ of $R^B_t$. See "Notation" below.
+  Every inline formula of the merged Part XV section renders with KaTeX in `strict: 'error'` mode.
 - [x] `git status --short` shows only `src/lib/finance/benchmarking.ts`, `src/lib/stats/rd.ts`, their tests,
   `docs/STYLE_GUIDE.md` and this outcome. Evidence: before the commit, `git status --short` printed exactly these
   six paths: `M docs/STYLE_GUIDE.md`, `?? goals/course-site/tasks/TASK-198.outcome.md`,
@@ -140,21 +142,21 @@ Over 500 seeds at bandwidth 100 with $\mathrm{p} = 1$:
 
 ### Notation
 
-New table "Part XV: asset management (Chapters 55–57)" in `docs/STYLE_GUIDE.md` §3. Each symbol and the clash it
-avoids:
+Rows added to the Part XV table of `docs/STYLE_GUIDE.md` §3, after the rows of TASK-196. Each symbol and the clash
+it avoids:
 
 | Symbol | Meaning | Clash avoided | Curriculum / paper |
 |---|---|---|---|
 | $\theta_B$ | benchmarked manager's holding | bare $\theta$ is the GMM parameter vector; $\theta_{\text{DE}}$ (Chapter 54), $\theta_g$, $\theta_{\text{EZ}}$ | curriculum $\theta$; paper none |
-| $c_B$ | benchmark tilt | $c_t$ log consumption; the RD cut-off (now $\mathit{cut}$) | curriculum $c$; paper none |
+| $c_B$ | benchmark tilt | $c_t$ log consumption; $c(q)$, the cost per dollar of Chapter 55; the RD cut-off (now $\mathit{cut}$) | curriculum $c$; paper none |
 | $w_B$ | benchmark weights | none; it is §3's $w$ (portfolio weights) for the benchmark | paper: "index weights" |
 | $\omega_B$ | share of wealth benchmarked | $\lambda$ (risk premium); Chapter 14's $\omega$, $\omega_j$ (Chapter 48), $\omega_{it}(k)$ (Chapter 54) | paper: dollars benchmarked, no symbol |
-| $\tau_{\mathrm{RD}}$ | RD effect | option life $\tau$, Part XIV's $\tau_0$, $\tau_T$; the paper's $\tau_{it}$ (side indicator, now $\mathbf{1}\{\mathit{rank}_{it} > \mathit{cut}\}$) | curriculum $\tau$; paper $\beta_{0r}$ |
+| $\tau_{\mathrm{RD}}$ | RD effect | option life $\tau$, the prior and posterior $\tau_0$, $\tau_T$, $\tau_t$ of Part XIV and Chapter 55; the paper's $\tau_{it}$ (side indicator, now $\mathbf{1}\{\mathit{rank}_{it} > \mathit{cut}\}$) | curriculum $\tau$; paper $\beta_{0r}$ |
 | $\mathit{rank}_{it}$ | running variable (end-of-May size rank) | $x$ (a predictor in §3); $r$ (a log return in §3) | curriculum $x$; paper $r_{it}$ |
 | $\mathit{cut}$ | cut-off rank | $c_t$ log consumption; $c_B$ | curriculum and paper $c$ |
 | $\mathit{member}_{it}$ | bottom-index membership | $D_t$ dividend; $D$ the GMM Jacobian | paper $D_{it}$ |
 | $\mathit{bw}$ | bandwidth in ranks | $h$, Chapter 54's horizon and Chapter 37's habit weight | paper: "bandwidth" |
-| $\mathrm{p}$ | polynomial order on each side | $p_t$, the log price | paper $p$ |
+| $\mathrm{p}$ | polynomial order on each side | $p_t$, the log price; $p_t(\hat\alpha)$, the density of Chapter 55 | paper $p$ |
 
 ### Deviations and shortcuts, each named in a code comment
 
