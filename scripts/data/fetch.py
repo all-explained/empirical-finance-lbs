@@ -630,6 +630,82 @@ def osap(refresh: bool) -> list[dict]:
     return [*datasets, documentation]
 
 
+SPF_URL = (
+    "https://www.philadelphiafed.org/-/media/FRBP/Assets/Surveys-And-Data/"
+    "survey-of-professional-forecasters/historical-data/SPFmicrodata.xlsx"
+)
+SPF_CITATION = (
+    "Federal Reserve Bank of Philadelphia, Survey of Professional Forecasters, "
+    "individual forecasts (TBILL, TBOND). Croushore (1993), Introducing: The Survey "
+    "of Professional Forecasters, Business Review, Nov/Dec, 3–15."
+)
+SPF_VARIABLES = {
+    "TBILL": "Three-month Treasury bill rate",
+    "TBOND": "Ten-year Treasury bond rate",
+}
+
+
+def spf(refresh: bool) -> dict:
+    """Keep the SPF's five quarterly-average forecasts (columns 2 to 6) as published."""
+    path = download("spf-microdata.xlsx", SPF_URL, refresh)
+    workbook = openpyxl.load_workbook(path, read_only=True, data_only=True)
+    variables = {}
+    try:
+        for name, label in SPF_VARIABLES.items():
+            sheet = workbook[name]
+            rows_iter = sheet.iter_rows(values_only=True)
+            header = list(next(rows_iter))
+            expected = ["YEAR", "QUARTER", "ID", "INDUSTRY"] + [
+                f"{name}{k}" for k in range(1, 7)
+            ]
+            if header[:10] != expected:
+                raise ValueError(f"spf-rates-quarterly: {name} layout changed")
+            rows = []
+            for year, quarter, forecaster, industry, _, *forecasts in rows_iter:
+                values = [numeric(value) for value in forecasts[:5]]
+                if all(value is None for value in values):
+                    continue
+                rows.append(
+                    [
+                        f"{int(year)}-{3 * int(quarter) - 2:02}-01",
+                        int(forecaster),
+                        None if numeric(industry) is None else int(industry),
+                        *values,
+                    ]
+                )
+            if not rows or rows != sorted(rows, key=lambda row: row[:2]):
+                raise ValueError(f"spf-rates-quarterly: {name} rows empty or unsorted")
+            keys = [row[:2] for row in rows]
+            if len({tuple(key) for key in keys}) != len(keys):
+                raise ValueError(f"spf-rates-quarterly: {name} duplicate quarter and ID")
+            variables[name] = {"description": label, "rows": rows}
+    finally:
+        workbook.close()
+    return {
+        "id": "spf-rates-quarterly",
+        "title": "Survey of Professional Forecasters, individual rate forecasts",
+        "source": "Federal Reserve Bank of Philadelphia, Survey of Professional Forecasters",
+        "url": SPF_URL,
+        "citation": SPF_CITATION,
+        "retrieved": date.fromtimestamp(path.stat().st_mtime).isoformat(),
+        "frequency": "quarterly",
+        "columns": [
+            {"name": "quarter", "unit": "ISO 8601", "description": "First day of the survey quarter t"},
+            {"name": "id", "unit": "integer", "description": "Forecaster identification number; see docs/DATA.md"},
+            {"name": "industry", "unit": "code", "description": "Industry code (1, 2 or 3); null if not published"},
+            *[
+                {
+                    "name": f"h{h}",
+                    "unit": "percent",
+                    "description": f"Forecast of the quarterly average rate for quarter t+{h}; null if missing",
+                }
+                for h in range(5)
+            ],
+        ],
+        "variables": variables,
+    }
+
+
 def build_all(refresh: bool) -> list[dict]:
     datasets = [
         french(
@@ -893,6 +969,7 @@ def build_all(refresh: bool) -> list[dict]:
         raise ValueError("fred-cay-quarterly: gap in quarterly observations")
     datasets.append(cay)
     datasets.extend(osap(refresh))
+    datasets.append(spf(refresh))
     return datasets
 
 
