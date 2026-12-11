@@ -25,7 +25,7 @@
 import type { Consumption, ConsumptionSample } from './consumptionPuzzle';
 import { epsteinZinTheta } from './longRunRisk';
 import { exactLogReturn, linearisationConstants } from './presentValue';
-import { sequentialConjugateRegression, trainingPrior, type NormalInverseGamma } from '../stats/bayes';
+import { coefficientMarginal, sequentialConjugateRegression, trainingPrior, varianceMarginal, type NormalInverseGamma } from '../stats/bayes';
 import { ols } from '../stats/ols';
 import { studentTQuantile } from '../math/distributions';
 import { inverse } from '../math/linalg';
@@ -109,17 +109,17 @@ function conjugateStep(belief: NormalInverseGamma, dc: number): Omit<Ar1Step, 'r
   if (!(belief.shape > 1 && belief.scale > 0)) throw new RangeError('ar1Learner: the belief needs shape > 1 and a positive scale');
   const [a, phi] = belief.mean;
   const V = inverse(belief.precision);
-  // E[σ_ε²] = scale/(shape − 1); given σ_ε², b ~ N(b_t, σ_ε² V_t), so Cov(b) = E[σ_ε²] V_t.
-  const variance = belief.scale / (belief.shape - 1);
+  // Given σ_ε², b ~ N(b_t, σ_ε² V_t), so Cov(b) = E[σ_ε²] V_t.
+  const variance = varianceMarginal(belief).mean;
   const [covAPhi, varPhi] = [variance * V[0][1], variance * V[1][1]];
-  // The marginal of b is t_ν(b_t, s_t² V_t) with ν = 2·shape and s_t² = scale/shape.
-  const s2 = belief.scale / belief.shape;
-  const q = studentTQuantile(0.95, 2 * belief.shape);
-  const halfPhi = q * Math.sqrt(s2 * V[1][1]);
+  // The marginal of b is t_ν(b_t, S), S = s_t² V_t.
+  const { scale: S, degrees } = coefficientMarginal(belief);
+  const q = studentTQuantile(0.95, degrees);
+  const halfPhi = q * Math.sqrt(S[1][1]);
   // Delta method for μ_c = a/(1 − φ_c), gradient g = (1/(1 − φ), a/(1 − φ)²).
   const mu = a / (1 - phi);
   const g = [1 / (1 - phi), a / (1 - phi) ** 2];
-  const halfMu = q * Math.sqrt(s2 * (g[0] * g[0] * V[0][0] + 2 * g[0] * g[1] * V[0][1] + g[1] * g[1] * V[1][1]));
+  const halfMu = q * Math.sqrt(g[0] * g[0] * S[0][0] + 2 * g[0] * g[1] * S[0][1] + g[1] * g[1] * S[1][1]);
   return {
     dc, a, phi, sigma: Math.sqrt(variance),
     mean: { mean: mu, lower: mu - halfMu, upper: mu + halfMu },

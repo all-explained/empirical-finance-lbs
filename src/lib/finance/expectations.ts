@@ -23,7 +23,7 @@ import { getColumn, type Series } from '../data/series';
 import type { SpfRates, SpfVariable } from '../data/spf';
 import { cdf } from '../math/normal';
 import { normalRng } from '../math/rng';
-import { kalmanLocalLevel, steadyStateVariance } from '../stats/bayes';
+import { kalmanLocalLevel, steadyStateGain, steadyStateVariance } from '../stats/bayes';
 import { ols } from '../stats/ols';
 
 function requireFinite(values: readonly number[], name: string): void {
@@ -306,7 +306,7 @@ export function diagnosticForecasters(
   const { persistence: phi, shockSd, noiseSd, theta } = params;
   const filter = localLevel(params);
   const V = steadyStateVariance(filter);
-  const gain = V / (V + noiseSd ** 2);
+  const gain = steadyStateGain(filter);
   const decay = (1 - gain) * Math.abs(phi);
   const burnIn = decay === 0 ? 0 : Math.ceil(Math.log(1e-9) / Math.log(decay));
   // Quarters burnIn + 1 … burnIn + quarters are kept; one more before them for the revision, h after for the error.
@@ -368,8 +368,7 @@ export function cgCoefficients(params: DiagnosticParams, h: number, forecasters 
     throw new RangeError('cgCoefficients: forecasters must be a positive integer or Infinity');
   }
   const { persistence: phi, shockSd, noiseSd, theta } = params;
-  const V = steadyStateVariance(localLevel(params));
-  const K = V / (V + noiseSd ** 2);
+  const K = steadyStateGain(localLevel(params));
   const noise = noiseSd ** 2 / forecasters;
   // Var(FR_t) and Cov(FR_t, FR_{t−1}) of the rational consensus revision; the diagnostic revision is (1 + θ)FR_t − φθFR_{t−1}.
   const a = (1 - K) * phi;

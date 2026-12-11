@@ -94,7 +94,7 @@ export default function BeliefRevision() {
   const truthMean = truth ? truth.a / (1 - truth.phi) : 0;
 
   const step = path?.beliefs[t];
-  const label = path ? (path.dates ? quarterName(path.dates[t]) : `${t} of ${T - 1}`) : '';
+  const label = path ? (path.dates ? quarterName(path.dates[t]) : `${t + 1} of ${T}`) : '';
   const latestRevision = step && t > 0 ? step.revision : NaN;
   const surprise = path ? path.surprise[t] : 0;
 
@@ -199,9 +199,9 @@ export default function BeliefRevision() {
               <dd style={{ color: 'var(--c-model)' }}>{pct(step.mean.mean)} a qtr</dd>
               <dt><RichText>{'Persistence $\\hat\\phi_{c,t}$'}</RichText></dt>
               <dd style={{ color: 'var(--c-model)' }}>{num(step.persistence.mean)}</dd>
-              <dt>Latest revision</dt>
+              <dt>Revision of expected growth</dt>
               <dd>{Number.isNaN(latestRevision) ? 'none yet' : `${signed(latestRevision * 100, 3)} pts`}</dd>
-              <dt>Realised − expected</dt>
+              <dt>Realised − expected return, summed</dt>
               <dd style={{ color: 'var(--c-return)' }}>{signed(surprise * 100, 1)}% in all</dd>
             </dl>
           </>
