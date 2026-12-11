@@ -133,7 +133,7 @@ option or tick data, and nothing went to the cluster or the CEMFI PC.
 
 ### Verified revision
 
-VERIFIED_REVISION
+`b5f2972` (code, tests and style guide; this outcome commit changes only this file). Verify ran on it: `npm ci`, `npm test` (108 files, 1312 tests passed), `npm run build` (exit 0) and `git status --short` (only the four task files before the commit).
 
 ### Proposed follow-ups
 
