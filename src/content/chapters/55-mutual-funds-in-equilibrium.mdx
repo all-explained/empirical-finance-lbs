@@ -299,16 +299,16 @@ skill.</p>
 <Quiz
   client:visible
   question="Two funds, aged 2 and 10, both beat the benchmark by 10% this year. Why does the younger one get more new money?"
-  options={["Its gain $\\mathcal{K}_t$ is larger, so one return moves the belief more", "It is smaller, so the same dollars are a larger percentage", "Its fee is lower", "Young funds run less money actively"]}
-  answer={0}
+  options={["It is smaller, so the same dollars are a larger percentage", "Its gain $\\mathcal{K}_t$ is larger, so one return moves the belief more", "Its fee is lower", "Young funds run less money actively"]}
+  answer={1}
   explanation="The gain $\mathcal{K}_t = (1/\sigma^2)/(1/\tau_0^2 + t/\sigma^2)$ falls with age: 0.071 at age 2 and 0.045 at age 10. The percentage flow above $q^{\mathrm{c}}$ depends on age, not on size."
 />
 
 <Quiz
   client:visible
   question="Once investors know a manager's skill $\alpha$ exactly, who receives the value her active strategy creates beyond its costs?"
-  options={["The manager, as fees $f q_t$", "The investors, as a positive net alpha", "It is split equally", "Nobody, because costs absorb it all"]}
-  answer={0}
+  options={["The investors, as a positive net alpha", "It is split equally", "The manager, as fees $f q_t$", "Nobody, because costs absorb it all"]}
+  answer={2}
   explanation="At the competitive size, $q^{\mathrm{act}}_t\hat\alpha_t - C(q^{\mathrm{act}}_t) = f q_t$, so the value added equals the fees, and investors earn the benchmark. Scarce skill earns the rent; plentiful money does not."
 />
 
