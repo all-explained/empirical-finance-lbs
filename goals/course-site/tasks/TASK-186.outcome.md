@@ -7,8 +7,8 @@
   functions (`ar1Learner`, `historicalPrior`, `lookAheadPrior`, `fixedParameters`, `regimeFilter`, `regimeMle`,
   `learningSample`, `revisionRegression`, `anticipatedUtilityPrices`, `pricedLearningPremium`,
   `simulateLearningEconomy`, `realisedMinusExAnte`), each with its reference value stated in the test (see
-  "Tests" below). `npm test`: 109 files, 1334 tests passed, `tests/notation.test.ts` included.
-- [x] `npm run build` passes. Evidence: `astro check` reports 0 errors and 0 warnings over 306 files, and the build
+  "Tests" below). `npm test`: 110 files, 1382 tests passed, `tests/notation.test.ts` included.
+- [x] `npm run build` passes. Evidence: `astro check` reports 0 errors and 0 warnings over 308 files, and the build
   completes (50 pages). Its one hint is an unused type import in `src/lib/finance/news.ts`, outside this task and open as issue #88.
 - [x] The outcome sets our revision coefficient next to JLM's Table 1 (pdf p. 30) and our realised and ex-ante premia
   next to their Table 3 (pdf p. 42), marked as theirs, and says why they differ. Evidence: the sections "Revision
@@ -179,8 +179,8 @@ the realised premium.
 
 ### Verified revision
 
-`npm ci`, `npm test`, `npm run build` and `git status --short` on the branch head, rebased on `origin/main`
-(`a6e5277`, TASK-185, whose Part XIV rows are kept). Where jobs ran: everything on the MacBook. The tests read only
+`npm ci`, `npm test`, `npm run build` and `git status --short` on the branch head, with `origin/main`
+merged in (`ece04c5`, TASK-189; the Part XIV rows of TASK-185 and TASK-189 are kept). Where jobs ran: everything on the MacBook. The tests read only
 the committed `fred-cay-quarterly`, `fred-consumption-annual` and `goyal-welch-monthly` extracts and seeded
 simulations; the new test file takes about 2 seconds. Nothing went to the cluster or the CEMFI PC.
 
