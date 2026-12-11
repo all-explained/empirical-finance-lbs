@@ -213,9 +213,10 @@ $\mu_0 = 5\%$ and $\tau_0 \approx 10\%/(2 \times 1.96)$, about 2.5%.
 
 A second way avoids judgement: let early data set the prior. Johannes, Korteweg & Polson (2014, working paper pdf
 p. 13) train the priors of their predictive regressions on 1927–1929. They start from a prior that says nothing, update it on those years, and
-use the result as the prior for the rest. Do the same here. With a flat start, the first 42 months, July 1926 to
-December 1929, give the prior $N(\bar r_{\text{train}}, \sigma^2/42)$: 13.95% a year with a standard deviation
-of 9.82%. The late 1920s were a boom, so this prior is optimistic and wide.
+use the result as the prior for the rest. Do the same here. Our `ff3-monthly` data start in July 1926, so our
+training sample also holds the last six months of 1926; Chapter 51's `goyal-welch-monthly` sample uses the 36
+months of 1927–1929. With a flat start, the first 42 months, July 1926 to December 1929, give the prior
+$N(\bar r_{\text{train}}, \sigma^2/42)$: 13.95% a year with a standard deviation of 9.82%. The late 1920s were a boom, so this prior is optimistic and wide.
 
 Now update it on the other 1,160 months. Precisions add, and the weights are 42 and 1,160 months, so the
 posterior mean is $(42\,\bar r_{\text{train}} + 1160\,\bar r_{\text{rest}})/1202$, which is the full-sample mean. The
@@ -399,7 +400,7 @@ smaller gain than a random walk with the same shocks?</p>
   walk, the estimate is an exponentially weighted average with weights $\mathcal{K}(1 - \mathcal{K})^j$, and the
   uncertainty never goes away.
 
-**Next up:** *Learning and portfolio choice* asks how to invest when the parameters are uncertain, using the
+**Next up:** [Chapter 51](/empirical-finance-lbs/chapters/51-learning-and-portfolio-choice/), *Learning and portfolio choice*, asks how to invest when the parameters are uncertain, using the
 whole posterior instead of its mean.
 
 ### Further reading

@@ -23,7 +23,7 @@ quarter at a time.
 
 Picture yourself in 1952. All you know about consumption comes from 1930 to 1946: the Depression and the war.
 Trained on those years, your beliefs say that real consumption per person grows 0.71% a quarter, with shocks of
-0.87% and a persistence of 0.56. Over the next 57 years, to 2009, growth in fred-cay-quarterly averaged only 0.53% a
+0.87% and a persistence of 0.56. Over the next 57 years, to 2009, growth in `fred-cay-quarterly` averaged only 0.53% a
 quarter, with shocks about half as large.
 
 You learn this one quarter at a time, and your beliefs move each quarter. Meanwhile the stock market paid a log
@@ -96,7 +96,7 @@ are fixed: $a$, $\phi_c$, $\sigma_\varepsilon$ or the regime means. State learni
 keeps moving. Parameter learning ends: with enough data the posterior collapses.
 
 JLM separate the two with a **fixed-parameter** benchmark: an investor who knows the end-of-sample estimates and
-learns only the state (pdf p. 12). In our AR(1) the state is $\Delta c_t$ itself, which she sees, so the fixed
+learns only the state (pdf p. 12). In our AR(1) the state is $\Delta c_t$ itself, which the investor sees, so the fixed
 benchmark learns nothing at all. Our state-only benchmark is therefore the regime filter at its fitted parameters.
 
 ### One quarter of updating
@@ -292,7 +292,7 @@ errors, and the AR(1) is simpler than JLM's model.
 </Callout>
 
 <Callout type="note" title="The symbols">
-The curriculum writes $\Delta c_{t+1} = \mu_{s_{t+1}} + \sigma\varepsilon_{t+1}$. Here it is
+JLM write $\mu_{s_{t+1}}$ and $\sigma_{s_{t+1}}$. Here it is
 $\mu_{c,s_{t+1}}$ and $\sigma_{c,s_{t+1}}$, because $\mu$ and $\sigma$ alone are moments of returns. The
 posterior of mean growth is $\hat\mu_{c,t}$. JLM's leverage $\lambda$ is $\beta_{d,c}$, and their $PC_t$ is
 $e^{\Signal{pc_t}}$. Every rate here is a quarterly log rate; annual figures are 4 times quarterly ones.
@@ -349,7 +349,7 @@ over the whole path, because they are least-squares residuals.</p>
   expected returns whose sign depends on the sample.
 - Pricing parameter uncertainty raises the premium many times over, but only while beliefs are imprecise.
 
-**Next up:** *Learning in high dimensions* asks what happens when investors learn from many predictors at once.
+**Next up:** [Chapter 53](/empirical-finance-lbs/chapters/53-learning-in-high-dimensions/), *Learning in high dimensions*, asks what happens when investors learn from many predictors at once.
 
 ### Further reading
 
