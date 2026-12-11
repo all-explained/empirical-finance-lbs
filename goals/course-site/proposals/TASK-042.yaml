@@ -1,0 +1,563 @@
+format: goal-proposal/v1
+task: TASK-042
+add:
+  - ref: lib-bayes
+    title: 'Library: normal–normal updating, conjugate Bayesian regression, the Student t predictive distribution and the Kalman filter'
+    milestone: M-16
+    why: >-
+      SC-7 and M-16. Every chapter of Part XIV updates a belief with Bayes' rule. Chapter 50 updates a belief about the
+      mean return and tracks a drifting mean with the Kalman filter; chapter 51 needs the predictive distribution of a
+      Bayesian regression; chapter 52 learns the mean and persistence of consumption growth with the same regression;
+      chapter 53 prices with the posterior mean of a regression with a normal prior (a ridge estimator); chapter 54
+      builds rational and diagnostic forecasters on the Kalman filter. `src/lib` has OLS, the AR(1) and VAR helpers,
+      `logGamma` and `regularizedBeta`, but no posterior, no Student t and no filter. One shared library keeps the
+      updating formulas in one place. Needs no data task, so it starts at once.
+    scope: |-
+      Add `src/lib/stats/bayes.ts` and `src/lib/stats/bayes.test.ts`, and the Student t distribution in `src/lib/math/distributions.ts` with its tests in `src/lib/math/distributions.test.ts`. Read first: the entries of chapters 50 to 54 in `docs/CURRICULUM.md`, `docs/STYLE_GUIDE.md` §3 (the Returns and prices table, the Probability and statistics table, the Part III, Part X and Part XIII tables), the `ff3-monthly` row of `docs/DATA.md`, `src/lib/math/distributions.ts` (`logGamma`, `regularizedBeta`), `src/lib/math/linalg.ts`, `src/lib/math/rng.ts`, `src/lib/stats/ols.ts`, `src/lib/stats/var.ts` (`simulateAR1`, `fitAR1` lives in `src/lib/finance/predictive.ts`) and `src/lib/stats/moments.ts`.
+
+      Readings. Open with `pdftotext -layout` and cite pages in doc comments for anything you take from them:
+      - `/Users/jesusvillotamiranda/GitHub/empirical-finance-lbs/source/papers/JohannesKortewegPolson2014.pdf` (working paper of 10 January 2012; cite the 2014 *Journal of Finance* article and name working-paper pdf pages; printed page = pdf page): the predictive distribution as an average over the posterior, eqs. (12)–(13), and why it has fatter tails and a larger variance than the plug-in distribution, pdf p. 11; conjugate priors trained on 1927–1929, pdf p. 13.
+      - `/Users/jesusvillotamiranda/GitHub/empirical-finance-lbs/source/papers/AdamNagel2022.pdf` (NBER working paper 29977, April 2022; cite the 2023 *Handbook of Economic Expectations* chapter and name working-paper pdf pages; printed page = pdf page − 2): learning the mean of i.i.d. growth, eq. (27), and why a random-walk mean makes the posterior mean an exponentially weighted average with fixed weights, pdf pp. 29–30.
+      - `/Users/jesusvillotamiranda/GitHub/empirical-finance-lbs/source/papers/BordaloEtAl2020.pdf` (NBER working paper 24932, August 2018; cite the 2020 *American Economic Review* article and name working-paper pdf pages; printed page = pdf page − 1): the Kalman filter for an AR(1) state seen through a noisy signal, eq. (5), and its steady-state variance, eq. (9), pdf pp. 21–22. The diagnostic distortion of eq. (8) belongs to the expectations library, not here.
+      Ideas not taken from these readings (the conjugate normal–inverse-gamma algebra, the t distribution) are textbook results: derive them in a doc comment instead of citing a reading.
+
+      Functions:
+      - `studentTPdf`, `studentTCdf` (through `regularizedBeta`) and `studentTQuantile` (by root finding with `src/lib/math/rootFind.ts`), with location and scale.
+      - `normalNormalUpdate(prior, data)`: the posterior mean and variance of a mean $\mu$ with known return variance, $\tfrac{\mu_0/\tau_0^2 + T\bar r/\sigma^2}{1/\tau_0^2 + T/\sigma^2}$ and $(1/\tau_0^2 + T/\sigma^2)^{-1}$; `normalNormalPath(prior, returns, sigma)`: the same, one observation at a time, with a 95% posterior interval at every date and the weight on the prior.
+      - `conjugateRegression(prior, X, y)` and `sequentialConjugateRegression(prior, X, y)`: the normal–inverse-gamma posterior of a linear regression (coefficient mean and precision, and the two inverse-gamma parameters), in one batch and as a recursion one row at a time; the marginal posterior of the coefficients (multivariate t) and of the variance; the one-step predictive distribution of $y$ for a new row (Student t: location, scale, degrees of freedom); and `trainingPrior(X, y, scale)`: a proper prior from a training sample, as Johannes, Korteweg & Polson do (pdf p. 13), with a factor that widens it. The known-variance special case, `normalRegressionPosterior(X, y, priorMean, priorPrecision, noiseVariance)`, returns the posterior mean and covariance; with prior mean zero and prior precision $\kappa I$ its mean is the ridge estimator with penalty $\kappa\sigma^2$ (state this in a doc comment).
+      - `kalmanLocalLevel(params, observations)`: the filter for a hidden mean that follows a random walk or an AR(1) (persistence, mean, state-noise and observation-noise variances), with the prior and posterior mean and variance and the gain $K_t$ at each date; `steadyStateGain(params)` and `steadyStateVariance(params)` in closed form (the Riccati fixed point, eq. (9) of Bordalo et al. for the AR(1) case); `exponentialWeights(gain, n)`: the weights that the steady-state filter puts on past observations, which sum to one in the random-walk case.
+      - `simulateDriftingMean(seed, params, n)`: a seeded path of a hidden mean (random walk or AR(1)) and the returns around it, for the widget of chapter 50.
+      Reuse `logGamma`, `regularizedBeta`, the linear algebra, `ols`, the root finder and the RNG helpers; do not copy them. Name every shortcut's limit in a code comment (for example, numerical limits of the t quantile far in the tails).
+
+      Units. Returns are monthly decimal returns unless a caller says otherwise; say so in each doc comment.
+
+      Notation. Add a new §3 table, "Part XIV: learning (Chapters 50–54)", after the Part XIII table, with a row for each new symbol, the clash it avoids and the paper's symbol. Clashes to resolve: the curriculum's Kalman gain $K_t$ ($K$ is the number of factors, and the strike in Chapter 15) and variance $P_{t|t-1}$ ($P_t$ is a price; for example $V_{t|t-1}$ or $\Sigma_{t|t-1}$, but §3's $\Sigma$ is the covariance of returns); the prior standard deviation $\tau_0$ ($\tau$ is the life of an option and an end date in Part III); $\mu_0$; the posterior mean and variance (for example $\mu_T$, $\tau_T^2$, or $\hat\mu_T$); the inverse-gamma parameters; the degrees of freedom $\nu$; Bordalo et al.'s steady-state variance $\Sigma$ and persistence $\rho$ ($\rho$ is the Campbell–Shiller constant). The other Part XIV library tasks add rows to the same table; they rebase on `origin/main` and keep every row. Keep the KaTeX macro check in `npm test` green.
+
+      Tests against reference values, each stated in the test: the t CDF and quantile against at least six tabled values (for example $t_{0.975}$ with 1, 5, 30 degrees of freedom, and the CDF at 0, ±1, ±2), to 1e-8; the t pdf integrates to 1 by `src/lib/math/quadrature.ts`; `normalNormalUpdate` equals the batch formula and `normalNormalPath`'s last step to 1e-12, and tends to the sample mean as $\tau_0 \to \infty$; `sequentialConjugateRegression` equals `conjugateRegression` on the full sample to 1e-10, and its coefficient mean tends to OLS as the prior precision goes to zero; the predictive density matches a seeded Monte Carlo of draws from the posterior within three standard errors; `normalRegressionPosterior` with prior $\kappa I$ equals a direct ridge solve to 1e-10; `kalmanLocalLevel` with zero state noise reproduces `normalNormalPath` to 1e-12; its variance converges to `steadyStateVariance`; the random-walk gain matches the closed form of the local-level model; `exponentialWeights` sums to one; and on a seeded AR(1) state the filter's errors are serially uncorrelated within a stated band. Pin the posterior mean and 95% interval of the monthly market excess return of `ff3-monthly` after the full sample, from a stated prior. Out of scope: chapters, widgets, portfolio choice and pricing (the next library tasks), and edits to files other than those named.
+
+      Where jobs run: unit tests on small made-up data, seeded simulations and the committed `ff3-monthly`, seconds, on the MacBook. Nothing reads CRSP, option or tick data; nothing goes to the cluster or the CEMFI PC.
+    acceptance:
+      - 'Every exported function has a test against a reference value, and `npm test` passes, including the KaTeX macro check.'
+      - '`npm run build` passes (`astro check` reports 0 errors).'
+      - 'The outcome lists the tabled t values used and the pinned posterior of the market excess return, with the prior.'
+      - '`docs/STYLE_GUIDE.md` §3 has the new Part XIV table with a row for each new symbol, and the outcome lists each with the clash it avoids.'
+      - '`git status --short` shows only `src/lib/stats/bayes.ts`, its test, `src/lib/math/distributions.ts`, its test, `docs/STYLE_GUIDE.md` and this task''s outcome file.'
+    verify: |-
+      npm ci
+      npm test
+      npm run build
+      git status --short
+  - ref: lib-bayes-portfolio
+    title: 'Library: portfolio choice under the predictive distribution, estimation risk across horizons, and a real-time Bayesian investor'
+    milestone: M-16
+    after: [lib-bayes]
+    why: >-
+      SC-7 and M-16. Chapter 51 asks how a portfolio changes when the investor does not know the mean and the
+      predictability of returns. It compares weights from the predictive distribution with plug-in weights, shows how
+      estimation risk grows with the horizon, and runs a Bayesian investor in real time against the plug-in investor
+      of Chapter 13. `src/lib/finance/outOfSample.ts` has expanding-window forecasts, the mean–variance weight and
+      certainty-equivalent gains; the Bayesian posterior and predictive distribution come from the Bayes library, so
+      this task waits for it.
+    scope: |-
+      Add `src/lib/finance/bayesPortfolio.ts` and its test file. Read first: the entries of chapters 13 and 51 in `docs/CURRICULUM.md`, `docs/STYLE_GUIDE.md` §3 (the Returns and prices table, the Part III table and the Part XIV table the Bayes library added), the `goyal-welch-monthly` and `ff3-monthly` rows of `docs/DATA.md`, `src/lib/stats/bayes.ts` (from the library task this task depends on), `src/lib/finance/outOfSample.ts` (`goyalWelchPredictors`, `expandingForecasts`, `oosR2`, `cumulativeSquaredErrorDifference`, `meanVarianceWeight`, `certaintyEquivalentGain`), `src/components/plots/oosSample.ts` (how chapter 13 runs the race), `src/lib/math/quadrature.ts` and `src/lib/math/rng.ts`.
+
+      Readings. Open `/Users/jesusvillotamiranda/GitHub/empirical-finance-lbs/source/papers/JohannesKortewegPolson2014.pdf` (working paper of 10 January 2012; cite the 2014 *Journal of Finance* article and name working-paper pdf pages; printed page = pdf page) with `pdftotext -layout`, and cite pages in doc comments for anything you take from it: the predictive regression, eq. (1), pdf p. 5; why plug-in estimates understate uncertainty, pdf p. 6; the models (the CV, CV-OLS and CV-CM cases are the ones this library builds), pdf p. 8; the investor's problem, eqs. (8)–(11), pdf pp. 10–11, with the weight caps −2 and +3 and annual rebalancing, pdf p. 11; the predictive distribution, eqs. (12)–(13), pdf p. 11; certainty-equivalent yields and Sharpe ratios, pdf pp. 11–12; the data, 1927–2007, eq. (14), pdf p. 12; the training-sample prior, pdf p. 13; predictive kurtosis and predictive volatility across horizons, pdf p. 17; the CE yields of Table 1 and their discussion, pdf pp. 22–23 (for example CE yields of about 4.75% to 5% for the CV-CM model and −7% for the CV model at one month, with $\gamma = 4$, pdf p. 22). The paper's stochastic-volatility and drifting-coefficient models need particle filters: leave them out and say so in a doc comment.
+
+      Units. One period is one month; returns are monthly log excess returns of the market, as in eq. (14), from `goyal-welch-monthly` (state its columns and the construction, and convert once, through one helper); CE yields are annualised, in percent.
+
+      Functions:
+      - `iidPredictive(prior, returns)`: the Student t predictive distribution of next month's excess return under i.i.d. normal returns with unknown mean and variance, and `horizonPredictive(prior, returns, k)`: the mean and variance of the $k$-month cumulative excess return under the posterior, showing that the variance per month rises with $k$ because the unknown mean is common to every month (derive the closed form in a doc comment and give the plug-in counterpart).
+      - `myopicWeight(predictive, gamma)`: $w = \mathbb{E}[R^e]/(\gamma\,\mathrm{Var}(R^e))$ under a given distribution; `powerUtilityWeight(predictive, gamma, horizon, bounds)`: the weight that maximises expected power utility of terminal wealth, eqs. (8)–(11), by quadrature over the predictive distribution, with the caps of pdf p. 11 as defaults; and `estimationRiskWeights(prior, returns, gamma, horizons, sampleLengths)`: the optimal weight with and without estimation risk on a grid of horizons and sample lengths, for chapter 51's widget.
+      - `bayesianPredictiveRegression(prior, rows, predictor, options)`: the CV model of JKP in real time: at each month the conjugate posterior of eq. (1) from data known then (`sequentialConjugateRegression`), the predictive t distribution of next month's return, the plug-in OLS forecast (CV-OLS) and the no-predictability forecast (CV-CM), with a training-sample prior as on pdf p. 13 (state the training window). Output the forecasts in the shape that `oosSample.ts` and `cumulativeSquaredErrorDifference` already use, so `OOSRace` can show the Bayesian investor as one more racer.
+      - `realTimeInvestors(run, gamma, options)`: monthly weights and portfolio returns of the three investors (Bayesian with predictability, plug-in OLS, Bayesian without predictability), their CE yields and Sharpe ratios on two named presets: JKP's sample (1930–2007, after the 1927–1929 training years) and the full committed sample; reuse `certaintyEquivalentGain` for the CE arithmetic.
+      - `seededSampleLength(seed, params, T)`: a seeded i.i.d. world in which the true mean is known, to show how the Bayesian and the plug-in weights converge as the sample grows.
+      Reuse `conjugateRegression`, `sequentialConjugateRegression`, the t distribution, `expandingForecasts`, `meanVarianceWeight`, `certaintyEquivalentGain`, the quadrature and the RNG helpers; do not copy them.
+
+      Notation. Add rows to the Part XIV table of §3 for the new symbols, each with the clash it avoids and the paper's symbol: JKP's $\omega$ for the weight (§3's weight is $w$), $\alpha$, $\beta$ for the regression (§3's $\alpha$ is a pricing error and $\beta$ an exposure; Part III already writes the predictive regression: use its symbols), $T$ for the horizon (§3's $T$ is the sample size; for example $k$ for the horizon, and say so), $\theta$ (the GMM parameter vector), $W$, $U$, $\gamma$, and the CE yield. Rebase on `origin/main` before you finish and keep every row. Keep the KaTeX macro check in `npm test` green.
+
+      Tests against reference values, each stated in the test: `iidPredictive` matches a seeded Monte Carlo over the posterior within three standard errors, and its variance exceeds the plug-in variance by the closed-form factor; `horizonPredictive` matches a seeded Monte Carlo of $k$-month sums at $k = 1, 12, 120$; `powerUtilityWeight` equals the myopic weight to 1e-3 for a normal distribution with small variance and $\gamma = 1$ case handled as log utility, and respects the caps; with a flat prior and a long sample the Bayesian weight tends to the plug-in weight; `bayesianPredictiveRegression`'s forecast with a near-flat prior equals the expanding OLS forecast of `expandingForecasts` to 1e-6; and pinned values on the committed data for both presets: the CE yields and Sharpe ratios of the three investors at $\gamma = 4$ and one month, and the posterior mean and 99% interval of the slope at the end of each preset. Out of scope: chapters, widgets, the stochastic-volatility and drifting-coefficient models, and edits to files other than those named.
+
+      Where jobs run: unit tests on seeded simulations and the committed `goyal-welch-monthly` and `ff3-monthly`, seconds, on the MacBook. Nothing reads CRSP, option or tick data; nothing goes to the cluster or the CEMFI PC.
+    acceptance:
+      - 'Every exported function has a test against a reference value, and `npm test` passes, including the KaTeX macro check.'
+      - '`npm run build` passes (`astro check` reports 0 errors).'
+      - 'The outcome sets our CE yields at $\gamma = 4$ and one month next to JKP''s Table 1 (pdf p. 23), marked as theirs, and says why they may differ (dividend yield from `goyal-welch-monthly` against CRSP, sample, prior, the models left out).'
+      - '`docs/STYLE_GUIDE.md` §3 Part XIV table has rows for the new symbols, and the outcome lists each with the clash it avoids.'
+      - '`git status --short` shows only `src/lib/finance/bayesPortfolio.ts`, its test, `docs/STYLE_GUIDE.md` and this task''s outcome file.'
+    verify: |-
+      npm ci
+      npm test
+      npm run build
+      git status --short
+  - ref: lib-consumption-learning
+    title: 'Library: learning the mean and persistence of consumption growth, a regime benchmark, and Epstein–Zin prices under learned beliefs'
+    milestone: M-16
+    after: [lib-bayes]
+    why: >-
+      SC-7 and M-16. Chapter 52 lets investors learn the parameters of consumption growth and shows that their belief
+      revisions move prices like long-run risk. That needs a real-time learner on quarterly consumption, a
+      fixed-parameter benchmark that learns only the state, a regression of stock returns on belief revisions, and
+      Epstein–Zin prices under the beliefs of each date. `src/lib` has the quarterly consumption sample
+      (`quarterlySample`), quarterly excess returns, and the Epstein–Zin and long-run-risk solutions of Chapter 38;
+      the conjugate regression comes from the Bayes library, so this task waits for it.
+    scope: |-
+      Add `src/lib/finance/consumptionLearning.ts` and its test file. Read first: the entries of chapters 35, 36, 38 and 52 in `docs/CURRICULUM.md`, `docs/STYLE_GUIDE.md` §3 (the SDF table, the Part IX and Part X tables and the Part XIV table the Bayes library added), the `fred-cay-quarterly`, `fred-consumption-annual`, `fred-consumption-quarterly` and `goyal-welch-monthly` rows of `docs/DATA.md`, open issue #112 (`fred-consumption-quarterly` starts in 2007), `src/lib/stats/bayes.ts` (from the library task this task depends on), `src/lib/finance/consumptionPuzzle.ts` (`quarterlySample`, `annualSample`), `src/lib/finance/cay.ts` (`cayInputs`, `quarterlyExcessReturns`), `src/lib/finance/longRunRisk.ts` (`byParameters`, `epsteinZinTheta`, `solveLongRunRisk`), `src/lib/stats/ols.ts` (Newey–West errors), `src/lib/math/quadrature.ts` and `src/lib/math/rng.ts`.
+
+      Readings. Open with `pdftotext -layout` and cite pages in doc comments for anything you take from them:
+      - `/Users/jesusvillotamiranda/GitHub/empirical-finance-lbs/source/papers/JohannesLochstoerMou2016.pdf` (working paper of 9 February 2011; cite the 2016 *Journal of Finance* article and name working-paper pdf pages; printed page = pdf page − 1): the regime-switching model, eq. (1), pdf p. 8; the i.i.d. special case and the two- and three-state models, pdf p. 9; the data, real per-capita quarterly consumption growth 1947:Q1–2009:Q1, pdf p. 10; conjugate priors and the three priors (historical, trained on Shiller's annual data 1889–1946 with the variance prior cut to a quarter; look-ahead; fixed parameters), pdf pp. 11–12 and Table 5, pdf p. 58; what the agent learns, pdf pp. 4–5; the regressions of excess returns on revisions in expected consumption growth, with Newey–West errors (3 lags) and a 40-quarter burn-in, pdf p. 28 and Table 1, pdf p. 30; Epstein–Zin preferences and the SDF, eqs. (6)–(7), pdf p. 34; anticipated utility, pdf pp. 6 and 40; Table 3 (with $\gamma = 10$, $\delta = 0.994$, $\psi = 1.5$ and leverage 4.5, quarterly), pdf p. 42.
+      - `/Users/jesusvillotamiranda/GitHub/empirical-finance-lbs/source/papers/AdamNagel2022.pdf` (NBER working paper 29977; printed page = pdf page − 2): learning about payouts, anticipated utility, and why Epstein–Zin investors who price their uncertainty about long-run growth demand a large premium, pdf pp. 29–30.
+
+      Data. Quarterly real per-capita consumption growth from `fred-cay-quarterly` through `cayInputs` and `quarterlySample` (1952 on), and quarterly excess market returns through `quarterlyExcessReturns`; annual growth from `fred-consumption-annual` (1930–1946) for the training prior, converted to quarterly units with the conversion stated in a doc comment. Do not use `fred-consumption-quarterly`: issue #112 shows it starts in 2007. JLM's sample starts in 1947 and their training sample in 1889; name both differences in doc comments.
+
+      Functions (one period is one quarter; say so in each doc comment):
+      - `ar1Learner(prior, dc)`: real-time conjugate learning of $\Delta c_{t+1} = a + \varphi\,\Delta c_t + \sigma\varepsilon_{t+1}$ through `sequentialConjugateRegression`: at each quarter the posterior of the mean growth $a/(1-\varphi)$ and of the persistence $\varphi$ (posterior mean and a 90% interval, from seeded posterior draws or a stated approximation), the perceived $\mathbb{E}_t[\Delta c_{t+1}]$ and $\mathbb{E}_t[\Delta c_{t+2}]$ with parameter uncertainty integrated out, and the revision $\mathbb{E}_{t+1}[\Delta c_{t+2}] - \mathbb{E}_t[\Delta c_{t+2}]$; priors: `historicalPrior` (training years 1930–1946, variance prior cut to a quarter as JLM do), `lookAheadPrior` (centred on full-sample estimates, wide) and `fixedParameters` (a point mass at the full-sample estimates).
+      - `regimeFilter(params, dc)`: the two-state version of eq. (1) with known parameters, filtered by the Hamilton filter: the state probabilities and the perceived $\mathbb{E}_t[\Delta c_{t+2}]$, as JLM's fixed-parameter benchmark that learns the state only; `regimeMle(dc)`: its full-sample maximum-likelihood estimates (state the optimiser from `src/lib/math/optimize.ts` and the restriction that orders the states, pdf p. 10 fn 16).
+      - `revisionRegression(learner, returns, options)`: excess returns on revisions in expected consumption growth, with current and lagged growth as controls and, optionally, the revisions of the fixed-parameter benchmark, Newey–West with 3 lags and a 40-quarter burn-in as JLM's Table 1; on two presets: JLM's window (to 2009:Q1) and the full committed sample.
+      - `anticipatedUtilityPrices(beliefs, preferences, leverage)`: at each quarter, the log-linear Epstein–Zin solution for the wealth–consumption ratio and the price–dividend ratio of a levered consumption claim, using that quarter's posterior means as if they were known forever (anticipated utility); realised returns between quarters (which include the revaluation when beliefs change), the ex-ante premium, and their sample means, as in Table 3 (ex post and ex ante). Derive the log-linear solution for the AR(1) growth model in a doc comment, and check it in a test against a numerical solution of the pricing equation.
+      - `pricedLearningPremium(params)`: a second, stated-as-ours derivation: when the agent learns a constant mean with a normal posterior and prices that uncertainty, the posterior mean moves like a long-run-risk state whose shock shrinks as data accumulate; give its log-linear premium on the consumption claim for $\psi > 1$ and $\gamma > 1$, and its limit as the posterior tightens. Cite Adam & Nagel pdf p. 30 only for the qualitative claim.
+      - `simulateLearningEconomy(seed, params, quarters)`: a seeded economy with fixed true parameters, an agent who learns them from a stated prior, and the path of posterior means, perceived growth, prices and realised returns, for chapter 52's widget; plus `realisedMinusExAnte(path)`.
+      Reuse `sequentialConjugateRegression`, `quarterlySample`, `cayInputs`, `quarterlyExcessReturns`, `epsteinZinTheta` and the Chapter 38 helpers where they fit, the Newey–West code of `ols.ts`, the optimiser, the quadrature and the RNG helpers; do not copy them.
+
+      Notation. Add rows to the Part XIV table of §3 for the new symbols, each with the clash it avoids and the paper's symbol: JLM's state $s_t$ (§3's $s$ is a state of the world in $\pi(s)$), the state means and volatilities $\mu_{s}$, $\sigma_{s}$ (§3's $\mu$, $\sigma$ are moments of returns; Part IX writes $\mu_c$, $\sigma_c$), the transition probabilities $\pi_{ij}$ ($\pi(s)$ is a probability; check the clash), the persistence $\varphi$ (Part XIII has $\varphi_x$, $\varphi_s$), the leverage $\lambda$ (a risk premium in §3), $PC_t$ (a wealth–consumption ratio; $P$ is a price), and $\delta$, $\gamma$, $\psi$ (keep §3's meanings). Rebase on `origin/main` before you finish and keep every row. Keep the KaTeX macro check in `npm test` green.
+
+      Tests against reference values, each stated in the test: `ar1Learner` with the fixed-parameter prior gives the known-parameter forecasts exactly; with a near-flat prior its last posterior mean equals OLS on the sample to 1e-6; in a seeded economy whose prior is the true distribution of the parameters, revisions have mean zero within three standard errors (they are martingale differences under the agent's beliefs); `regimeFilter` on a seeded two-state path recovers the planted states with a stated accuracy and its likelihood matches a direct enumeration on a short path to 1e-10; `anticipatedUtilityPrices` with i.i.d. growth equals the closed-form i.i.d. Epstein–Zin price–dividend ratio to a stated tolerance and, at fixed beliefs, its ex-post mean return equals the ex-ante premium in a long seeded simulation within three standard errors; `pricedLearningPremium` tends to the i.i.d. premium as the posterior variance goes to zero; and pinned values on the committed data for both presets: the posterior mean and interval of the mean and persistence at the last quarter, the revision coefficient and its Newey–West $t$-statistic, and the realised and ex-ante premia. Out of scope: chapters, widgets, the three-state and i.i.d.-mixture models, GDP as a second signal, and edits to files other than those named.
+
+      Where jobs run: unit tests on seeded simulations and the committed `fred-cay-quarterly`, `fred-consumption-annual` and `goyal-welch-monthly`, seconds, on the MacBook. Nothing reads CRSP, option or tick data; nothing goes to the cluster or the CEMFI PC.
+    acceptance:
+      - 'Every exported function has a test against a reference value, and `npm test` passes, including the KaTeX macro check.'
+      - '`npm run build` passes (`astro check` reports 0 errors).'
+      - 'The outcome sets our revision coefficient next to JLM''s Table 1 (pdf p. 30) and our realised and ex-ante premia next to their Table 3 (pdf p. 42), marked as theirs, and says why they differ (AR(1) against regime switching, sample from 1952, priors trained on 1930–1946).'
+      - '`docs/STYLE_GUIDE.md` §3 Part XIV table has rows for the new symbols, and the outcome lists each with the clash it avoids.'
+      - '`git status --short` shows only `src/lib/finance/consumptionLearning.ts`, its test, `docs/STYLE_GUIDE.md` and this task''s outcome file.'
+    verify: |-
+      npm ci
+      npm test
+      npm run build
+      git status --short
+  - ref: lib-big-data
+    title: 'Library: Bayesian pricing with many predictors, in-sample and out-of-sample predictability as J/N rises, and the ridge panel on portfolios'
+    milestone: M-16
+    after: [lib-bayes]
+    why: >-
+      SC-7 and M-16. Chapter 53 shows that when investors must learn how many characteristics predict cash flows,
+      returns look predictable in sample even though investors use their information well, while out-of-sample tests
+      keep their meaning. That needs Martin & Nagel's economy (the posterior mean, the realised returns, and in-sample
+      and out-of-sample $R^2$ as $J/N$ rises), its link to cross-validated ridge regression, and a small version of
+      their test on data. The posterior with a normal prior comes from the Bayes library, so this task waits for it;
+      `src/lib/finance/shrinkage.ts` has the shrinkage SDF of Chapter 30, which this library cites but does not fork.
+    scope: |-
+      Add `src/lib/finance/bigDataLearning.ts` and its test file. Read first: the entries of chapters 30 and 53 in `docs/CURRICULUM.md`, `docs/STYLE_GUIDE.md` §3 (the Factor models table, the Part VII and Part VIII tables, and the Part XIV table the Bayes library added), the `ff25-size-bm-monthly` and `ff3-monthly` rows of `docs/DATA.md`, `src/lib/stats/bayes.ts` (`normalRegressionPosterior`, from the library task this task depends on), `src/lib/finance/shrinkage.ts` (`ridgeSdf`, `crossValidatedR2`, and how Chapter 30 cross-validates), `src/lib/stats/pca.ts`, `src/lib/math/linalg.ts` and `src/lib/math/rng.ts`.
+
+      Readings. Open `/Users/jesusvillotamiranda/GitHub/empirical-finance-lbs/source/papers/MartinNagel2021.pdf` (the published 2022 *Journal of Financial Economics* article behind an LSE cover page; journal page = pdf page + 152) with `pdftotext -layout`, and cite journal pages in doc comments for anything you take from it: Assumptions 1–4 and the normalisation $\mathrm{tr}\,X'X = NJ$, eq. (1), pdf pp. 5–6; the posterior mean as a ridge estimator, Proposition 1 and eq. (2), pdf p. 6; the eigendecomposition and the shrinkage matrix, eqs. (4)–(7), pdf pp. 6–7; realised returns, Proposition 2 and eq. (8), pdf p. 7; in-sample tests as $J/N \to \psi$, Propositions 3–5 and eqs. (11)–(19), pdf pp. 8–10; out-of-sample tests, Proposition 6, pdf p. 11; risk premia from out-of-sample moments, eqs. (20)–(21), and cross-validated penalised regression, eqs. (22)–(26), pdf pp. 12–13; the simulation design ($N = 1000$, $\theta = 1$, $X$ standard normal), pdf p. 13, and Figure 3, pdf p. 14; the empirical design (past simple and squared returns as predictors, demeaned and standardised each month, leave-one-year-out cross-validation), pdf p. 19. Their data are CRSP stocks: this library uses the 25 size–value portfolios instead; say so in a doc comment.
+
+      Functions:
+      - `martinNagelEconomy(seed, { N, J, theta, periods })`: a seeded economy under Assumptions 1–4: $X$ normalised as eq. (1), $g$ drawn from the prior, cash-flow growth, the investors' posterior mean $\tilde g_t$ (eq. (2), through `normalRegressionPosterior`), prices and realised returns, eq. (8), with its three parts (under-reaction, noise, the new shock) reported separately.
+      - `inSampleTest(economy)` and `outOfSampleTest(economy)`: the econometrician's OLS regression of $r_{t+1}$ on $X$, its $R^2$ and adjusted $R^2$, the $F$-test (reuse `fSurvival`), the in-sample portfolio return, and the out-of-sample portfolio return of eq. (19); and `asymptoticR2(psi, theta, t)`: the closed forms of Propositions 3–6 for the same quantities.
+      - `r2Curve(seed, { N, theta, periods }, jGrid, priorScale)`: in-sample and out-of-sample $R^2$ against $J$, averaged over a stated number of seeded draws, with a prior-tightness parameter for the widget slider; keep one call fast enough to redraw on a slider move (state the time; use the eigendecomposition of eq. (4) so a new $J$ or prior needs no new matrix inverse, and name that shortcut's limit).
+      - `oosRiskPremiumEstimate(economy, gamma)`: the risk-premium component recovered from out-of-sample returns, eqs. (20)–(21), and `crossValidatedPenalty(economy)`: the penalty $\xi$ of eq. (22) chosen by leave-one-period-out cross-validation, with the check of eq. (26).
+      - `portfolioPanel(ff25, J, options)`: a small version of the paper's empirical test on `ff25-size-bm-monthly`: for each portfolio and month, the predictors are its simple (and, by option, squared) returns at lags 2 to $J+1$, demeaned and standardised across portfolios each month; a pooled ridge panel regression with leave-one-year-out cross-validation; and in-sample against out-of-sample (rolling) $R^2$ as $J$ grows. With $N = 25$ the panel is far from the paper's $N$: name the limit in a code comment.
+      Reuse `normalRegressionPosterior`, `fSurvival`, the eigendecomposition of `src/lib/math/linalg.ts`, the PCA helpers and the RNG helpers; cite `ridgeSdf` and `crossValidatedR2` in a doc comment for the link to Chapter 30, without copying them.
+
+      Notation. Add rows to the Part XIV table of §3 for the new symbols, each with the clash it avoids and the paper's symbol: their $X$ (the $N \times J$ characteristics; §3 has the payoff $X_{t+1}$, the habit $X_t$ and Part VIII's block $X$), $J$ (the GMM $J$ statistic), $g$ and $\tilde g_t$ (the moment function $g_T(\theta)$), $\theta$ (the GMM parameter vector), $\psi = J/N$ (§3's $\psi$ is the elasticity of intertemporal substitution), $\lambda_j$ (eigenvalues; §3 writes $\ell_k$), $\Psi_t$, $\xi$ (Part VIII's slopes $\hat\xi_{t+1}$), $\gamma$ (risk premia here; §3's $\gamma$ is risk aversion only), $y_t$ and $e_t$. Rebase on `origin/main` before you finish and keep every row. Keep the KaTeX macro check in `npm test` green.
+
+      Tests against reference values, each stated in the test: the posterior mean equals the ridge solve with penalty $J/(\theta t)$ (eq. (6)) to 1e-10, and the eigen form of eq. (7) equals the direct form to 1e-10; expected realised returns are zero across seeded draws of $g$ within three standard errors (Proposition 2); at $N = 1000$, `inSampleTest` and `outOfSampleTest` averaged over seeded draws match `asymptoticR2` within a stated band at $J/N = 0.1, 0.5, 0.9$; the in-sample $F$-test rejects at the rates of Proposition 4 within a stated band; out-of-sample $R^2$ averages zero; `crossValidatedPenalty` satisfies eq. (26) within a stated band; and pinned values of in-sample and out-of-sample $R^2$ on `ff25-size-bm-monthly` at $J = 1, 12, 60, 120$. Out of scope: chapters, widgets, sparsity and excess-shrinkage extensions (Sections 5–6 of the paper), CRSP data, and edits to files other than those named.
+
+      Where jobs run: unit tests on seeded simulations and the committed `ff25-size-bm-monthly`, seconds, on the MacBook. If the $N = 1000$ tests take more than a minute, shrink the number of seeded draws, not $N$, and state the band that results. Nothing reads CRSP, option or tick data; nothing goes to the cluster or the CEMFI PC.
+    acceptance:
+      - 'Every exported function has a test against a reference value, and `npm test` passes, including the KaTeX macro check.'
+      - '`npm run build` passes (`astro check` reports 0 errors).'
+      - 'The outcome sets our simulated in-sample and out-of-sample $R^2$ curves next to Martin & Nagel''s Figure 3 (journal p. 166), marked as theirs, and states the measured time of one `r2Curve` call.'
+      - 'The outcome states the portfolio-panel $R^2$ at $J = 1, 12, 60, 120$, in and out of sample.'
+      - '`docs/STYLE_GUIDE.md` §3 Part XIV table has rows for the new symbols, and the outcome lists each with the clash it avoids.'
+      - '`git status --short` shows only `src/lib/finance/bigDataLearning.ts`, its test, `docs/STYLE_GUIDE.md` and this task''s outcome file.'
+    verify: |-
+      npm ci
+      npm test
+      npm run build
+      git status --short
+  - ref: data-spf-rates
+    title: 'Data: Survey of Professional Forecasters, individual forecasts of the 3-month bill and 10-year Treasury rates'
+    milestone: M-16
+    why: >-
+      SC-4, SC-7 and M-16. Chapter 54 must "read survey data on expectations" and test whether forecasters over- or
+      under-react. Bordalo, Gennaioli, Ma & Shleifer (2020) run that test on the Survey of Professional Forecasters: the
+      consensus under-reacts while the individual forecaster over-reacts, and the two interest rates show the contrast
+      most cleanly (the 3-month bill under-reacts at both levels; the 10-year rate does not at the consensus level but
+      over-reacts at the individual level). The SPF individual forecasts are public files from the Federal Reserve Bank
+      of Philadelphia, with no credentials, and the actual rates are already committed in `fred-treasury-monthly`. The
+      "Data wanted later" table of `docs/CURRICULUM.md` lists survey expectations for chapters 54 and 62.
+    scope: |-
+      Add one dataset to the data pipeline. Set up `.venv` as `docs/DATA.md` describes before `npm run data`. Read first: `docs/DATA.md` (file contract, the `fred-treasury-monthly` and `osap-signals` rows and notes), `scripts/data/fetch.py`, `src/lib/data/series.ts`, `src/lib/data/series.test.ts`, `src/lib/data/osap-signals.ts` and its test (the precedent for a dataset that is not a dated table), and the entry of chapter 54 and the "Data wanted later" table in `docs/CURRICULUM.md`.
+
+      Reading. Open `/Users/jesusvillotamiranda/GitHub/empirical-finance-lbs/source/papers/BordaloEtAl2020.pdf` (NBER working paper 24932; printed page = pdf page − 1) with `pdftotext -layout` for the variables and their construction: Table 1, pdf p. 9 (the SPF 3-month rate from 1981:Q3 and 10-year rate from 1992:Q1); the forecast of the level in quarter $t+3$, consensus as the mean of individual forecasts, and actuals for financial variables from the St. Louis Fed, pdf p. 10. Name the pages in `docs/DATA.md` only as the source of the variable choice.
+
+      Dataset: `spf-rates-quarterly`, from the Philadelphia Fed's SPF "Individual Forecasts" files for `TBILL` and `TBOND` (find the current file URLs on the SPF data pages and record them; check each column name and unit against the file before you use it). For each survey quarter and forecaster ID, keep the forecasts of the quarterly average rate for the current quarter and the next four quarters (the SPF columns 2 to 6), in percent, as published; drop rows where all five are missing; keep the forecaster ID and the industry code only if the file has them. Compute no consensus, revision or error (the library does that). Store it in one JSON file with its own typed loader `src/lib/data/spf.ts`, as `osap-signals` does, because rows repeat a date across forecasters and `seriesColumns` requires unique dates; keep the file under 600 KB (if it would be larger, keep columns 5 and 6 only and say so). Record in the outcome the first and last survey quarter, the number of forecasters and rows per variable, and the file size.
+
+      Licence. Read the Philadelphia Fed's terms for SPF data and record them in `docs/DATA.md` with the citation they ask for. If they forbid redistribution of the individual forecasts, stop with `Goal-Blocked`, say so, and name what may be committed instead.
+
+      Docs. In `docs/DATA.md`, add the row to the sources table, update the dataset count where the file states it, and add a build note: the columns, units, the quarter-dating convention of SPF (survey quarter $t$, forecasts of quarters $t$ to $t+4$), that actuals come from `fred-treasury-monthly` (`TB3MS`, `GS10`) as quarterly means of monthly means, and the one limit of that (monthly means weight days unequally). In `docs/CURRICULUM.md`, add `spf-rates-quarterly` to the **Data:** line of chapter 54, and in the "Data wanted later" table, say that the SPF part of the survey row is now built; change nothing else there.
+
+      Keep every committed JSON file other than the new one as committed: `npm run data` rewrites them all, so restore each with `git checkout -- src/data/series/` before you commit, and say so in the outcome.
+
+      Touch only: `scripts/data/fetch.py`, the new JSON file, `src/lib/data/spf.ts` and its test (schema, sorted unique (quarter, ID) pairs, three raw-source cells per variable checked by hand against the source file), `docs/DATA.md` and `docs/CURRICULUM.md`. Out of scope: library maths, chapters and widgets. If the download is blocked, stop with `Goal-Blocked` and name the exact files the owner must download.
+
+      Where jobs run: this is small work (two public spreadsheets, seconds), so it runs on the MacBook. It reads no CRSP, option or tick data; nothing goes to the cluster or the CEMFI PC.
+    acceptance:
+      - '`npm run data` writes the new JSON file, and the outcome states the first and last survey quarter, forecasters, rows and size per variable.'
+      - '`npm test` passes, including the new schema, ordering and raw-cell tests.'
+      - '`npm run build` passes.'
+      - '`docs/DATA.md` records the source URLs, the licence terms and the citation.'
+      - '`git status --short` shows only the files named above and this task''s outcome file; no other file under `src/data/series/` changed.'
+    verify: |-
+      npm ci
+      npm run data
+      git checkout -- src/data/series/
+      git status --short
+      npm test
+      npm run build
+      du -k src/data/series/spf-rates-quarterly.json
+  - ref: lib-expectations
+    title: 'Library: experience-weighted returns, forecast-error regressions on survey data, and rational and diagnostic forecasters'
+    milestone: M-16
+    after: [lib-bayes, data-spf-rates]
+    why: >-
+      SC-7 and M-16. Chapter 54 shows how lived experience shapes beliefs about returns, tests whether forecasters over-
+      or under-react, and explains why the consensus can under-react while each forecaster over-reacts. That needs
+      Malmendier & Nagel's experience weights applied to Shiller's history, the Coibion–Gorodnichenko forecast-error
+      regression at the consensus and individual level on the SPF data, and the diagnostic Kalman filter of Bordalo et
+      al. on seeded forecasters. The filter comes from the Bayes library and the survey data from the data task, so
+      this task waits for both.
+    scope: |-
+      Add `src/lib/finance/expectations.ts` and its test file, and two-way clustered standard errors to `src/lib/stats/ols.ts`. Read first: the entries of chapters 3, 54 and 62 in `docs/CURRICULUM.md`, `docs/STYLE_GUIDE.md` §3 (the Returns and prices table, the Probability and statistics table and the Part XIV table the Bayes library added), the `shiller-monthly`, `fred-treasury-monthly` and `spf-rates-quarterly` rows and notes of `docs/DATA.md`, `src/lib/stats/bayes.ts` (`kalmanLocalLevel`, `steadyStateVariance`), `src/lib/data/spf.ts` (both from the tasks this task depends on), `src/lib/stats/ols.ts`, `src/components/plots/persistenceSample.ts` (`shillerValuation`) and `src/lib/math/rng.ts`.
+
+      Readings. Open with `pdftotext -layout` and cite pages in doc comments for anything you take from them:
+      - `/Users/jesusvillotamiranda/GitHub/empirical-finance-lbs/source/papers/MalmendierNagel2011.pdf` (NBER working paper 14813, March 2009; cite the 2011 *Quarterly Journal of Economics* article and name working-paper pdf pages; printed page = pdf page − 2): the experience-weighted average and the weights $w_{it}(k,\lambda) = ((\text{age}_{it} - k)/\text{age}_{it})^\lambda$, eq. (1), pdf p. 13; the shapes of the weights and Figure 2, pdf p. 14; Shiller's annual real S&P returns from 1871, pdf p. 9; the estimate $\lambda = 1.466$ (s.e. 0.303), pdf p. 20. The curriculum writes the weights as $w_t(k) \propto (t-k)^\lambda$: use the paper's form and report the mismatch in a doc comment.
+      - `/Users/jesusvillotamiranda/GitHub/empirical-finance-lbs/source/papers/BordaloEtAl2020.pdf` (NBER working paper 24932, August 2018; cite the 2020 *American Economic Review* article; printed page = pdf page − 1): the CG regression, eq. (1), and its reading, pdf p. 13; consensus estimates with Newey–West errors, pdf p. 14; Table 3 and the pooled individual regression, eq. (2), with errors clustered by forecaster and time, pdf pp. 15–16; the noisy-signal model, eqs. (5)–(7), pdf pp. 21–22; Proposition 1 and eqs. (8)–(9), pdf p. 22; the consensus forecast and Proposition 2, eq. (10), pdf p. 23 (and Appendix A for its proof); the SMM estimates of Table 8 (3-month rate, SPF: $\theta = 0.18$, $\sigma_\epsilon/\sigma_u = 1.11$; 10-year rate, SPF: $\theta = 0.59$, $\sigma_\epsilon/\sigma_u = 2.91$), pdf p. 38.
+      - `/Users/jesusvillotamiranda/GitHub/empirical-finance-lbs/source/papers/AdamNagel2022.pdf` (NBER working paper 29977; printed page = pdf page − 2): return expectations and experience, pdf pp. 17–18; diagnostic expectations among learning biases, pdf p. 34.
+
+      Functions:
+      - `experienceWeights(age, lambda)`: eq. (1)'s normalised weights over lags $1, \dots, \text{age} - 1$; `annualRealReturns(shiller)`: annual real total returns of the S&P index from `shiller-monthly` (price, dividend and CPI; state the timing convention and why it matches Malmendier & Nagel's use of Shiller's data); `experiencedReturn(returns, birthYear, year, lambda)`; and `cohortExperience(returns, year, birthYears, lambda)`: the experienced return of each birth cohort in a given year, for chapter 54's widget.
+      - `cgRegression(panel, variable, h, level)`: the forecast-error-on-revision regression at horizon $h = 3$ quarters, at the consensus level (consensus as the mean of individual forecasts, revisions and errors averaged as Bordalo et al. do, pdf p. 10; Newey–West errors with a stated lag rule) and at the individual level (pooled, eq. (2), with standard errors clustered by forecaster and by time); with actuals as quarterly means of `TB3MS` or `GS10` from `fred-treasury-monthly`; on two presets: Bordalo et al.'s window (to 2014:Q4) and the full committed sample.
+      - `diagnosticForecasters(seed, params, quarters, forecasters)`: an AR(1) state with persistence $\rho$ and shock s.d. $\sigma_u$, private signals with noise $\sigma_\epsilon$, rational forecasts from the steady-state Kalman filter (`steadyStateVariance`) and diagnostic forecasts with eq. (8)'s factor $1+\theta$; each forecaster's and the consensus forecasts, revisions and errors at horizon $h$; `cgCoefficients(params, h)`: the closed-form consensus and individual coefficients of Proposition 2, eq. (10); presets from Table 8 for the 3-month and 10-year rates (state the AR(1) parameters you fit to the actual rates, and whether Table 6 calls either series AR(2)).
+      - In `ols.ts`: an option for standard errors clustered by one or two dimensions (Cameron–Gelbach–Miller), with the small-sample correction stated in a doc comment; the existing outputs must not change.
+      Reuse `kalmanLocalLevel`, `steadyStateVariance`, `ols` and its Newey–West code, `shillerValuation`'s parsing if it fits, and the RNG helpers; do not copy them.
+
+      Notation. Add rows to the Part XIV table of §3 for the new symbols, each with the clash it avoids and the paper's symbol: Malmendier & Nagel's $\lambda$ (a risk premium in §3), $w_{it}(k,\lambda)$ ($w$ is a portfolio weight) and $A_{it}(\lambda)$ ($A_n$ is a bond intercept); Bordalo et al.'s forecast $x_{t+h|t}$ and the curriculum's $F_t x_{t+h}$ ($F_t$ is the forward price of Part III), the revision $FR_{t,h}$, the coefficients $\beta_0$, $\beta_1$, $\beta^p_1$ (§3's $\beta$ is an exposure), the diagnostic parameter $\theta$ (the GMM parameter vector), the signal $s^i_t$ (a state of the world in §3), $\rho$ (the Campbell–Shiller constant), $\sigma_u$, $\sigma_\epsilon$, $\Sigma$ (the return covariance), and the curriculum's $a$, $b$, $e$ in its regression. Rebase on `origin/main` before you finish and keep every row. Keep the KaTeX macro check in `npm test` green.
+
+      Tests against reference values, each stated in the test: `experienceWeights` sums to one, is flat at $\lambda = 0$ and linear at $\lambda = 1$, as pdf p. 14 says; `experiencedReturn` at $\lambda = 0$ equals the plain average since birth; `annualRealReturns` matches three years computed by hand from the raw rows; the clustered errors equal White errors when every cluster has one observation, and match a hand-computed two-way example to 1e-10; `diagnosticForecasters` at $\theta = 0$ gives an individual coefficient of zero and a positive consensus coefficient, and at the Table 8 presets the simulated coefficients match `cgCoefficients` within three simulation standard errors; and pinned values on the committed data for both presets: the consensus and individual coefficients, errors and $p$-values for both rates, and the experienced returns in 2008 of cohorts born in 1930, 1950 and 1980 at $\lambda = 1.466$. Out of scope: chapters, widgets, the AR(2) version, SMM estimation, other SPF variables, and edits to files other than those named.
+
+      Where jobs run: unit tests on seeded simulations and the committed `shiller-monthly`, `fred-treasury-monthly` and `spf-rates-quarterly`, seconds, on the MacBook. Nothing reads CRSP, option or tick data; nothing goes to the cluster or the CEMFI PC.
+    acceptance:
+      - 'Every exported function has a test against a reference value, and `npm test` passes, including the KaTeX macro check and the unchanged `ols` tests.'
+      - '`npm run build` passes (`astro check` reports 0 errors).'
+      - 'The outcome sets our consensus and individual CG coefficients for both rates next to Bordalo et al.''s Table 3 (pdf p. 15), marked as theirs, and says why they may differ (sample, actuals, consensus construction).'
+      - '`docs/STYLE_GUIDE.md` §3 Part XIV table has rows for the new symbols, and the outcome lists each with the clash it avoids.'
+      - '`git status --short` shows only `src/lib/finance/expectations.ts`, its test, `src/lib/stats/ols.ts`, its test, `docs/STYLE_GUIDE.md` and this task''s outcome file.'
+    verify: |-
+      npm ci
+      npm test
+      npm run build
+      git status --short
+  - ref: chapter-50
+    title: 'Chapter 50: Bayes updating and priors'
+    milestone: M-16
+    after: [lib-bayes]
+    why: >-
+      SC-7 and M-16. The chapter opens Part XIV. It updates a belief about the mean return with Bayes' rule, shows how
+      long it takes the data to overrule a prior, asks how to choose and defend a prior, and tracks a mean that moves
+      with the Kalman filter, whose steady state is an exponentially weighted average. This chapter follows the pattern
+      of the Part I to Part XIII chapters.
+    scope: |-
+      Write chapter 50 of `docs/CURRICULUM.md`, "Bayes updating and priors", as `src/content/chapters/50-bayes-updating-and-priors.mdx`, with its widgets. Read first: the chapter's entry in `docs/CURRICULUM.md`, all of `docs/STYLE_GUIDE.md` (with the Part XIV table of §3), `docs/DATA.md`, the finished chapters `src/content/chapters/02-expected-return-and-risk.mdx` (`SamplingErrorMean`), `src/content/chapters/05-persistence-ar1-and-var.mdx`, `src/content/chapters/13-out-of-sample-predictability.mdx` and `src/content/chapters/49-dividend-strips-and-the-equity-term-structure.mdx` (its bridge to Part XIV), and the code named below: `src/lib/stats/bayes.ts` (from the library task), `src/components/plots/seriesSample.ts` (`useSeriesData`) and `src/components/plots/capmSample.ts` (`useCapmData`, which already loads `ff3-monthly`). Check each file name with `ls src/content/chapters/` before you link it.
+
+      Readings. Open `/Users/jesusvillotamiranda/GitHub/empirical-finance-lbs/source/papers/JohannesKortewegPolson2014.pdf` (working paper; cite the 2014 *Journal of Finance* article and name working-paper pdf pages) and `/Users/jesusvillotamiranda/GitHub/empirical-finance-lbs/source/papers/AdamNagel2022.pdf` (NBER working paper; cite the 2023 Handbook chapter and name working-paper pdf pages), and name the page for any fact you take from them; the library's doc comments list the pages. Cite readings in the short form. Explain ideas in your own words; never copy text, figures or tables, and never copy from the LBS outline. State no fact or number as taken from a reading you have not opened. A number in the prose that comes from our data or simulations is read from library output, never from a paper.
+
+      Data. Seeded simulations from `bayes.ts`, and `ff3-monthly` for the equity premium. Load `ff3-monthly` through an existing hook if one returns the market excess return; otherwise add one small hook `src/components/plots/bayesSample.ts` built on `useSeriesData`; write no other loading code.
+
+      Chapter:
+      - Frontmatter: `part: 14`, `chapter: 50`, `difficulty: 2`, `prerequisites: [2]`, a one-sentence `summary`. Link chapters 2, 5, 13 and 49. Every sentence about another chapter must be true of the merged site. Name later Part XIV chapters only in "Recap & next up", by title.
+      - The six sections in the template order with `section-tag` headings, 1,500–3,000 words of prose, 2–3 `Quiz` questions, with every symbol in quiz strings written as KaTeX math, never as Unicode letters.
+      - Cover the Goals and the Key math of the chapter's curriculum entry, with no step skipped: Bayes' rule for a normal mean with known variance, derived by completing the square; the posterior mean as a precision-weighted average and the posterior variance; how many months of data it takes to match a prior's precision, with the equity premium as the example (put numbers on `ff3-monthly`: the sample mean, its standard error, and the posterior under two stated priors); how to choose and defend a prior (a training sample, as JKP do; economic limits on the size of the premium) and what a prior cannot do; the Kalman filter for a hidden mean that moves, its gain $K_t$ and its steady state, and why a random-walk mean turns the posterior mean into an exponentially weighted average (Adam & Nagel, pdf p. 30). Write the curriculum's symbols in those of §3 and report each replacement. Never send the reader to "the curriculum" or "the style guide"; say in the prose what the reader needs.
+      - Every number in the prose is read from library output on the committed data or a named seed, never typed from memory. Add `tests/chapter50-numbers.test.ts` that recomputes each one, as `tests/chapter49-numbers.test.ts` does, and list each number with its test in the outcome.
+
+      Widgets (in `src/components/plots/`), computing only through `bayes.ts`:
+      - `BayesUpdater`: a prior on the monthly mean (sliders for its mean and standard deviation), seeded returns arriving one month at a time (`Button` to step and to play, respecting `prefers-reduced-motion`, and a `Button` for a new seed), and the prior, likelihood and posterior densities as curves; a `Segmented` that swaps the seeded data for `ff3-monthly` from a chosen start year. The readout names the month, the posterior mean and its 95% interval (annualised, in percent, as §3 asks), and the weight still on the prior, one quantity per row.
+      - `KalmanTracker`: a seeded hidden mean (random walk or AR(1), by `Segmented`), noisy observations, and the filter's estimate with its band; sliders for the signal-to-noise ratio; the readout names the current gain and the steady-state gain, and a small inset or second view shows the exponential weights on past observations.
+      Both follow style guide §5: shared frames and controls, `client:visible`, colour by CSS variable (do not let colour be the only cue between prior, likelihood and posterior), `aria-label`, keyboard use, 360px layout (break wide display math so it fits a 375px phone, and keep each readout line short enough not to wrap at 360px), `prefers-reduced-motion`. In `options={[...]}` strings, double every backslash. Use plain `<details>`, not `<Details>` (issue #83). If you animate with `useTweened`, guard against issue #120 as the power-utility view of `HJBound` does, until that issue is fixed. Readout rows name what they count.
+
+      Out of scope: other chapters (link back, do not edit them), edits to `docs/CURRICULUM.md` (report mismatches in the outcome), changes to shared code other than the new hook. A symbol the chapter needs that §3 lacks goes into the Part XIV table of `docs/STYLE_GUIDE.md` §3 in this PR, with the clash it avoids (rebase first and keep every row); where the curriculum's Key math and §3 disagree, follow §3 and report the mismatch. If a library defect blocks you, report it in the outcome and stop with `Goal-Blocked` rather than patch the library. Use the colour tokens in `src/styles/theme.css` and the macros in `src/lib/katexMacros.ts`.
+
+      Where jobs run: build, tests, screenshots and click-through run on the MacBook on seeded simulations and committed files; nothing reads CRSP, option or tick data.
+    acceptance:
+      - '`npm test` and `npm run build` pass; `astro check` reports 0 errors, 0 warnings.'
+      - '`npm run screenshots -- 50-bayes-updating-and-priors` passes in both themes at desktop and phone size, and you inspected the images.'
+      - '`npm run clickthrough -- 50-bayes-updating-and-priors` passes and reports every widget of the chapter.'
+      - 'The six `section-tag` headings are in template order.'
+      - 'No hex colour in the chapter or its widgets.'
+      - '`BayesUpdater`, `KalmanTracker` and the prose numbers use seeded simulations from `src/lib/math/rng.ts` and the committed `ff3-monthly` through one hook.'
+      - 'The outcome holds a voice review (one line of the chapter for each rule of `docs/STYLE_GUIDE.md` §1) and a table of every number in the prose with its test.'
+      - 'The prose is 1,500–3,000 words (give the command).'
+      - '`git ls-files | grep -ciE ''\.pdf$|^source/''` prints 0 (exit 1 is accepted under DEC-002).'
+    verify: |-
+      npm ci
+      npm test
+      npm run build
+      npm run screenshots -- 50-bayes-updating-and-priors
+      npm run clickthrough -- 50-bayes-updating-and-priors
+      grep -n 'section-tag' src/content/chapters/50-bayes-updating-and-priors.mdx
+      git diff --name-only origin/main -- 'src/components/plots/*.tsx' src/content/chapters/50-bayes-updating-and-priors.mdx | xargs grep -nE '#[0-9a-fA-F]{3,8}\b' || echo "no hex colours"
+      git ls-files | grep -ciE '\.pdf$|^source/'
+
+      The last command prints 0 and exits 1; that is accepted under DEC-002 when the printed count is exactly 0.
+  - ref: chapter-51
+    title: 'Chapter 51: Learning and portfolio choice'
+    milestone: M-16
+    after: [lib-bayes-portfolio]
+    why: >-
+      SC-7 and M-16. An investor who does not know the mean and the predictability of returns should choose a
+      portfolio from the predictive distribution, not from point estimates. The chapter shows how estimation risk
+      lowers the weight, more so at long horizons and in short samples, and runs a Bayesian investor in real time
+      against the plug-in investor of Chapter 13. This chapter follows the pattern of the Part I to Part XIII chapters.
+    scope: |-
+      Write chapter 51 of `docs/CURRICULUM.md`, "Learning and portfolio choice", as `src/content/chapters/51-learning-and-portfolio-choice.mdx`, with its widget and a new `OOSRace` preset. Read first: the chapter's entry in `docs/CURRICULUM.md`, all of `docs/STYLE_GUIDE.md` (with the Part XIV table of §3), `docs/DATA.md`, the finished chapters `src/content/chapters/07-mean-variance-and-the-capm.mdx`, `src/content/chapters/09-time-varying-expected-returns.mdx`, `src/content/chapters/13-out-of-sample-predictability.mdx` (`OOSRace`), chapter 50 if it is merged, and the code named below: `src/lib/finance/bayesPortfolio.ts` (from the library task), `src/lib/finance/outOfSample.ts`, `src/components/plots/OOSRace.tsx` and `src/components/plots/oosSample.ts`. Check each file name with `ls src/content/chapters/` before you link it.
+
+      Readings. Open `/Users/jesusvillotamiranda/GitHub/empirical-finance-lbs/source/papers/JohannesKortewegPolson2014.pdf` (working paper; cite the 2014 *Journal of Finance* article and name working-paper pdf pages), and name the page for any number or fact you take from it; the library's doc comments list the pages. Cite readings in the short form. Explain ideas in your own words; never copy text, figures or tables, and never copy from the LBS outline. State no fact or number as taken from a reading you have not opened. A number in the prose that comes from our data or simulations is read from library output, never from a paper; JKP's CE yields are theirs and are marked so.
+
+      Data. `goyal-welch-monthly` through the existing loading code of `oosSample.ts` (extend it there if the Bayesian run needs it; write no second loader), and seeded simulations from `bayesPortfolio.ts`.
+
+      Chapter:
+      - Frontmatter: `part: 14`, `chapter: 51`, `difficulty: 2`, `prerequisites: [13, 50]`, a one-sentence `summary`. Link chapters 7, 9 and 13, and chapter 50 if it is merged when you finish; otherwise name it by title and say so in the outcome. Every sentence about another chapter must be true of the merged site.
+      - The six sections in the template order with `section-tag` headings, 1,500–3,000 words of prose, 2–3 `Quiz` questions, with every symbol in quiz strings written as KaTeX math, never as Unicode letters.
+      - Cover the Goals and the Key math of the chapter's curriculum entry, with no step skipped: the predictive distribution as an average over the posterior, and why it is wider and has fatter tails than the plug-in distribution; the myopic weight under the predictive distribution against the plug-in weight; why estimation risk grows with the horizon (the unknown mean is common to every period) and shrinks with the sample; sequential updating of the predictive regression and a Bayesian investor in real time, with its CE yield and Sharpe ratio on our data against the plug-in and no-predictability investors, set next to JKP's Table 1, marked as theirs; and what JKP add that this chapter leaves out (stochastic volatility and drifting coefficients), in one paragraph, without numbers from those models unless you read them on the cited page. Write the curriculum's symbols in those of §3 and report each replacement. Never send the reader to "the curriculum" or "the style guide".
+      - Every number in the prose is read from library output on the committed data or a named seed, never typed from memory. Add `tests/chapter51-numbers.test.ts` that recomputes each one, and list each number with its test in the outcome.
+
+      Widgets (in `src/components/plots/`), computing only through `bayesPortfolio.ts`:
+      - `ParameterUncertainty`: the optimal weight with and without estimation risk against the horizon (1 to 120 months), with `Slider`s for the sample length and risk aversion and a `Segmented` for the utility (myopic mean–variance or power); the readout names the horizon under the pointer, both weights and the ratio.
+      - `OOSRace` preset `bayes`: the Bayesian investor of `bayesPortfolio.ts` as one more racer on the dividend yield, through a new optional prop, as chapter 35 added a preset to `HJBound`. The default view stays unchanged, and chapter 13 must render as before (run its screenshots and click-through). No other task in this Part edits `OOSRace`.
+      Both follow style guide §5: shared frames and controls, `client:visible`, colour by CSS variable, `aria-label`, keyboard use, 360px layout (break wide display math so it fits a 375px phone, and keep each readout line short enough not to wrap at 360px), `prefers-reduced-motion`. In `options={[...]}` strings, double every backslash. Use plain `<details>`, not `<Details>` (issue #83). If you animate with `useTweened`, guard against issue #120 as the power-utility view of `HJBound` does, until that issue is fixed. Readout rows name what they count.
+
+      Out of scope: other chapters (link back, do not edit them), edits to `docs/CURRICULUM.md` (report mismatches in the outcome), changes to shared code other than the `OOSRace` preset and its loading in `oosSample.ts`. A symbol the chapter needs that §3 lacks goes into the Part XIV table of `docs/STYLE_GUIDE.md` §3 in this PR, with the clash it avoids (rebase first and keep every row); where the curriculum's Key math and §3 disagree, follow §3 and report the mismatch. If a library defect blocks you, report it in the outcome and stop with `Goal-Blocked` rather than patch the library. Use the colour tokens in `src/styles/theme.css` and the macros in `src/lib/katexMacros.ts`.
+
+      Where jobs run: build, tests, screenshots and click-through run on the MacBook on seeded simulations and committed files; nothing reads CRSP, option or tick data.
+    acceptance:
+      - '`npm test` and `npm run build` pass; `astro check` reports 0 errors, 0 warnings.'
+      - '`npm run screenshots -- 51-learning-and-portfolio-choice` and `npm run screenshots -- 13-out-of-sample-predictability` pass in both themes at desktop and phone size, and you inspected the images.'
+      - '`npm run clickthrough` passes for `51-learning-and-portfolio-choice` and `13-out-of-sample-predictability` and reports every widget of each chapter.'
+      - 'The six `section-tag` headings are in template order.'
+      - 'No hex colour in the chapter or its widgets.'
+      - '`ParameterUncertainty`, the `bayes` preset of `OOSRace` and the prose numbers use seeded simulations and the committed `goyal-welch-monthly` through `oosSample.ts`; the default `OOSRace` view is unchanged.'
+      - 'The outcome holds a voice review (one line of the chapter for each rule of `docs/STYLE_GUIDE.md` §1) and a table of every number in the prose with its test.'
+      - 'The prose is 1,500–3,000 words (give the command).'
+      - '`git ls-files | grep -ciE ''\.pdf$|^source/''` prints 0 (exit 1 is accepted under DEC-002).'
+    verify: |-
+      npm ci
+      npm test
+      npm run build
+      npm run screenshots -- 51-learning-and-portfolio-choice
+      npm run screenshots -- 13-out-of-sample-predictability
+      npm run clickthrough -- 51-learning-and-portfolio-choice
+      npm run clickthrough -- 13-out-of-sample-predictability
+      grep -n 'section-tag' src/content/chapters/51-learning-and-portfolio-choice.mdx
+      git diff --name-only origin/main -- 'src/components/plots/*.tsx' src/content/chapters/51-learning-and-portfolio-choice.mdx | xargs grep -nE '#[0-9a-fA-F]{3,8}\b' || echo "no hex colours"
+      git ls-files | grep -ciE '\.pdf$|^source/'
+
+      The last command prints 0 and exits 1; that is accepted under DEC-002 when the printed count is exactly 0.
+  - ref: chapter-52
+    title: 'Chapter 52: Learning about consumption dynamics'
+    milestone: M-16
+    after: [lib-consumption-learning]
+    why: >-
+      SC-7 and M-16. When investors learn the parameters of consumption growth, each revision of their beliefs about
+      long-run growth moves prices. With recursive preferences these revisions act like long-run risk, and in the
+      postwar sample they raised realised returns above the premium investors expected. The chapter shows the learning
+      on our data, the link between revisions and stock returns, and the gap between realised and expected premia.
+      This chapter follows the pattern of the Part I to Part XIII chapters.
+    scope: |-
+      Write chapter 52 of `docs/CURRICULUM.md`, "Learning about consumption dynamics", as `src/content/chapters/52-learning-about-consumption-dynamics.mdx`, with its widget. Read first: the chapter's entry in `docs/CURRICULUM.md`, all of `docs/STYLE_GUIDE.md` (with the Part XIV table of §3), `docs/DATA.md`, the finished chapters `src/content/chapters/35-equity-premium-and-risk-free-rate-puzzles.mdx`, `src/content/chapters/36-measuring-consumption.mdx`, `src/content/chapters/38-long-run-risk.mdx` (`LongRunRisk`), chapter 50 if it is merged, and the code named below: `src/lib/finance/consumptionLearning.ts` (from the library task), `src/components/plots/consumptionSample.ts` (`useConsumptionData`) and `src/components/plots/longRunRiskSample.ts`. Check each file name with `ls src/content/chapters/` before you link it.
+
+      Readings. Open `/Users/jesusvillotamiranda/GitHub/empirical-finance-lbs/source/papers/JohannesLochstoerMou2016.pdf` (working paper of 9 February 2011; cite the 2016 *Journal of Finance* article and name working-paper pdf pages) and `/Users/jesusvillotamiranda/GitHub/empirical-finance-lbs/source/papers/AdamNagel2022.pdf` (NBER working paper; cite the 2023 Handbook chapter), and name the page for any number or fact you take from them; the library's doc comments list the pages. Cite readings in the short form. Explain ideas in your own words; never copy text, figures or tables, and never copy from the LBS outline. State no fact or number as taken from a reading you have not opened. A number in the prose that comes from our data or simulations is read from library output, never from a paper; JLM's numbers are theirs and are marked so.
+
+      Data. `fred-cay-quarterly`, `fred-consumption-annual` and `goyal-welch-monthly` through `useConsumptionData` of `consumptionSample.ts` (extend it there if a series is missing; write no second loader), and seeded simulations from `consumptionLearning.ts`. The curriculum's data line names `fred-consumption-quarterly`, which starts in 2007 (issue #112): report the switch in the outcome.
+
+      Chapter:
+      - Frontmatter: `part: 14`, `chapter: 52`, `difficulty: 3`, `prerequisites: [38, 50]`, a one-sentence `summary`. Link chapters 35, 36 and 38, and chapter 50 if it is merged when you finish; otherwise name it by title and say so in the outcome. Every sentence about another chapter must be true of the merged site.
+      - The six sections in the template order with `section-tag` headings, 1,500–3,000 words of prose, 2–3 `Quiz` questions, with every symbol in quiz strings written as KaTeX math, never as Unicode letters.
+      - Cover the Goals and the Key math of the chapter's curriculum entry, with no step skipped: consumption growth with unknown parameters, JLM's regime model and the simpler persistent-growth model the widget learns (say plainly which one each number comes from); parameter learning against state learning, and the fixed-parameter benchmark; quarterly updating of the posterior for the mean and persistence on our data; why, with Epstein–Zin preferences and $\psi > 1$, an upward revision of long-run growth raises prices now, so revisions act like long-run risk (tie this to Chapter 38's state $x_t$); the regression of excess returns on revisions, on our data, set next to JLM's Table 1, marked as theirs; anticipated utility, why it does not price parameter uncertainty, and the gap between the realised and the ex-ante premium in our sample and in JLM's Table 3, marked as theirs; and the library's priced-learning premium as a stated derivation. Say plainly what learning explains and what it does not. Write the curriculum's symbols in those of §3 and report each replacement. Never send the reader to "the curriculum" or "the style guide".
+      - Every number in the prose is read from library output on the committed data or a named seed, never typed from memory. Add `tests/chapter52-numbers.test.ts` that recomputes each one, and list each number with its test in the outcome.
+
+      Widget (in `src/components/plots/`), computing only through `consumptionLearning.ts`:
+      - `BeliefRevision`: consumption growth over time (seeded by default, or our data by `Segmented`), the posterior mean and band for mean growth and for persistence, and a third panel with the realised minus ex-ante premium that the revisions create; a `Select` for the prior (historical, look-ahead, fixed parameters), a `Slider` for the quarter shown (with step and play `Button`s respecting `prefers-reduced-motion`) and a `Button` for a new seed. The readout names the quarter, the posterior means of mean growth and persistence, the latest revision and the cumulative realised-minus-expected return, one quantity per row.
+      It follows style guide §5: shared frames and controls, `client:visible`, colour by CSS variable, `aria-label`, keyboard use, 360px layout (break wide display math so it fits a 375px phone, and keep each readout line short enough not to wrap at 360px), `prefers-reduced-motion`. In `options={[...]}` strings, double every backslash. Use plain `<details>`, not `<Details>` (issue #83). If you animate with `useTweened`, guard against issue #120 as the power-utility view of `HJBound` does, until that issue is fixed. Readout rows name what they count.
+
+      Out of scope: other chapters (link back, do not edit them), edits to `docs/CURRICULUM.md` (report mismatches in the outcome), changes to shared code other than `consumptionSample.ts`'s loading. A symbol the chapter needs that §3 lacks goes into the Part XIV table of `docs/STYLE_GUIDE.md` §3 in this PR, with the clash it avoids (rebase first and keep every row); where the curriculum's Key math and §3 disagree, follow §3 and report the mismatch. If a library defect blocks you, report it in the outcome and stop with `Goal-Blocked` rather than patch the library. Use the colour tokens in `src/styles/theme.css` and the macros in `src/lib/katexMacros.ts`.
+
+      Where jobs run: build, tests, screenshots and click-through run on the MacBook on seeded simulations and committed files; nothing reads CRSP, option or tick data.
+    acceptance:
+      - '`npm test` and `npm run build` pass; `astro check` reports 0 errors, 0 warnings.'
+      - '`npm run screenshots -- 52-learning-about-consumption-dynamics` passes in both themes at desktop and phone size, and you inspected the images.'
+      - '`npm run clickthrough -- 52-learning-about-consumption-dynamics` passes and reports every widget of the chapter.'
+      - 'The six `section-tag` headings are in template order.'
+      - 'No hex colour in the chapter or its widget.'
+      - '`BeliefRevision` and the prose numbers use seeded simulations and the committed data through `useConsumptionData`.'
+      - 'The outcome holds a voice review (one line of the chapter for each rule of `docs/STYLE_GUIDE.md` §1) and a table of every number in the prose with its test.'
+      - 'The prose is 1,500–3,000 words (give the command).'
+      - '`git ls-files | grep -ciE ''\.pdf$|^source/''` prints 0 (exit 1 is accepted under DEC-002).'
+    verify: |-
+      npm ci
+      npm test
+      npm run build
+      npm run screenshots -- 52-learning-about-consumption-dynamics
+      npm run clickthrough -- 52-learning-about-consumption-dynamics
+      grep -n 'section-tag' src/content/chapters/52-learning-about-consumption-dynamics.mdx
+      git diff --name-only origin/main -- 'src/components/plots/*.tsx' src/content/chapters/52-learning-about-consumption-dynamics.mdx | xargs grep -nE '#[0-9a-fA-F]{3,8}\b' || echo "no hex colours"
+      git ls-files | grep -ciE '\.pdf$|^source/'
+
+      The last command prints 0 and exits 1; that is accepted under DEC-002 when the printed count is exactly 0.
+  - ref: chapter-53
+    title: 'Chapter 53: Learning in high dimensions'
+    milestone: M-16
+    after: [lib-big-data]
+    why: >-
+      SC-7 and M-16. With many assets and many possible predictors, rational investors must shrink what they learn,
+      and returns then look predictable in sample even though nobody could have exploited it in real time. The chapter
+      builds Martin & Nagel's economy, shows the in-sample and out-of-sample $R^2$ part as $J/N$ rises, ties the
+      Bayesian posterior to ridge and to Chapter 30's shrinkage, and runs a small version of the test on portfolios.
+      This chapter follows the pattern of the Part I to Part XIII chapters.
+    scope: |-
+      Write chapter 53 of `docs/CURRICULUM.md`, "Learning in high dimensions", as `src/content/chapters/53-learning-in-high-dimensions.mdx`, with its widget. Read first: the chapter's entry in `docs/CURRICULUM.md`, all of `docs/STYLE_GUIDE.md` (with the Part XIV table of §3), `docs/DATA.md`, the finished chapters `src/content/chapters/13-out-of-sample-predictability.mdx`, `src/content/chapters/29-multiple-testing.mdx`, `src/content/chapters/30-shrinking-the-cross-section.mdx` (`ShrinkagePath`), chapter 50 if it is merged, and the code named below: `src/lib/finance/bigDataLearning.ts` (from the library task), `src/components/plots/shrinkageSample.ts` and `src/components/plots/seriesSample.ts`. Check each file name with `ls src/content/chapters/` before you link it.
+
+      Readings. Open `/Users/jesusvillotamiranda/GitHub/empirical-finance-lbs/source/papers/MartinNagel2021.pdf` (the published 2022 *Journal of Financial Economics* article; name journal pages), and name the page for any number or fact you take from it; the library's doc comments list the pages. Cite readings in the short form (the outline and `docs/CURRICULUM.md` write 2021; `docs/READINGS.md` records the 2022 issue: follow `docs/READINGS.md`). Explain ideas in your own words; never copy text, figures or tables, and never copy from the LBS outline. State no fact or number as taken from a reading you have not opened. A number in the prose that comes from our data or simulations is read from library output, never from a paper; the paper's CRSP results are theirs and are marked so.
+
+      Data. Seeded simulations from `bigDataLearning.ts`, and `ff25-size-bm-monthly` through an existing hook that loads it (`shrinkageSample.ts` or another), or one small new hook built on `useSeriesData`; write no other loading code.
+
+      Chapter:
+      - Frontmatter: `part: 14`, `chapter: 53`, `difficulty: 3`, `prerequisites: [30, 50]`, a one-sentence `summary`. Link chapters 13, 29 and 30, and chapter 50 if it is merged when you finish; otherwise name it by title and say so in the outcome. Every sentence about another chapter must be true of the merged site.
+      - The six sections in the template order with `section-tag` headings, 1,500–3,000 words of prose, 2–3 `Quiz` questions, with every symbol in quiz strings written as KaTeX math, never as Unicode letters.
+      - Cover the Goals and the Key math of the chapter's curriculum entry, with no step skipped: the cash-flow model with $N$ assets and $J$ characteristics and a prior that limits how much is predictable; the posterior mean as a ridge estimator, $\hat g = (X'X + \tfrac{\sigma^2}{\tau^2} I)^{-1}X'r$ in the curriculum's form, written in §3's symbols; realised returns as under-reaction plus noise plus news, and why they are unpredictable to the investor; why an econometrician who regresses ex post finds in-sample predictability that grows with $J/N$, and why out-of-sample tests keep their meaning; risk premia from out-of-sample moments, the "Bayesian posterior for factor risk premia" of the curriculum's Key math, and the link to cross-validated ridge and Chapter 30; and the portfolio test on our data, with its limits ($N = 25$). Write the curriculum's symbols in those of §3 and report each replacement. Never send the reader to "the curriculum" or "the style guide".
+      - Every number in the prose is read from library output on the committed data or a named seed, never typed from memory. Add `tests/chapter53-numbers.test.ts` that recomputes each one, and list each number with its test in the outcome.
+
+      Widget (in `src/components/plots/`), computing only through `bigDataLearning.ts`:
+      - `BigDataLearner`: in-sample and out-of-sample $R^2$ against the number of predictors $J$ (simulated, with a `Segmented` for the portfolio data of `ff25-size-bm-monthly`), with a `Slider` for prior tightness, a `Slider` for $N$ in the simulated view, and a `Button` for a new seed. The readout names $J$ under the pointer, $J/N$, both $R^2$ values and the gap, one quantity per row. Distinguish in-sample and out-of-sample by more than colour.
+      It follows style guide §5: shared frames and controls, `client:visible`, colour by CSS variable, `aria-label`, keyboard use, 360px layout (break wide display math so it fits a 375px phone, and keep each readout line short enough not to wrap at 360px), `prefers-reduced-motion`. In `options={[...]}` strings, double every backslash. Use plain `<details>`, not `<Details>` (issue #83). If you animate with `useTweened`, guard against issue #120 as the power-utility view of `HJBound` does, until that issue is fixed. Readout rows name what they count.
+
+      Out of scope: other chapters (link back, do not edit them), edits to `docs/CURRICULUM.md` (report mismatches in the outcome), changes to shared code other than one new hook if needed. A symbol the chapter needs that §3 lacks goes into the Part XIV table of `docs/STYLE_GUIDE.md` §3 in this PR, with the clash it avoids (rebase first and keep every row); where the curriculum's Key math and §3 disagree, follow §3 and report the mismatch. If a library defect blocks you, report it in the outcome and stop with `Goal-Blocked` rather than patch the library. Use the colour tokens in `src/styles/theme.css` and the macros in `src/lib/katexMacros.ts`.
+
+      Where jobs run: build, tests, screenshots and click-through run on the MacBook on seeded simulations and committed files; nothing reads CRSP, option or tick data.
+    acceptance:
+      - '`npm test` and `npm run build` pass; `astro check` reports 0 errors, 0 warnings.'
+      - '`npm run screenshots -- 53-learning-in-high-dimensions` passes in both themes at desktop and phone size, and you inspected the images.'
+      - '`npm run clickthrough -- 53-learning-in-high-dimensions` passes and reports every widget of the chapter.'
+      - 'The six `section-tag` headings are in template order.'
+      - 'No hex colour in the chapter or its widget.'
+      - '`BigDataLearner` and the prose numbers use seeded simulations from `src/lib/math/rng.ts` and the committed `ff25-size-bm-monthly` through one hook.'
+      - 'The outcome holds a voice review (one line of the chapter for each rule of `docs/STYLE_GUIDE.md` §1) and a table of every number in the prose with its test.'
+      - 'The prose is 1,500–3,000 words (give the command).'
+      - '`git ls-files | grep -ciE ''\.pdf$|^source/''` prints 0 (exit 1 is accepted under DEC-002).'
+    verify: |-
+      npm ci
+      npm test
+      npm run build
+      npm run screenshots -- 53-learning-in-high-dimensions
+      npm run clickthrough -- 53-learning-in-high-dimensions
+      grep -n 'section-tag' src/content/chapters/53-learning-in-high-dimensions.mdx
+      git diff --name-only origin/main -- 'src/components/plots/*.tsx' src/content/chapters/53-learning-in-high-dimensions.mdx | xargs grep -nE '#[0-9a-fA-F]{3,8}\b' || echo "no hex colours"
+      git ls-files | grep -ciE '\.pdf$|^source/'
+
+      The last command prints 0 and exits 1; that is accepted under DEC-002 when the printed count is exactly 0.
+  - ref: chapter-54
+    title: 'Chapter 54: Experience, expectations and overreaction'
+    milestone: M-16
+    after: [lib-expectations]
+    why: >-
+      SC-7 and M-16. People who lived through different markets expect different returns, and forecasters react to
+      news in ways a rational model does not predict. The chapter weights the market's history by each cohort's
+      experience, reads the Survey of Professional Forecasters, runs the forecast-error regression at the consensus and
+      individual level, and explains with diagnostic expectations why the two can disagree. It closes Part XIV. This
+      chapter follows the pattern of the Part I to Part XIII chapters.
+    scope: |-
+      Write chapter 54 of `docs/CURRICULUM.md`, "Experience, expectations and overreaction", as `src/content/chapters/54-experience-expectations-and-overreaction.mdx`, with its widgets. Read first: the chapter's entry in `docs/CURRICULUM.md`, all of `docs/STYLE_GUIDE.md` (with the Part XIV table of §3), `docs/DATA.md` (with the `spf-rates-quarterly` row), the finished chapters `src/content/chapters/03-regression-and-standard-errors.mdx`, `src/content/chapters/04-autocorrelation-and-newey-west.mdx`, chapter 50 and the other Part XIV chapters if they are merged, and the code named below: `src/lib/finance/expectations.ts` (from the library task), `src/lib/data/spf.ts`, `src/components/plots/persistenceSample.ts` (`useValuation`) and `src/components/plots/seriesSample.ts`. Check each file name with `ls src/content/chapters/` before you link it.
+
+      Readings. Open `/Users/jesusvillotamiranda/GitHub/empirical-finance-lbs/source/papers/MalmendierNagel2011.pdf` (NBER working paper; cite the 2011 *Quarterly Journal of Economics* article and name working-paper pdf pages), `/Users/jesusvillotamiranda/GitHub/empirical-finance-lbs/source/papers/BordaloEtAl2020.pdf` (NBER working paper; cite the 2020 *American Economic Review* article) and `/Users/jesusvillotamiranda/GitHub/empirical-finance-lbs/source/papers/AdamNagel2022.pdf` (NBER working paper; cite the 2023 Handbook chapter), and name the page for any number or fact you take from them; the library's doc comments list the pages. Cite readings in the short form. Explain ideas in your own words; never copy text, figures or tables, and never copy from the LBS outline. State no fact or number as taken from a reading you have not opened. A number in the prose that comes from our data or simulations is read from library output, never from a paper; the papers' estimates are theirs and are marked so. Gallup/UBS and Michigan survey data are not in the course: describe them only through what Adam & Nagel report, marked as theirs.
+
+      Data. `shiller-monthly`, `fred-treasury-monthly` and `spf-rates-quarterly`, loaded through one new hook `src/components/plots/expectationsSurveySample.ts` built on `useSeriesData` and the SPF loader, that runs the library once and shares the result between the widgets (reuse `useValuation` if the experience view needs only what it returns); write no other loading code. Seeded forecasters from `expectations.ts`.
+
+      Chapter:
+      - Frontmatter: `part: 14`, `chapter: 54`, `difficulty: 2`, `prerequisites: [3, 50]`, a one-sentence `summary`. Link chapters 3 and 4, and chapters 50 to 53 where they are merged when you finish; otherwise name them by title and say so in the outcome. Every sentence about another chapter must be true of the merged site.
+      - The six sections in the template order with `section-tag` headings, 1,500–3,000 words of prose, 2–3 `Quiz` questions, with every symbol in quiz strings written as KaTeX math, never as Unicode letters.
+      - Cover the Goals and the Key math of the chapter's curriculum entry, with no step skipped: experience weights in Malmendier & Nagel's form (report the curriculum's simpler form as a mismatch in the outcome), what $\lambda$ does, and the experienced returns of cohorts born in different years on Shiller's data at the paper's $\lambda$; what survey data on expectations show (Adam & Nagel, marked as theirs); the forecast-error regression, why rational forecasts give a zero slope, and why a negative slope means over-reaction; the SPF results for the 3-month and 10-year rates on our data, consensus against individual, set next to Bordalo et al.'s Table 3, marked as theirs; diagnostic expectations, the Kalman filter with the factor $1 + \theta$, and why noisy private signals let the consensus under-react while each forecaster over-reacts. Write the curriculum's symbols in those of §3 and report each replacement. Never send the reader to "the curriculum" or "the style guide".
+      - "Recap & next up" closes Part XIV: a three-line bridge that recaps what chapters 50–54 showed (each sentence true of the merged site) and one sentence that leads to Part XV, naming chapter 55, "Mutual funds in equilibrium", by title only.
+      - Every number in the prose is read from library output on the committed data or a named seed, never typed from memory. Add `tests/chapter54-numbers.test.ts` that recomputes each one, and list each number with its test in the outcome.
+
+      Widgets (in `src/components/plots/`), computing only through `expectations.ts`:
+      - `ExperienceWeights`: the weighting curve for a chosen $\lambda$ (`Slider`, from −0.5 to 3) and age, and, in a second view, the experienced real return of cohorts born in different years in a chosen year (`Slider` for the year), on Shiller's history. The readout names $\lambda$, the cohort under the pointer, its experienced return and the weight on the latest year.
+      - `ForecastErrorRegression`: a scatter of forecast errors on revisions with the fitted line, with a `Segmented` between seeded forecasters (sliders for $\theta$ and the signal noise; a `Button` for a new seed) and the SPF data (a `Segmented` for the 3-month and 10-year rate), and a `Segmented` between consensus and individual. The readout names the slope, its standard error and the number of observations, and says "over-reaction" or "under-reaction" only when the slope is significant at 5%, one quantity per row.
+      Both follow style guide §5: shared frames and controls, `client:visible`, colour by CSS variable, `aria-label`, keyboard use, 360px layout (break wide display math so it fits a 375px phone, and keep each readout line short enough not to wrap at 360px), `prefers-reduced-motion`. In `options={[...]}` strings, double every backslash. Use plain `<details>`, not `<Details>` (issue #83). If you animate with `useTweened`, guard against issue #120 as the power-utility view of `HJBound` does, until that issue is fixed. Readout rows name what they count.
+
+      Out of scope: other chapters (link back, do not edit them), edits to `docs/CURRICULUM.md` (report mismatches in the outcome), changes to shared code other than the new hook. A symbol the chapter needs that §3 lacks goes into the Part XIV table of `docs/STYLE_GUIDE.md` §3 in this PR, with the clash it avoids (rebase first and keep every row); where the curriculum's Key math and §3 disagree, follow §3 and report the mismatch. If a library defect blocks you, report it in the outcome and stop with `Goal-Blocked` rather than patch the library. Use the colour tokens in `src/styles/theme.css` and the macros in `src/lib/katexMacros.ts`.
+
+      Where jobs run: build, tests, screenshots and click-through run on the MacBook on seeded simulations and committed files; nothing reads CRSP, option or tick data.
+    acceptance:
+      - '`npm test` and `npm run build` pass; `astro check` reports 0 errors, 0 warnings.'
+      - '`npm run screenshots -- 54-experience-expectations-and-overreaction` passes in both themes at desktop and phone size, and you inspected the images.'
+      - '`npm run clickthrough -- 54-experience-expectations-and-overreaction` passes and reports every widget of the chapter.'
+      - 'The six `section-tag` headings are in template order.'
+      - 'No hex colour in the chapter or its widgets.'
+      - '`ExperienceWeights`, `ForecastErrorRegression` and the prose numbers use seeded simulations and the committed `shiller-monthly`, `fred-treasury-monthly` and `spf-rates-quarterly` through one hook.'
+      - '"Recap & next up" holds the Part XIV bridge and names chapter 55 by title only.'
+      - 'The outcome holds a voice review (one line of the chapter for each rule of `docs/STYLE_GUIDE.md` §1) and a table of every number in the prose with its test.'
+      - 'The prose is 1,500–3,000 words (give the command).'
+      - '`git ls-files | grep -ciE ''\.pdf$|^source/''` prints 0 (exit 1 is accepted under DEC-002).'
+    verify: |-
+      npm ci
+      npm test
+      npm run build
+      npm run screenshots -- 54-experience-expectations-and-overreaction
+      npm run clickthrough -- 54-experience-expectations-and-overreaction
+      grep -n 'section-tag' src/content/chapters/54-experience-expectations-and-overreaction.mdx
+      git diff --name-only origin/main -- 'src/components/plots/*.tsx' src/content/chapters/54-experience-expectations-and-overreaction.mdx | xargs grep -nE '#[0-9a-fA-F]{3,8}\b' || echo "no hex colours"
+      git ls-files | grep -ciE '\.pdf$|^source/'
+
+      The last command prints 0 and exits 1; that is accepted under DEC-002 when the printed count is exactly 0.
+  - ref: part-14-signoff
+    title: Orchestrator reads Part XIV and signs it off
+    milestone: M-16
+    kind: gate
+    after: [chapter-50, chapter-51, chapter-52, chapter-53, chapter-54]
+    why: >-
+      SC-7 and M-16. The orchestrator judges how Part XIV reads before Part XV builds on it. No owner approval is
+      needed (owner decision, 2026-10-23).
+    scope: |-
+      A read-through of chapters 50 to 54 (Bayes updating, learning and portfolio choice, learning about consumption, learning in high dimensions, and experience and overreaction) on merged `main`, delivered as a report in this task's outcome. The worker changes no chapter, widget, library or doc; the only file in the PR is this task's outcome file under `goals/course-site/tasks/`.
+
+      1. Run the Verify commands and paste their tails in the outcome.
+      2. Read each chapter in the browser (`npm run dev`, then `http://localhost:4321/empirical-finance-lbs/`) in both themes at desktop and 360px width, and use every widget control.
+      3. Judge four things and write one short section on each: does the voice work for a reader who starts from zero, at the Part's ●●–●●● level (`docs/STYLE_GUIDE.md` §1); does each widget teach what its caption says; do the chapters reuse the shared widgets and libraries without forking them (posterior, t distribution and Kalman filter only in `bayes.ts`, reused by `bayesPortfolio.ts`, `consumptionLearning.ts`, `bigDataLearning.ts` and `expectations.ts`; one hook per dataset; the `bayes` preset of `OOSRace` leaves chapter 13 as it was) and share the Part XIV rows of §3 (report any duplicate loading code and any symbol used two ways, such as $K_t$, $\tau$, $\theta$, $\lambda$, $\rho$, $\psi$, $J$, $X$, $g$, $w$, $F_t$ or $\Sigma$); does Part XIV read in one voice, follow from Part XIII and lead to Part XV, with every sentence about another chapter true of the merged site. Chapters were written in parallel and may name another Part XIV chapter by title where it was not merged yet: list each such place, since it should now be a link. List any sentence that sends the reader to "the curriculum" or "the style guide", and any readout row whose label does not name what it counts.
+      4. End with `## Sign-off`: either "Part XIV reads well" or a numbered list of changes, each naming the chapter, the file and the fix.
+
+      The orchestrator reads the report and the chapters. It signs off by merging this PR. Each listed change becomes a new M-16 task routed to claude opus high, and the orchestrator merges this PR only after those changes are merged.
+
+      Where jobs run: build, screenshots and click-through on the MacBook; nothing reads CRSP, option or tick data.
+    acceptance:
+      - '`npm test` and `npm run build` pass on merged `main`; `astro check` reports 0 errors, 0 warnings.'
+      - '`npm run screenshots` and `npm run clickthrough` pass for `50-bayes-updating-and-priors`, `51-learning-and-portfolio-choice`, `52-learning-about-consumption-dynamics`, `53-learning-in-high-dimensions`, `54-experience-expectations-and-overreaction` and `13-out-of-sample-predictability`.'
+      - 'The outcome holds the four judgements, the list of plain-text chapter names that should be links, and a `## Sign-off` section with "Part XIV reads well" or a numbered list of changes.'
+      - '`git diff --name-only origin/main` lists only this task''s outcome file.'
+    verify: |-
+      npm ci
+      npm test
+      npm run build
+      npm run screenshots -- 50-bayes-updating-and-priors
+      npm run screenshots -- 51-learning-and-portfolio-choice
+      npm run screenshots -- 52-learning-about-consumption-dynamics
+      npm run screenshots -- 53-learning-in-high-dimensions
+      npm run screenshots -- 54-experience-expectations-and-overreaction
+      npm run screenshots -- 13-out-of-sample-predictability
+      npm run clickthrough -- 50-bayes-updating-and-priors
+      npm run clickthrough -- 51-learning-and-portfolio-choice
+      npm run clickthrough -- 52-learning-about-consumption-dynamics
+      npm run clickthrough -- 53-learning-in-high-dimensions
+      npm run clickthrough -- 54-experience-expectations-and-overreaction
+      npm run clickthrough -- 13-out-of-sample-predictability
+      git diff --name-only origin/main
+link:
+  - {id: TASK-043, after: [chapter-50]}
