@@ -196,12 +196,11 @@ export function cgRegression(
   if (h > 3) throw new RangeError('cgRegression: h must be at most 3, so that the forecast of quarter t − 1 exists');
   const actuals = quarterlyActuals(panel.treasury, variable);
   const { rows } = panel.spf.variables[variable];
-  const previous = new Map(rows.map((row) => [`${row[0]}/${row[1]}`, row[3 + h + 1]]));
+  const previous = new Map(rows.map(([quarter, id, , ...forecasts]) => [`${quarter}/${id}`, forecasts[h + 1]]));
   const byQuarter = new Map<string, { forecasts: number[]; revisions: number[] }>();
   const individual = { quarters: [] as string[], ids: [] as number[], revisions: [] as number[], errors: [] as number[] };
-  for (const row of rows) {
-    const [quarter, id] = row;
-    const forecast = row[3 + h];
+  for (const [quarter, id, , ...forecasts] of rows) {
+    const forecast = forecasts[h];
     const actual = actuals.get(quarterDate(quarterIndex(quarter) + h));
     if (forecast === null || actual === undefined || (sample === 'bordalo' && quarter > bordaloEnd)) continue;
     const cell = byQuarter.get(quarter) ?? { forecasts: [], revisions: [] };
