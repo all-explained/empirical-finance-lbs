@@ -1,4 +1,6 @@
-// The gamma and beta special functions and the F and chi-square distributions, for test p-values.
+// The gamma and beta special functions and the F, chi-square and Student t distributions, for test p-values
+// and Bayesian predictive distributions.
+import { bisection } from './rootFind';
 
 // Lanczos coefficients for g = 7, n = 9 (Godfrey's set); relative error below 1e-15 for x > 0.
 const LANCZOS = [
@@ -137,4 +139,61 @@ export function chiSquareSurvival(x: number, df: number): number {
   if (x === Infinity) return 0;
   const a = df / 2;
   return x / 2 < a + 1 ? 1 - gammaSeries(a, x / 2) : gammaFraction(a, x / 2);
+}
+
+// The Student t distribution with ν degrees of freedom, location m and scale s: (x − m)/s has density
+// Γ((ν+1)/2) / (Γ(ν/2) √(νπ)) · (1 + z²/ν)^{−(ν+1)/2}. It is the predictive distribution of a Bayesian regression
+// (src/lib/stats/bayes.ts). Every ν must be finite: the normal limit ν → ∞ lives in normal.ts.
+function checkStudentT(degrees: number, scale: number): void {
+  if (!(degrees > 0 && Number.isFinite(degrees))) throw new RangeError('Student t: degrees of freedom must be positive and finite');
+  if (!(scale > 0 && Number.isFinite(scale))) throw new RangeError('Student t: scale must be positive and finite');
+}
+
+/** Density of the Student t with `degrees` ν, `location` m and `scale` s at x. */
+export function studentTPdf(x: number, degrees: number, location = 0, scale = 1): number {
+  checkStudentT(degrees, scale);
+  const z = (x - location) / scale;
+  const logNorm = logGamma((degrees + 1) / 2) - logGamma(degrees / 2) - 0.5 * Math.log(degrees * Math.PI);
+  return Math.exp(logNorm - ((degrees + 1) / 2) * Math.log1p(z * z / degrees)) / scale;
+}
+
+// P(T ≤ −|z|) = ½ I_{ν/(ν+z²)}(ν/2, ½) for the standard t: computed directly, so a far tail keeps its digits.
+function studentTLowerTail(z: number, degrees: number): number {
+  return 0.5 * regularizedBeta(degrees / (degrees + z * z), degrees / 2, 0.5);
+}
+
+/** P(X ≤ x) for X Student t with `degrees` ν, `location` m and `scale` s, through regularizedBeta. */
+export function studentTCdf(x: number, degrees: number, location = 0, scale = 1): number {
+  checkStudentT(degrees, scale);
+  if (Number.isNaN(x)) return NaN;
+  const z = (x - location) / scale;
+  if (z === -Infinity) return 0;
+  if (z === Infinity) return 1;
+  const tail = studentTLowerTail(z, degrees);
+  return z <= 0 ? tail : 1 - tail;
+}
+
+/**
+ * The p-quantile of the Student t with `degrees` ν, `location` m and `scale` s: it solves P(X ≤ x) = p by bisection
+ * (rootFind.ts) on the lower tail of |z|, using the symmetry of t about m.
+ * Limits: p = 0 and 1 give ∓∞. A lower tail p keeps full precision down to about 1e-300, but an upper p near 1 keeps
+ * only the digits of 1 − p, so a quantile with 1 − p below about 1e-15 is coarse; use the symmetry −x(1 − p) there.
+ * The bracket doubles up to 1e300: a quantile beyond it, which only ν < 1 and a tiny tail reach, returns ∓∞.
+ */
+export function studentTQuantile(p: number, degrees: number, location = 0, scale = 1): number {
+  checkStudentT(degrees, scale);
+  if (!(p >= 0 && p <= 1)) return NaN;
+  if (p === 0) return -Infinity;
+  if (p === 1) return Infinity;
+  if (p === 0.5) return location;
+  const tail = Math.min(p, 1 - p);
+  const gap = (a: number) => studentTLowerTail(a, degrees) - tail;
+  let hi = 1;
+  while (gap(hi) > 0) {
+    if (hi > 1e300) return p < 0.5 ? -Infinity : Infinity;
+    hi *= 2;
+  }
+  // Relative tolerance: bisection halves the bracket until it is a few ulps of its upper end, about 50 steps.
+  const a = bisection(gap, 0, hi, { tol: 4 * Number.EPSILON * hi });
+  return location + scale * (p < 0.5 ? -a : a);
 }
