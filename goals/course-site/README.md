@@ -253,6 +253,7 @@ flowchart TD
     TASK_166["TASK-166 Chapter 46: The convenience yield of Treasuries"]
     TASK_167["TASK-167 Orchestrator reads Part XII and signs it off"]
     TASK_179["TASK-179 Part XII fix: link the chain of chapters 42 to 46"]
+    TASK_180["TASK-180 Part XII fix: say why two rows match in chapter 46 table"]
   end
   subgraph M_15["M-15 · Part XIII: Horizons, entropy and the equity term structure"]
     TASK_041["TASK-041 Plan: decompose M-15"]
