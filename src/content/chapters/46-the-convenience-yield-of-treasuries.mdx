@@ -1,0 +1,318 @@
+---
+title: "The convenience yield of Treasuries"
+part: 12
+chapter: 46
+difficulty: 3
+prerequisites: [40]
+summary: "Investors accept a lower yield on Treasuries for their safety and liquidity; the Aaa–Treasury spread measures that convenience yield, it fell as the supply of government debt rose from 1939 to 2005, and it traces a downward-sloping demand curve for safe assets."
+---
+
+import ConvenienceDemand from '../../components/plots/ConvenienceDemand';
+import Callout from '../../components/ui/Callout.astro';
+import { Quiz } from '../../components/ui/Quiz';
+
+<Callout type="note" title="What you need from Chapter 40">
+[Chapter 40](/empirical-finance-lbs/chapters/40-yields-forwards-and-bond-returns/) writes the log yield of a bond as
+$y^{(n)}_t = -p^{(n)}_t/n$ and shows that the one-year Treasury yield is the risk-free rate,
+$\Rf{y^{(1)}_t} = \Rf{r^f_t}$. This chapter asks whether that last step is quite right.
+</Callout>
+
+## <span class="section-tag">Hook</span> Paid less by the safest borrower
+
+A company rated Aaa by Moody's almost never defaults. Still, its long bonds have yielded more than long Treasury
+bonds in every one of the 87 years from 1939 to 2025, by 0.72 percentage points on average, and never by less than
+0.11 points (in 1959). Part of that gap pays for the small risk of default. But look at how it moves with the size of
+the government's debt.
+
+In 1974, federal debt held by the public was 22% of GDP, and the Aaa–Treasury spread was 1.29 points. In 1946,
+after the war, debt was 106% of GDP, and the spread was only 0.49 points. The government was borrowing almost five
+times as much, relative to the economy, and investors charged it *less* compared with a safe company.
+
+So here is the question. Why would investors accept a lower yield from the Treasury, and why does that discount
+shrink when the Treasury borrows more?
+
+## <span class="section-tag">Intuition</span> A price for safety and liquidity
+
+A Treasury bond is more than a promise to pay. You can sell it in minutes in any amount, pledge it as collateral, and
+hold it without asking anyone how risky it is. Krishnamurthy & Vissing-Jorgensen (2012, working paper, pdf p. 3)
+group the reasons into three motives: liquidity, a wish to stay neutral between private borrowers (for central banks
+and public bodies), and safety. Call the sum of these services **convenience**. Investors pay for it the only way a
+bond lets them: they accept a lower yield. The yield they give up is the **convenience yield**.
+
+Now think of convenience like any other good. The first Treasuries an economy holds do the most useful jobs, as
+collateral and as a store of value that never needs checking. Each further bond does a less urgent job. So the value
+of one more Treasury falls as investors hold more of them. That is a **demand curve**: the quantity is the stock of
+Treasuries relative to GDP, and the price is the spread over a bond that offers no convenience. The government fixes
+the quantity, so the supply curve is a vertical line. Where they cross is the spread we observe.
+
+The widget puts the two curves over the data. Each dot is one year: the Aaa–Treasury spread against debt to GDP. The
+solid line is the demand curve fitted to those dots. The dashed vertical line is the supply.
+
+<ConvenienceDemand client:visible />
+
+<p class="try-this"><strong>Try this:</strong> the widget opens on the paper's years, 1939–2005 here, in the log
+form, with supply at 37% of GDP. The spread is 0.64 points, and one more point of debt to GDP lowers it by 1.07 basis
+points. Switch to "exponential". The dashed horizontal line is the spread with no convenience left, and the bar above
+it is the convenience yield: 0.26 points.</p>
+
+Read the picture as a market. A larger supply moves along the curve to a lower spread. A shift in how badly investors
+want safe assets, the slider $\xi$, moves the whole curve up or down at a given supply.
+
+<Callout type="key">The spread between a safe corporate bond and a Treasury holds a price for the services that only
+Treasuries give. More debt satisfies more of that demand, so the price falls.</Callout>
+
+## <span class="section-tag">Formalisation</span> Three parts of a spread, and one that moves with debt
+
+### The three parts
+
+Keep the algebra short with one-year bonds; Krishnamurthy & Vissing-Jorgensen do the same for any maturity and get
+the same three parts (pdf pp. 6–8, eqs. 1–3). We use the SDF of
+[Chapter 8](/empirical-finance-lbs/chapters/08-euler-equation-and-sdf/), where a payoff's price is
+$\mathbb{E}_t[\SDF{M_{t+1}}X_{t+1}]$ and the riskless rate is $\Rf{r^f_t} = -\log\mathbb{E}_t[\SDF{M_{t+1}}]$.
+
+**The Aaa bond** promises 1 and pays $1 - \text{loss}_{t+1}$, where $\text{loss}_{t+1}$ is the fraction lost to
+default. It gives no convenience, so its price is its discounted payoff. Split the expectation of a product into
+the product of expectations plus a covariance:
+
+$$
+\begin{aligned}
+P^{\text{Aaa}}_t &= \mathbb{E}_t\big[\SDF{M_{t+1}}(1 - \text{loss}_{t+1})\big] \\
+&= \mathbb{E}_t[\SDF{M_{t+1}}] - \mathbb{E}_t[\SDF{M_{t+1}}]\,\mathbb{E}_t[\text{loss}_{t+1}] \\
+&\quad - \operatorname{Cov}_t(\SDF{M_{t+1}}, \text{loss}_{t+1}).
+\end{aligned}
+$$
+
+Take out $\mathbb{E}_t[\SDF{M_{t+1}}]$ and take minus the log. With $\log(1 - z) \approx -z$ for small $z$:
+
+$$
+\begin{aligned}
+y^{\text{Aaa}}_t = {} & \Rf{r^f_t} - \log\Big(1 - \mathbb{E}_t[\text{loss}_{t+1}] \\
+& - \frac{\operatorname{Cov}_t(\SDF{M_{t+1}}, \text{loss}_{t+1})}{\mathbb{E}_t[\SDF{M_{t+1}}]}\Big),
+\end{aligned}
+$$
+
+$$
+\begin{aligned}
+y^{\text{Aaa}}_t \approx {} & \Rf{r^f_t} + \mathbb{E}_t[\text{loss}_{t+1}] \\
+& + \frac{\operatorname{Cov}_t(\SDF{M_{t+1}}, \text{loss}_{t+1})}{\mathbb{E}_t[\SDF{M_{t+1}}]}.
+\end{aligned}
+$$
+
+The first extra term is the expected **default** loss. The second is a **risk premium**: defaults pile up in bad
+times, when $\SDF{M_{t+1}}$ is high, so the covariance is positive and investors want more yield.
+
+**The Treasury** pays 1 for sure, and it also gives convenience. Say that holding a dollar of Treasuries for the
+year gives services worth $\mathit{cy}$ dollars. An investor who buys one more dollar's worth gives up 1 dollar
+today and gets two things: the payoff $1/P^{(1)}_t$ next year, worth $\mathbb{E}_t[\SDF{M_{t+1}}]/P^{(1)}_t$ today,
+and the services. At the investor's best holding the two sides balance:
+
+$$
+\begin{aligned}
+1 &= \frac{\mathbb{E}_t[\SDF{M_{t+1}}]}{P^{(1)}_t} + \mathit{cy}, \\
+\text{so}\quad P^{(1)}_t &= \frac{\mathbb{E}_t[\SDF{M_{t+1}}]}{1 - \mathit{cy}}.
+\end{aligned}
+$$
+
+Take minus the log and use $\log(1 - \mathit{cy}) \approx -\mathit{cy}$:
+
+$$
+y^{(1)}_t = \Rf{r^f_t} + \log(1 - \mathit{cy}) \approx \Rf{r^f_t} - \mathit{cy}.
+$$
+
+Subtract the two yields. The riskless rate cancels, and the spread is
+
+$$
+\begin{aligned}
+\mathit{cs}_t \approx {} & \underbrace{\mathbb{E}_t[\text{loss}_{t+1}]}_{\text{default}}
++ \underbrace{\frac{\operatorname{Cov}_t(\SDF{M_{t+1}}, \text{loss}_{t+1})}{\mathbb{E}_t[\SDF{M_{t+1}}]}}_{\text{risk premium}} \\
+& + \underbrace{\mathit{cy}(\mathit{dg}_t; \xi)}_{\text{convenience}}.
+\end{aligned}
+$$
+
+### Why only the convenience part moves with supply
+
+The services of the marginal dollar fall as investors hold more Treasuries relative to the economy. The paper makes
+the cost of doing without them grow with GDP, so only the ratio of holdings to GDP matters (pdf p. 8). In
+equilibrium investors hold what the government has issued. So the convenience yield is a function of the supply
+ratio $\mathit{dg}_t$, decreasing in it, and of the strength of demand $\xi$, which rises in a flight to safety.
+
+The other two parts do not contain $\mathit{dg}_t$. Expected default depends on the firms, and the risk premium on
+how their defaults line up with bad times. Issuing more Treasuries changes neither. So if there were no convenience,
+the supply of debt would have no effect on the spread; that is the null the paper tests (pdf p. 9). A negative
+relation between $\mathit{cs}_t$ and $\mathit{dg}_t$ is evidence of convenience, as long as debt does not move with
+default risk for some other reason. That is why the regression adds controls for default.
+
+### The regression and its slope
+
+The paper writes the convenience yield as $a + b_{\mathit{cs}}\log\mathit{dg}_t$ and estimates (pdf p. 10, eq. 5)
+
+$$
+\begin{aligned}
+\mathit{cs}_t = {} & a + b_{\mathit{cs}}\log\mathit{dg}_t \\
+& + \text{controls}_t + \varepsilon_t, \qquad b_{\mathit{cs}} < 0,
+\end{aligned}
+$$
+
+by OLS as in [Chapter 3](/empirical-finance-lbs/chapters/03-regression-and-standard-errors/), with Newey–West
+standard errors and one lag ([Chapter 4](/empirical-finance-lbs/chapters/04-autocorrelation-and-newey-west/)),
+because spreads are persistent. The controls are the Baa–Aaa spread, which rises with default risk and its price,
+and the slope of the yield curve, a business-cycle gauge (pdf pp. 12–13).
+
+$b_{\mathit{cs}}$ is a **semi-elasticity**: the change in the spread, in points, for a change of 1 in $\log\mathit{dg}_t$.
+A small change in a log is a percentage change, so a 1% rise in debt moves the spread by $0.01\,b_{\mathit{cs}}$.
+Raising debt from 37% to 38% of GDP raises its log by $\log(0.38/0.37) = 0.0267$, so the spread changes by
+$0.0267\,b_{\mathit{cs}}$. The slope is per *percentage* change, so the same extra point of debt matters less when
+debt is already high.
+
+Our data are `goyal-welch-annual` for the Aaa and Baa yields, the long Treasury yield `lty` and the bill, and
+`fred-debt-gdp-annual` for $\mathit{dg}_t$, which starts in 1939. On the paper's years, 1939–2005, 67 years, the
+slope $b_{\mathit{cs}}$ in points, its $t$-statistic and the $R^2$ are:
+
+| Controls | Ours: slope (t-stat), $R^2$ | Theirs: slope (t-stat), $R^2$ |
+|---|---|---|
+| none | −0.40 (−3.60), 0.20 | −0.78 (7.33), 0.52 |
+| Baa–Aaa | −0.24 (−1.88), 0.30 | −0.75 (6.28), 0.53 |
+| Baa–Aaa, slope | −0.24 (−1.88), 0.30 | −0.80 (6.06), 0.55 |
+
+"Theirs" is Krishnamurthy & Vissing-Jorgensen's Table I, Panel A (pdf p. 45), on 1925–2005, 81 years; it prints each $t$-statistic without its sign. Our slope
+has their sign but half their size, and with the default control its $t$-statistic falls below 1.96. With our
+$b_{\mathit{cs}} = -0.40$ points, one more point of debt at 37% lowers the spread by 1.07 basis points; they find
+1.7 to 3.6 (pdf p. 3).
+
+Why weaker? Our sample loses 1925–1938. In the paper's Figure 1 (pdf p. 2), 1925–1933 sit at low debt and wide
+spreads, the steep end of the curve. And our yields differ: theirs are October values of the average Treasury yield over ten years, with
+the 20-year yield for 2000–2005 (pdf p. 11), ours are December values. Our spread still tracks Aaa minus the December
+20-year yield from `fred-treasury-monthly` closely, with a correlation of 0.79 over the 23 years both have.
+
+### The exponential form and the equilibrium
+
+The log form lets the convenience yield turn negative at high debt. The exponential form cannot (pdf pp. 27–28):
+
+$$
+\begin{aligned}
+\mathit{cs}_t &= \mathit{cs}_\infty + \mathit{cy}(\mathit{dg}_t) + \varepsilon_t, \\
+\mathit{cy}(\mathit{dg}) &= \mathit{cy}_0\,e^{b_{\mathit{cy}}\mathit{dg}}, \qquad b_{\mathit{cy}} < 0.
+\end{aligned}
+$$
+
+As debt grows, $\mathit{cy}$ falls to zero and the spread falls to $\mathit{cs}_\infty$, the part with no
+convenience: default, the risk premium, and state taxes on corporate bonds (pdf p. 35). Nonlinear least squares on
+the paper's years gives $\mathit{cs}_\infty = 0.35$ points ($t = 4.04$), $\mathit{cy}_0 = 2.16$ ($t = 1.43$) and
+$b_{\mathit{cy}} = -5.76$ ($t = -1.98$), with $R^2 = 0.24$. At 37% of GDP the convenience yield is
+$2.16\,e^{-5.76 \times 0.37} = 0.26$ points. Their Table VII (pdf p. 51) has $0.06$, $2.48$ and $-3.19$, with
+$R^2 = 0.55$, so $\mathit{cy}(0.37) = 0.76$ points; with their controls it is the **72 basis points** they report
+(pdf pp. 3, 30). On our data the convenience yield is about a third of theirs.
+
+The demand curve, shifted by $\xi$, meets the vertical supply at the equilibrium spread (pdf p. 9, eq. 4):
+
+$$
+\Model{\mathit{cs}^*} = \mathit{cs}_\infty + \mathit{cy}_0\,e^{b_{\mathit{cy}}\mathit{dg}/\xi}.
+$$
+
+A flight to safety, $\xi > 1$, means investors need more debt to be as satisfied as before, so the spread rises at a
+given supply. One more point of debt changes the spread by about
+$\tfrac{\partial\mathit{cs}^*}{\partial\mathit{dg}} \times 0.01 = 0.01\,(b_{\mathit{cy}}/\xi)\,\mathit{cy}$: the
+steepest fall comes where the convenience yield is largest.
+
+### After 2005: the curve disappears
+
+Add our twenty later years, 1939–2025. The slope turns to $+0.04$ ($t = 0.34$) with $R^2 = 0.00$, and to $+0.25$
+($t = 2.11$) with the Baa–Aaa control. On 2006–2025 alone it is $+0.02$ ($t = 0.05$). The exponential fit runs to the
+edge of its search, $b_{\mathit{cy}} = -0.10$, with $\mathit{cy}_0 = -1.69$ points: the data show no exponential
+decline. Debt rose from 35% of GDP in 2007 to 98% in 2020, and the spread did not fall: it was 2.02 points in 2008,
+the widest of all 87 years, and 1.33 in 2020.
+
+The paper ends in 2005, so it cannot tell us why. It and `docs/DATA.md` support three reasons, and our data cannot
+rank them.
+
+1. **Demand moved.** The paper names a flight to liquidity in the subprime crisis as a shift in demand (pdf
+   pp. 7–8). A rise in $\xi$ lifts the spread at any supply. If demand rose in the same years that debt rose, the
+   dots climb up and to the right, and the regression no longer traces one curve. The paper warns that a supply which
+   responds to demand biases the slope towards a positive sign (pdf p. 10).
+2. **The long Treasury yield changed.** In our data `lty` sits 0.02 points below the December 20-year yield on
+   average until 2017. From 2019 it equals the December 10-year yield, 0.39 points below the 20-year yield on average.
+   That widens $\mathit{cs}_t$ in the years of highest debt. `docs/DATA.md` adds that the source builds its long-bond
+   series from Bloomberg indices from 2022.
+3. **Who holds the debt.** Like the paper's measure, ours counts Treasuries held by the Federal Reserve as supply
+   (pdf p. 11), so it cannot separate bonds held by the central bank from bonds in investors' hands.
+
+### What this means for the "risk-free" rate
+
+Return to the Treasury's yield: $y^{(1)}_t \approx \Rf{r^f_t} - \mathit{cy}$. Earlier chapters used the Treasury
+yield as $\Rf{r^f_t}$, the rate the Euler equation sets at $-\log\mathbb{E}_t[\SDF{M_{t+1}}]$. If Treasuries carry a
+convenience yield, the Treasury rate sits *below* the riskless rate of a model without convenience, and a model should
+be compared with the Treasury rate plus $\mathit{cy}$ (pdf pp. 34–35). On our fit that adds 0.28 points at the 2005
+debt ratio, 35%; on theirs, 0.72. Part of the low riskless rate that
+[Chapter 35](/empirical-finance-lbs/chapters/35-equity-premium-and-risk-free-rate-puzzles/) calls a puzzle may be a
+price for convenience. One limit: our spread measures the convenience of long bonds, and bills need not carry the same.
+
+## <span class="section-tag">Playground</span> Move the supply and the demand
+
+Go back to the widget above. The two sliders are the two forces of the market: the government's supply and the
+investors' demand for safety. The readout gives the equilibrium spread, the convenience yield in the exponential
+form, and the change for one more point of debt.
+
+<p class="try-this"><strong>Try this:</strong> keep 1939–2005 and 37% of GDP, and push safety demand $\xi$ to 2. In
+the log form the spread rises from 0.64 to 0.92 points, by $-b_{\mathit{cs}}\log 2 = 0.28$. In the exponential form
+the convenience yield nearly triples, from 0.26 to 0.75 points. A flight to safety at a fixed supply looks just like
+a fall in supply.</p>
+
+<p class="try-this"><strong>Try this too:</strong> switch to 1939–2025. The rings, the years after 2005, sit at high
+debt and wide spreads, and the log demand curve turns flat, with a slope of $+0.04$. Now try "exponential": the fit
+ends on its bound and the readout reports no convenience yield. Which of the three reasons above would you test
+first, and with what data?</p>
+
+## <span class="section-tag">Check yourself</span> Three questions
+
+<Quiz
+  client:visible
+  question="With $b_{\mathit{cs}} = -0.40$ points, debt rises from 37% to 38% of GDP. By how much does the spread change?"
+  options={["−0.40 points", "−4 basis points", "About −1.1 basis points", "Nothing: only the level of debt matters"]}
+  answer={2}
+  explanation="$b_{\mathit{cs}}$ multiplies the change in $\log\mathit{dg}$, which is $\log(0.38/0.37) = 0.0267$. So the spread moves by $-0.40 \times 0.0267 = -0.0107$ points, about −1.1 basis points."
+/>
+
+<Quiz
+  client:visible
+  question="Why should the supply of Treasuries change only the convenience part of the Aaa–Treasury spread?"
+  options={["Because Treasuries never default", "Because expected default and its risk premium depend on the firms and the SDF, not on how many Treasuries exist", "Because the Baa–Aaa spread is constant", "Because the government sets the spread"]}
+  answer={1}
+  explanation="The default part is $\mathbb{E}_t[\text{loss}_{t+1}]$ and the risk premium is its covariance with $M_{t+1}$. Neither contains $\mathit{dg}_t$. Only the value of the marginal Treasury's services falls as investors hold more of them."
+/>
+
+<Quiz
+  client:visible
+  question="On 1939–2005, in the log form at 37% of GDP, investors in a flight to safety double the debt they want ($\xi = 2$), and the Treasury issues no more. What happens to the spread?"
+  options={["It falls by 0.28 points", "It does not change, because supply is fixed", "It rises by 0.28 points", "It doubles"]}
+  answer={2}
+  explanation="The curve becomes $a + b_{\mathit{cs}}\log(\mathit{dg}/2)$, so the spread rises by $-b_{\mathit{cs}}\log 2 = 0.40 \times 0.693 = 0.28$ points, from 0.64 to 0.92."
+/>
+
+## <span class="section-tag">Recap & next up</span> What to remember
+
+- The Aaa–Treasury spread is default plus a risk premium plus a convenience yield, the price of the liquidity and
+  safety that only Treasuries give; only the convenience part depends on the supply of debt.
+- The regression of the spread on $\log\mathit{dg}_t$ reads that demand: $b_{\mathit{cs}}$ is a semi-elasticity, and
+  on 1939–2005 it is −0.40 points ($t = -3.60$), half the paper's −0.78.
+- The exponential demand curve gives a convenience yield of 0.26 points at 37% of GDP on our data, against their 72
+  basis points; a flight to safety shifts the curve up at a given supply.
+- After 2005 the relation disappears on our data: demand shifts, a new long Treasury series and the Fed's holdings
+  all plausibly blur it.
+- A Treasury yield is the model's riskless rate minus the convenience yield.
+
+Part XII in three lines:
+
+- **Affine models** ([Chapter 43](/empirical-finance-lbs/chapters/43-affine-term-structure-models/), and
+  *Pricing the term structure with linear regressions* to estimate them): a few factors and their prices of risk
+  price every bond, and split each yield into expected short rates and a term premium.
+- **Spanning** (*Spanned and unspanned factors*): in such a model the factors are read off today's yields, so
+  whether other variables forecast bond returns beyond the curve is a test of the model.
+- **Convenience** (this chapter): a Treasury yield is not a pure riskless rate; it holds a price for safety and
+  liquidity that falls as the government supplies more debt.
+
+**Next up:** Part XIII steps back from bonds and asks how large the SDF's entropy must be to price both stock and
+bond returns, starting with *Entropy bounds*.
+
+### Further reading
+
+- Krishnamurthy & Vissing-Jorgensen (2012)
