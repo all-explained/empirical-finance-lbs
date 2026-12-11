@@ -3,7 +3,7 @@ id: TASK-183
 title: 'Part XII fix: SpanningBootstrap readout labels'
 milestone: M-14
 state: approved
-depends_on: []
+depends_on: [TASK-182]
 delivery: pr
 route: {platform: claude, model: opus, effort: high}
 ---
