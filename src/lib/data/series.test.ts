@@ -54,6 +54,28 @@ const references: Record<SeriesId, readonly (readonly [string, string, number])[
   'fred-debt-gdp-annual': [['1939-01-01', 'FYPUGDA188S', 44.30793], ['2000-01-01', 'FYPUGDA188S', 33.26325], ['2025-01-01', 'FYPUGDA188S', 97.75093]],
 };
 
+describe('fred-treasury-monthly: null months', () => {
+  it('keeps the 81 months without GS20 as null, and pins the row count and the first row of each column', async () => {
+    const series = await loadSeries('fred-treasury-monthly');
+    expect(series.rows).toHaveLength(598);
+    expect(series.columns.filter((c) => !c.required).map((c) => c.name)).toEqual(['GS20']);
+    // GS2 starts 1976-06 and GS30 1977-02; the file starts when every other column has a value.
+    for (const name of seriesColumns['fred-treasury-monthly']) {
+      const column = getColumn(series, name);
+      const first = column.findIndex((v) => v !== null);
+      expect([name, series.rows[first]![0]]).toEqual([name, '1977-02-01']);
+    }
+    const gs20 = getColumn(series, 'GS20');
+    const nulls = series.rows.filter((_, t) => gs20[t] === null).map(([date]) => date);
+    expect([nulls.length, nulls[0], nulls.at(-1)]).toEqual([81, '1987-01-01', '1993-09-01']);
+    expect(series.rows.find(([date]) => date === '1993-10-01')![7]).not.toBeNull();
+    // Every other column is complete.
+    for (const name of seriesColumns['fred-treasury-monthly'].filter((n) => n !== 'GS20')) {
+      expect(getColumn(series, name).every((v) => v !== null)).toBe(true);
+    }
+  });
+});
+
 for (const id of Object.keys(seriesColumns) as SeriesId[]) {
   describe(id, () => {
     it('has the documented schema, ordered unique dates and complete required columns', async () => {

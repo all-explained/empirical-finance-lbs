@@ -5,7 +5,7 @@
  *
  * Units: decimal log rates per year. One period is one year; the data are observed every month, so "t + 1" is the
  * month twelve months after t. Rows are matched by calendar month, never by row offset: `gsw-zero-coupon` skips
- * eleven months (whose last trading day lacks a yield) and `fred-treasury-monthly` skips 1987-01 to 1993-09.
+ * eleven months (whose last trading day lacks a yield) and `treasuryCurve` skips the months of `fred-treasury-monthly` where `GS20` is null, 1987-01 to 1993-09.
  *
  * Definitions follow Cochrane and Piazzesi (2005, AER 95(1), p. 141; pdf p. 4): the log forward rate
  * f^(n)_t = p^(n-1)_t - p^(n)_t, the log holding-period return r^(n)_{t+1} = p^(n-1)_{t+1} - p^(n)_t of buying an
@@ -263,7 +263,7 @@ export function billBondEquivalent(discountRate: number, days: number): number {
 const treasuryColumns = ['GS1', 'GS2', 'GS3', 'GS5', 'GS7', 'GS10', 'GS20', 'GS30'] as const;
 
 export interface TreasuryCurve {
-  /** First day of each month, as in `fred-treasury-monthly`. The rows skip 1987-01 to 1993-09. */
+  /** First day of each month, as in `fred-treasury-monthly`. The months with a null yield, 1987-01 to 1993-09, are skipped. */
   dates: string[];
   maturities: number[];
   /** T × 8 decimal par yields with semi-annual coupons. */
@@ -275,19 +275,23 @@ export interface TreasuryCurve {
 /**
  * The constant-maturity yields of `fred-treasury-monthly` (percent over 100): par yields of the 1-, 2-, 3-, 5-, 7-,
  * 10-, 20- and 30-year Treasury with semi-annual coupons. They are monthly averages of daily yields, while GSW is
- * observed at the end of the month. Dates are kept as they are: the missing months are never filled.
+ * observed at the end of the month. Months with a null yield (`GS20`, 1987-01 to 1993-09) are skipped, never filled.
  * Limit: TB3MS is a monthly average of discount rates, converted with the 91 days of a 13-week bill.
  */
 export function treasuryCurve(series: Series<'fred-treasury-monthly'>): TreasuryCurve {
-  const decimal = (name: ColumnName<'fred-treasury-monthly'>) => getColumn(series, name).map((v, t) => {
-    if (v == null || !Number.isFinite(v)) throw new RangeError(`Missing ${name} at ${series.rows[t][0]}`);
+  const names = [...treasuryColumns, 'TB3MS'] as const;
+  const columns = names.map((name) => getColumn(series, name));
+  // A null (GS20 from 1987-01 to 1993-09) drops the month, so every curve is complete and no value is invented.
+  const kept = series.rows.map((_, t) => t).filter((t) => columns.every((column) => column[t] !== null));
+  const decimal = (column: readonly (number | null)[], t: number) => {
+    const v = column[t];
+    if (v == null || !Number.isFinite(v)) throw new RangeError(`Missing yield at ${series.rows[t][0]}`);
     return v / 100;
-  });
-  const columns = treasuryColumns.map(decimal);
+  };
   return {
-    dates: series.rows.map(([date]) => date),
+    dates: kept.map((t) => series.rows[t][0]),
     maturities: [1, 2, 3, 5, 7, 10, 20, 30],
-    par: series.rows.map((_, t) => columns.map((column) => column[t])),
-    bill: decimal('TB3MS').map((d) => billBondEquivalent(d, 91)),
+    par: kept.map((t) => columns.slice(0, -1).map((column) => decimal(column, t))),
+    bill: kept.map((t) => billBondEquivalent(decimal(columns.at(-1)!, t), 91)),
   };
 }

@@ -215,7 +215,12 @@ def fred(
     refresh: bool,
     citation: str = "Board of Governors of the Federal Reserve System (H.15) / U.S. Bureau of "
     "Economic Analysis (NIPA), retrieved from FRED, Federal Reserve Bank of St. Louis.",
+    nullable: tuple[str, ...] = (),
 ) -> dict:
+    """Keep a row when every column not in `nullable` has a value; nullable columns hold null."""
+    for col in columns:
+        if col["name"] in nullable:
+            col["required"] = False
     url = FRED + ",".join(names)
     path = download(identifier + ".csv", url, refresh)
     # FRED sends a ZIP with one CSV per frequency or aggregation (e.g. Z.1 end of period).
@@ -243,7 +248,7 @@ def fred(
     rows = []
     for stamp, record in sorted(merged.items()):
         values = [numeric(record.get(name)) for name in names]
-        if complete(values):
+        if complete([v for name, v in zip(names, values) if name not in nullable]):
             rows.append([stamp, *values])
     return series(
         identifier,
@@ -803,6 +808,8 @@ def build_all(refresh: bool) -> list[dict]:
             ],
             "monthly",
             refresh,
+            # FRED has no 20-year yield from 1987-01 to 1993-09; the months stay, with null.
+            nullable=("GS20",),
         )
     )
     datasets.append(gsw(refresh))
