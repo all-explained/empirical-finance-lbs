@@ -1,0 +1,319 @@
+format: goal-proposal/v1
+task: TASK-043
+add:
+  - ref: lib-fund-flows
+    title: 'Library: the Berk–Green fund economy, learning about skill, fund size, flows and survival'
+    milestone: M-17
+    why: >-
+      SC-7 and M-17. Chapter 55 explains why a skilled manager need not beat the market net of fees: investors learn
+      skill from past returns, money flows in until the expected net excess return is zero, and decreasing returns to
+      scale eat the skill. Chapter 56 then measures skill on a seeded panel of funds from the same economy, so the
+      economy must live in one library. `src/lib/stats/bayes.ts` already has normal–normal updating, which is exactly
+      how Berk & Green's investors learn; nothing in `src/lib` has fund size, costs, flows or survival. Needs no data
+      task, so it starts at once.
+    scope: |-
+      Add `src/lib/finance/fundFlows.ts` and `src/lib/finance/fundFlows.test.ts`. Read first: the entries of chapters 50, 55 and 56 in `docs/CURRICULUM.md`, `docs/STYLE_GUIDE.md` §3 (the Returns and prices table, the Factor models and tests table, the Part XIV table and the Probability and statistics table), `src/lib/stats/bayes.ts` (`normalNormalUpdate`, `normalNormalPath`), `src/lib/math/normal.ts`, `src/lib/math/quadrature.ts`, `src/lib/math/rootFind.ts` and `src/lib/math/rng.ts`.
+
+      Reading. Open `/Users/jesusvillotamiranda/GitHub/empirical-finance-lbs/source/papers/BerkGreen2004.pdf` (NBER working paper 9275, October 2002; cite the 2004 *Journal of Political Economy* article and name working-paper pdf pages; printed page = pdf page − 2) with `pdftotext -layout` and cite pages in doc comments for anything you take from it: the active return $R_t = \alpha + \epsilon_t$, the fee, the fixed cost and the convex variable cost $C(q)$, pdf p. 10; the investor's return and unit cost, eqs. (1)–(2), and the competitive-flow condition, eq. (3), pdf p. 11; the prior on skill and the posterior mean $\phi_t$, eq. (4), pdf pp. 11–12; the manager's problem, eqs. (5)–(9), pdf pp. 12–13; Proposition 1, eqs. (20)–(21), pdf p. 15; Proposition 2, eqs. (25)–(27), and the Bayesian recursion, eq. (28), pdf pp. 17–18; survival, Propositions 3 and 4, eqs. (29)–(30), pdf pp. 18–20; the quadratic cost $C(q) = aq^2$ and its closed forms, eqs. (33)–(43), pdf pp. 21–23; the liquidation return, eq. (44), and the flow of new money, pdf pp. 23–24; the expected flow by age, eq. (47), and Figure 1, pdf pp. 25–26; the volatility of investor returns, eq. (50), pdf p. 27; the calibration, Table 1, pdf pp. 27–28; the share of managers whose skill beats the fee and the start and minimum sizes ($q_0/\bar q = 4.7$, $\bar q$ = \$5 million, $F$ = \$75,000), pdf pp. 30–31; the constrained case, eqs. (51)–(63), pdf pp. 33–34. Figure 1's caption (pdf p. 26) and Figure 4's caption (pdf p. 31) swap or misname $\phi_0$ and $\bar\phi$; Table 1 is right. Say so in a doc comment and use Table 1.
+
+      Functions. Periods are years, as in the paper; returns are decimal excess returns over the passive benchmark, which earns zero; sizes are in \$ millions. Say so in each doc comment.
+      - `bgParams`: Table 1's calibration ($f = 0.015$, $\sigma = 0.20$, prior mean $0.065$, prior standard deviation $0.06$), the quadratic cost coefficient $a$ implied by $\bar\phi = 2f$ and $\bar q$ = \$5 million (state the algebra), and the fixed cost $F = f\bar q$.
+      - `activeAmount(q, params)`, `indexedAmount(q, params)`, `activeShare(q, params)` ($h(q)$, eq. (22)) and `unitCost(q, params)` (eq. (23)), for any $q$, in both the constrained ($q < q^c$) and the interior case; `sizeFromBelief(phi, params)` (eq. (37) and the constrained case, eq. (53)), `beliefFromSize(q, params)`, `criticalSize(params)` ($q^c$, eq. (19)) and `minimumSize(params)` ($\bar q = F/f$).
+      - `posteriorSkill(prior, returns, sigma)`: Berk & Green's eq. (28), computed by calling `normalNormalPath` (do not write the update again; show in a doc comment that eq. (28) is normal–normal updating with prior precision $1/\eta^2$ and data precision $1/\sigma^2$).
+      - `flowOfFunds(phiPrev, r, age, params)`: the percentage change in assets, eq. (43) and its constrained cases (eqs. (61)–(63)), and −1 below the liquidation return of eq. (44); `newMoneyFlow(...)`: the flow of new money as the paper defines it (pdf p. 24), with the paper's convention of −1 at liquidation; `liquidationReturn(phiPrev, age, params)` (eq. (44)).
+      - `survivalCurve(params, years, gridSize)`: the unconditional survival probabilities $P_t$ of Propositions 3 and 4, by the recursion of eq. (29) on a grid of beliefs with `quadrature.ts`, and the density $F_t(\phi)$ of beliefs among survivors; `expectedFlowByAge(params, age, r)`: eq. (47), from that density, to redraw Figure 1's four curves (ages 2, 5, 10, 20).
+      - `simulateFund(seed, params, years, alpha?)` and `simulateCohort(seed, params, funds, years)`: seeded funds whose true $\alpha$ is drawn from the prior (or given), with each year's active return, posterior mean, size, active and indexed amounts, gross return before fees, net return to investors, fees in dollars and the closing year. The output must be what chapter 55's `BerkGreen` widget plots and what the skill library (the next task) needs to build a monthly panel: say in a doc comment how a monthly panel follows from the annual parameters, or expose a `periodsPerYear` option with the conversion of $f$, $\sigma$ and the prior stated.
+      - `netAlphaAtFixedSize(alpha, q, params)`: the expected net excess return if the fund's size were frozen, so the widget can contrast it with zero under competitive flows.
+      Reuse `normalNormalPath`, the normal CDF, the quadrature, the root finder and the RNG helpers; do not copy them. Name every shortcut's limit in a code comment (for example the grid range and size of `survivalCurve`).
+
+      Notation. Add a new §3 table, "Part XV: asset management (Chapters 55–57)", after the Part XIV table, with a row for each new symbol, the clash it avoids and the paper's symbol. If a parallel Part XV library task has already added the table on `origin/main`, add rows to it instead; rebase before you finish and keep every row. Clashes to resolve: fund size $q_t$ ($q$ is a significance level and $q_k$ an eigenvector in §3; the curriculum uses $q_t$, so either keep it with a reuse row or pick another letter); Berk & Green's prior precision $\gamma$ (§3's $\gamma$ is risk aversion and is used for nothing else) and data precision $\omega$ (Chapter 54's experience weight); their posterior mean $\phi_t$ ($\phi$ is the persistence of Part XIV; Part XIV's convention, a hat for the posterior and a subscript 0 for the prior, may fit: $\hat\alpha_t$, $\alpha_0$, $\tau_0$); the fee $f$ ($f_t$ is a factor); the fixed cost $F$ (the forward price of Part III and the F distribution); the variable cost $C(q)$ and unit cost $c(q)$ ($C_t$, $c_t$ are consumption); the cost coefficient $a$ (an intercept); the active share $h(q)$ (Chapter 54's horizon $h$); the investor's net excess return $r_t$ ($r$ is a log return in §3: use one superscript scheme for gross, net and benchmark returns that the skill library can share, such as Berk & van Binsbergen's $R^g$, $R^n$ and $R^B$); and the skill $\alpha$ (§3's pricing error: say how the two meanings relate). Keep the KaTeX macro check in `npm test` green.
+
+      Tests against reference values, each stated in the test: `bgParams` gives $q_0/\bar q$ within 0.05 of 4.7 and $F$ within \$1,000 of \$75,000 (pdf p. 31); the share of the prior above the fee, $\Phi((0.065 - 0.015)/0.06)$, is within 0.01 of the paper's "about 80%" (pdf pp. 30–31); `sizeFromBelief` and `beliefFromSize` invert each other to 1e-12 in both cases; the investor's expected net excess return is zero to 1e-12 at every size (eq. (3)); `flowOfFunds` is zero at $r = 0$, matches eq. (43) computed by hand at three points, and equals the change in `sizeFromBelief` after one `posteriorSkill` step to 1e-12; `posteriorSkill` equals eq. (28) written out by hand to 1e-14; `survivalCurve` matches a seeded Monte Carlo of `simulateCohort` with 200,000 funds within three standard errors for years 1 to 10; and the volatility of investor returns matches eq. (50). Out of scope: chapters, widgets, value added, benchmarks and persistence (the skill library), and edits to files other than those named.
+
+      Where jobs run: unit tests on small made-up data and seeded simulations, seconds, on the MacBook. Nothing reads CRSP, option or tick data; nothing goes to the cluster or the CEMFI PC.
+    acceptance:
+      - 'Every exported function has a test against a reference value, and `npm test` passes, including the KaTeX macro check.'
+      - '`npm run build` passes (`astro check` reports 0 errors).'
+      - 'The outcome lists the Table 1 calibration, the implied $a$, $q^c$, $\bar q$, $q_0$ and $F$, and the survival probabilities for years 1 to 5 next to the paper''s Figure 2 (pdf p. 29), marked as theirs.'
+      - '`docs/STYLE_GUIDE.md` §3 has the Part XV table with a row for each new symbol, and the outcome lists each with the clash it avoids.'
+      - '`git status --short` shows only `src/lib/finance/fundFlows.ts`, its test, `docs/STYLE_GUIDE.md` and this task''s outcome file.'
+    verify: |-
+      npm ci
+      npm test
+      npm run build
+      git status --short
+  - ref: lib-skill
+    title: 'Library: value added, gross and net alpha, tradable benchmarks with unequal lives, and persistence sorts on a seeded fund panel'
+    milestone: M-17
+    after: [lib-fund-flows]
+    why: >-
+      SC-7 and M-17. Chapter 56 measures skill as dollar value added, compares benchmarks, and tests whether skill
+      persists. Berk & van Binsbergen's measures need fund size, gross returns and a benchmark built from funds that
+      investors could buy at the time, and their persistence test sorts funds on a skill ratio. Mutual fund data (the
+      CRSP Mutual Fund Database) is licensed and not supplied, so the chapter runs these measures on a seeded panel
+      drawn from the Berk–Green economy of the previous library: there skill is known, net alpha is zero, and value
+      added should be positive and persistent. The panel comes from `fundFlows.ts`, so this task waits for it.
+    scope: |-
+      Add `src/lib/finance/skill.ts` and `src/lib/finance/skill.test.ts`. Read first: the entries of chapters 16, 55 and 56 in `docs/CURRICULUM.md`, `docs/STYLE_GUIDE.md` §3 (the Returns and prices table, the Factor models and tests table and the Part XV table the fund-flows library added), `src/lib/finance/fundFlows.ts` (from the task this one depends on), `src/lib/stats/ols.ts`, `src/lib/finance/timeSeriesTests.ts` (`timeSeriesRegressions`), `src/lib/finance/factors.ts` (`modelPanel`), `src/lib/stats/moments.ts` and `src/lib/math/rng.ts`.
+
+      Reading. Open `/Users/jesusvillotamiranda/GitHub/empirical-finance-lbs/source/papers/BerkVanBinsbergen2015.pdf` (NBER working paper 18184, "Measuring Managerial Skill in the Mutual Fund Industry", June 2012, revised August 2012; cite the 2015 *Journal of Financial Economics* article "Measuring Skill in the Mutual Fund Industry" and name working-paper pdf pages; printed page = pdf page − 2) with `pdftotext -layout` and cite pages in doc comments for anything you take from it: net and gross alpha, eqs. (1)–(4), pdf pp. 6–7; value added $V_{it} = q_{i,t-1}(R^g_{it} - R^B_{it})$, eq. (5), and skill as its expectation, eqs. (6)–(7), pdf p. 7; the ex-ante and ex-post (time-weighted) averages, eqs. (8)–(9), pdf pp. 7–8; the hypotheses, eqs. (10)–(15), pdf pp. 8–9; the Vanguard benchmark as a projection on index funds, eq. (16), and the factor benchmark, pdf p. 11; the index funds and their start dates, Table 1, and the orthogonal basis for funds with unequal lives, pdf p. 12, with Appendix A, eqs. (18)–(20) and its Proposition 1, pdf pp. 33–35; the factor portfolios' alphas against index funds, Table 2, pdf p. 13; value added, Table 3, pdf pp. 17–18; the skill ratio, eq. (17), and the persistence sort with sorting period, measurement horizon and the $m$ dropped months, pdf pp. 18–19; Figure 2 and Table 4, pdf pp. 20–21; net alpha, Table 5, and the deciles of Table 6, pdf pp. 22–23.
+
+      Functions. Returns are monthly decimal excess returns; sizes are in \$ millions; value added is in \$ millions a month. Say so in each doc comment.
+      - `valueAdded(sizePrev, grossExcess, benchmarkExcess)`: eq. (5) per month; `skillEstimate(...)`: eq. (7) with its standard error; `averageSkill(funds, weighting)`: eqs. (8) and (9); `grossAlpha` and `netAlpha` (eqs. (2) and (4)) against a given benchmark.
+      - `benchmarkReturns(fundGross, indexFunds)`: the benchmark of eq. (16) when index funds start on different dates (missing before their start), by the orthogonal, augmented basis of Appendix A and one OLS regression, as Proposition 1 says (pdf pp. 33–35); `factorBenchmark(fundGross, factors)`: the factor-model benchmark through `ols`.
+      - `skillRatio(valueAddedSoFar)`: eq. (17); `persistenceSort(panel, options)`: at each sort date, deciles on the skill ratio over the fund's whole history (at least 24 months, as the paper requires), then each decile's average value added over the next measurement horizon (3 to 10 years), with the first $m$ months of each fund dropped and betas re-estimated only on the measurement window, as pdf p. 19 says; per decile the mean of the monthly average and its standard error; and the share of months the top decile beats the bottom one, as Table 4 reports. The same sort on net alpha, for the contrast.
+      - `simulateFundPanel(seed, params, options)`: a seeded monthly panel from the Berk–Green economy of `fundFlows.ts` (funds open in staggered years, learn, grow, close), with each fund's size, gross and net excess returns, fees, true $\alpha$, a benchmark exposure on seeded index funds that start on different dates (as in Table 1), and the true value added. Build it by calling `simulateCohort` or its monthly form; do not write the economy again.
+      Reuse `ols`, `timeSeriesRegressions`, the moments helpers and the RNG; do not copy them. Name every shortcut's limit in a code comment (for example the minimum history and the treatment of funds that close inside a measurement window).
+
+      Notation. Add rows to the Part XV table of §3 for the new symbols, each with the clash it avoids and the paper's symbol: value added $V_{it}$ (Part XIV's filter variance $V_{t\mid t-1}$ and the prior covariance $V_0$), skill $S_i$ (the long-run covariance $S$ of GMM), the skill ratio, the gross, net and benchmark returns (use the superscripts the fund-flows library chose), the fee $f_{it}$, the residual $\epsilon_{it}$, the projection coefficients on index funds (§3's $\beta$ is an exposure, so it may fit; say so). Rebase on `origin/main` before you finish and keep every row. Keep the KaTeX macro check in `npm test` green.
+
+      Tests against reference values, each stated in the test: `valueAdded` equals size times fee plus size times net alpha (eqs. (3) and (5)) to 1e-12; `benchmarkReturns` with one index fund equals a direct projection to 1e-10, and with two funds of unequal lives reproduces eq. (18) on the first subsample and eq. (19) on the second to 1e-10 (Proposition 1); `factorBenchmark` with the true factors and loadings recovers the planted value added within three standard errors; on `simulateFundPanel` with 2,000 funds, the average net alpha is within three standard errors of zero, the average value added is positive and within three standard errors of the average fee income, the top decile of `persistenceSort` has positive out-of-sample value added at every horizon from 3 to 10 years, and the net-alpha sort shows no spread between the top and bottom decile beyond three standard errors; `skillRatio` equals a hand-computed $t$-statistic on a short series. Pin the seeded panel's results for the chapter: the cross-sectional mean and time-weighted mean of value added, the share of funds with negative value added, and the top-decile value added at horizons of 3, 5 and 10 years. Out of scope: chapters, widgets, changes to `AlphaBars`, real mutual fund data, and edits to files other than those named.
+
+      Where jobs run: unit tests on seeded simulations, seconds, on the MacBook (keep the panel small enough that every test file runs in under 30 seconds; issue #104 shows what a slow simulation test does under load). Nothing reads CRSP, option or tick data; nothing goes to the cluster or the CEMFI PC.
+    acceptance:
+      - 'Every exported function has a test against a reference value, and `npm test` passes, including the KaTeX macro check.'
+      - '`npm run build` passes (`astro check` reports 0 errors).'
+      - 'The outcome sets the seeded panel''s mean value added, share of funds below zero and top-decile value added by horizon next to Berk & van Binsbergen''s Tables 3 and 4 (pdf pp. 18 and 21), marked as theirs, and says why a seeded Berk–Green panel cannot match them.'
+      - '`docs/STYLE_GUIDE.md` §3 Part XV table has rows for the new symbols, and the outcome lists each with the clash it avoids.'
+      - '`git status --short` shows only `src/lib/finance/skill.ts`, its test, `docs/STYLE_GUIDE.md` and this task''s outcome file.'
+    verify: |-
+      npm ci
+      npm test
+      npm run build
+      git status --short
+  - ref: lib-benchmarking
+    title: 'Library: benchmarked demand and prices, index weights at a size cut-off, and sharp and fuzzy regression discontinuity'
+    milestone: M-17
+    why: >-
+      SC-7 and M-17. Chapter 57 shows how paying managers against a benchmark tilts their demand towards benchmark
+      stocks and raises those stocks' prices, and then measures the price effect of index inclusion with a regression
+      discontinuity at the Russell 1000/2000 cut-off, as Chang, Hong & Liskovich (2015) do. That needs a benchmarked
+      demand and an equilibrium price, the jump in index weights at the cut-off, a seeded cross-section of stocks
+      around it, and local-polynomial RD estimators, sharp and fuzzy. Russell membership data is licensed and not
+      supplied, so the chapter uses the seeded cross-section. `src/lib` has OLS and mean–variance weights but no RD.
+      Needs no data task, so it starts at once.
+    scope: |-
+      Add `src/lib/finance/benchmarking.ts`, `src/lib/stats/rd.ts` and their test files. Read first: the entries of chapters 3, 7, 55 and 57 in `docs/CURRICULUM.md`, `docs/STYLE_GUIDE.md` §3 (the Returns and prices table, the Factor models and tests table, the SDF table, the Part XV table if a parallel library task has added it, and the Probability and statistics table), `src/lib/finance/portfolio.ts` (`tangencyWeights`, `sampleCovariance`), `src/lib/stats/ols.ts` (White standard errors), `src/lib/math/linalg.ts`, `src/lib/math/normal.ts` and `src/lib/math/rng.ts`.
+
+      Reading. Open `/Users/jesusvillotamiranda/GitHub/empirical-finance-lbs/source/papers/ChangHongLiskovich2015.pdf` (NBER working paper 19290, August 2013, revised October 2013; cite the 2015 *Review of Financial Studies* article and name working-paper pdf pages; printed page = pdf page − 2) with `pdftotext -layout` and cite pages in doc comments for anything you take from it: the reconstitution rule and the end-of-May ranking, pdf pp. 8–9; banding, pdf p. 9; the index weights on either side of the 1000 cut-off and their ten- to fifteen-fold jump, Figures 3 and 4, pdf pp. 11–12; the money benchmarked to the two indices and the back-of-the-envelope 7% price effect, pdf pp. 14–15; the fuzzy RD, its first and second stages with linear and quadratic terms on each side, and the bandwidth of 100 ranks, pdf pp. 18–19; the first-stage coefficients (0.785 for additions, 0.705 for deletions), pdf pp. 19–20; the addition effect on June returns (0.05 at bandwidth 100 and $p = 1$; 0.11 at $p = 2$; and the other bandwidths), Table 4, pdf pp. 20–21; no effect in May, pdf p. 21; the deletion effect (0.054), Table 5, pdf pp. 22–23. The introduction (pdf p. 6) quotes 5.6% with $t = 2.65$ for additions while the text of Table 4 says 0.05; say so in a doc comment and use the table's text.
+
+      Missing readings. The benchmarked demand $\theta = \tfrac{1}{\gamma}\Sigma^{-1}\mu + c\,w_B$ of the curriculum comes from models (Brennan 1993; Basak & Pavlova 2013) that are not in `source/papers/`; Chang, Hong & Liskovich name such theories only in passing (pdf p. 7). Derive the demand yourself as a textbook result: a manager who maximises $\mathbb{E}[\theta'R] - \tfrac{\gamma}{2}\operatorname{Var}((\theta - c\,w_B)'R)$ holds it. State no fact from the missing papers. The rule-of-thumb bandwidth of Lee & Lemieux (2010) is also not supplied: implement no bandwidth rule; give estimates across a grid of bandwidths instead.
+
+      Functions in `benchmarking.ts`. Returns and payoffs are per period; say so in each doc comment.
+      - `benchmarkedDemand(mu, Sigma, gamma, c, wB)`: the demand above, with its two parts (the mean–variance part through the existing helpers, and the benchmark hedge).
+      - `benchmarkEquilibrium(params)`: a one-period CARA–normal market of $N$ risky assets in fixed supply, with direct investors and a share of wealth run by benchmarked managers; the market-clearing prices, expected returns and each group's holdings, in closed form; `priceEffectOfInclusion(params, asset)`: the change in an asset's price and expected return when it enters the benchmark, as the benchmarked share rises.
+      - `indexWeights(caps, cutoff)`: value weights in a top index (ranks 1 to the cut-off) and a bottom index (the next ranks), and the jump in weight at the cut-off; `simulateIndexCutoff(seed, params)`: a seeded cross-section of stocks over several years, ranked by end-of-May size, with membership that switches at the cut-off with a stated first-stage probability (a preset at 0.785), June returns with a planted jump at the cut-off and a smooth trend in rank, May returns with no jump (the placebo), and optional banding. Name each parameter's unit.
+      Functions in `rd.ts`:
+      - `localPolynomial(x, y, cutoff, bandwidth, order, kernel)`: the limits from each side, by weighted least squares with a uniform or triangular kernel and order 1 or 2, as in the first and second stages of pdf pp. 18–19; `sharpRD(...)`: the jump with a heteroskedasticity-robust standard error; `fuzzyRD(...)`: the reduced-form jump over the first-stage jump, equal to the two-stage least squares estimate with the side indicator as the instrument, with its standard error (state the formula); `bandwidthPath(...)`: the estimate and standard error across a grid of bandwidths; `binnedMeans(x, y, binWidth)` and `binnedCounts(...)` for the RD plot and a density check.
+      Reuse `ols`, the linear algebra, `tangencyWeights` and the RNG helpers; do not copy them. Name every shortcut's limit in a code comment (for example that the standard errors ignore clustering by year and that no bandwidth is optimal).
+
+      Notation. Add rows to the Part XV table of §3 (create it after the Part XIV table if no parallel Part XV library task has added it yet; rebase before you finish and keep every row), each with the clash it avoids and the paper's symbol: the manager's holding $\theta$ (the GMM parameter and Chapter 54's $\theta_{\text{DE}}$), the benchmark tilt $c$ (log consumption, and the cut-off $c$ of the RD), the benchmark weights $w_B$, the share of benchmarked money (not $\lambda$, a risk premium), the RD effect $\tau$ (Part XIV's $\tau_0$ and the life of an option), the running variable (the curriculum's $x$, a predictor in §3; Chang, Hong & Liskovich's rank $r$, a log return in §3), the cut-off, membership $D_{it}$ (a dividend), the bandwidth (Chapter 54's horizon $h$) and the polynomial order $p$ (a log price). Keep the KaTeX macro check in `npm test` green.
+
+      Tests against reference values, each stated in the test: `benchmarkedDemand` with $c = 0$ equals the mean–variance weight to 1e-12 and maximises the stated objective (a perturbation lowers it); `benchmarkEquilibrium` clears every market to 1e-10, reduces to the CAPM pricing of Chapter 7 when the benchmarked share is zero, and raises the price of a benchmark asset as the share rises; `indexWeights` sums to one in each index; `localPolynomial` with order 1 and a uniform kernel equals `ols` on each side to 1e-12; `sharpRD` on data with an exactly linear trend and a planted jump recovers it to 1e-10; `fuzzyRD` equals a direct two-stage least squares computation to 1e-10, and with a first stage of one equals `sharpRD`; on `simulateIndexCutoff` with a planted 5% effect and first stage 0.785, `fuzzyRD` at bandwidth 100 and order 1 recovers 5% within three simulation standard errors over 500 seeds and finds no May effect at the 5% level more than about 5% of the time. Pin the seeded values the chapter will use: the weight jump at the cut-off, the price effect at two benchmarked shares, and the RD estimates at bandwidths 50, 100, 200 and 300 for orders 1 and 2 on the default seed. Out of scope: chapters, widgets, real Russell or CRSP data, an optimal-bandwidth rule, and edits to files other than those named.
+
+      Where jobs run: unit tests on small made-up data and seeded simulations, seconds, on the MacBook (keep the 500-seed check under 30 seconds). Nothing reads CRSP, option or tick data; nothing goes to the cluster or the CEMFI PC.
+    acceptance:
+      - 'Every exported function has a test against a reference value, and `npm test` passes, including the KaTeX macro check.'
+      - '`npm run build` passes (`astro check` reports 0 errors).'
+      - 'The outcome sets the seeded RD estimates by bandwidth and order next to Chang, Hong & Liskovich''s Table 4 (pdf pp. 20–21), marked as theirs, and states the derivation of the benchmarked demand.'
+      - '`docs/STYLE_GUIDE.md` §3 Part XV table has rows for the new symbols, and the outcome lists each with the clash it avoids.'
+      - '`git status --short` shows only `src/lib/finance/benchmarking.ts`, `src/lib/stats/rd.ts`, their tests, `docs/STYLE_GUIDE.md` and this task''s outcome file.'
+    verify: |-
+      npm ci
+      npm test
+      npm run build
+      git status --short
+  - ref: chapter-55
+    title: 'Chapter 55: Mutual funds in equilibrium'
+    milestone: M-17
+    after: [lib-fund-flows]
+    why: >-
+      SC-7 and M-17. The chapter opens Part XV. It explains why a skilled manager need not beat the market net of
+      fees: investors learn skill from past returns, money flows to the fund until the expected net excess return is
+      zero, and decreasing returns to scale use up the skill. Flows chase performance, yet returns stay unpredictable.
+      This chapter follows the pattern of the Part I to Part XIV chapters.
+    scope: |-
+      Write chapter 55 of `docs/CURRICULUM.md`, "Mutual funds in equilibrium", as `src/content/chapters/55-mutual-funds-in-equilibrium.mdx`, with its widget. Read first: the chapter's entry in `docs/CURRICULUM.md`, all of `docs/STYLE_GUIDE.md` (with the Part XIV and Part XV tables of §3), `docs/DATA.md`, the finished chapters `src/content/chapters/16-time-series-tests-and-grs.mdx` and `src/content/chapters/50-bayes-updating-and-priors.mdx`, and the code named below: `src/lib/finance/fundFlows.ts` (from the library task) and `src/lib/stats/bayes.ts`. If chapter 54, "Experience, expectations and overreaction", is merged, read its Recap & next up, which leads into this chapter. Check each file name with `ls src/content/chapters/` before you link it.
+
+      Reading. Open `/Users/jesusvillotamiranda/GitHub/empirical-finance-lbs/source/papers/BerkGreen2004.pdf` (working paper; cite the 2004 *Journal of Political Economy* article and name working-paper pdf pages) and name the page for any fact you take from it; the library's doc comments list the pages. Cite readings in the short form. Explain ideas in your own words; never copy text, figures or tables, and never copy from the LBS outline. State no fact or number as taken from a reading you have not opened. A number in the prose that comes from our simulations is read from library output, never from a paper.
+
+      Data. Seeded simulations from `fundFlows.ts` only. Mutual fund data is licensed and not supplied; say so once in the prose. Write no loading code.
+
+      Chapter:
+      - Frontmatter: `part: 15`, `chapter: 55`, `difficulty: 2`, `prerequisites: [50]`, a one-sentence `summary`. Link chapters 16 and 50, and chapter 54 if it is merged. Every sentence about another chapter must be true of the merged site. Name later Part XV chapters only in "Recap & next up", by title.
+      - The six sections in the template order with `section-tag` headings, 1,500–3,000 words of prose, 2–3 `Quiz` questions, with every symbol in quiz strings written as KaTeX math, never as Unicode letters.
+      - Cover the Goals and the Key math of the chapter's curriculum entry, with no step skipped: the puzzle (active funds do not beat passive ones net of fees, yet money chases past returns); the active return $\alpha + \epsilon_t$, the fee, and costs that rise faster than size; the competitive-flow condition (expected net excess return zero) and what it implies for fund size, with the quadratic-cost closed form; investors' learning about skill as the normal–normal updating of chapter 50; the flow of funds after a good or bad year and why young funds' flows react more; why returns stay unpredictable although flows chase them; why the manager, not the investor, earns the rent; and survival. Put numbers on Berk & Green's calibration (Table 1, pdf p. 28) through the library: a new fund's size against the minimum, the share of managers whose skill beats the fee (pdf pp. 30–31), the flow after a +10% and a −10% year at ages 2 and 10, and the survival rate after 5 years. The curriculum says net alpha shrinks "to zero"; in the model the expected net alpha is zero at every date and what shrinks is the share run actively and the gap between what investors could earn at a fixed size and what they get. Say this precisely and report the mismatch in the outcome. Write the curriculum's symbols in those of §3 and report each replacement. Never send the reader to "the curriculum" or "the style guide"; say in the prose what the reader needs.
+      - Every number in the prose is read from library output on a named seed, never typed from memory. Add `tests/chapter55-numbers.test.ts` that recomputes each one, as `tests/chapter50-numbers.test.ts` does, and list each number with its test in the outcome.
+
+      Widget (in `src/components/plots/`), computing only through `fundFlows.ts`:
+      - `BerkGreen`: a seeded fund whose skill investors learn. Views by `Segmented`: "One fund" (years on the x-axis: the true $\alpha$, the posterior mean with its band, the fund's size, and the share run actively; the net return each year, with its running mean near zero, against what investors would earn if the size were frozen) and "Flows" (the percentage flow against last year's return for ages 2, 5, 10 and 20, as Figure 1 of the paper shows, from `expectedFlowByAge`). Controls: a slider for the manager's true skill, sliders or a `Select` for the fee and the prior's standard deviation, `Button`s to step a year, play (respecting `prefers-reduced-motion`) and draw a new seed. The readout names the year, the posterior mean, the size in \$ millions, the share active and the average net return so far, one quantity per row, and says when the fund closes.
+      It follows style guide §5: shared frames and controls, `client:visible`, colour by CSS variable (do not let colour be the only cue between true skill and the belief), `aria-label`, keyboard use, 360px layout (break wide display math so it fits a 375px phone, and keep each readout line short enough not to wrap at 360px), `prefers-reduced-motion`. In `options={[...]}` strings, double every backslash. Use plain `<details>`, not `<Details>` (issue #83). If you animate with `useTweened`, guard against issue #120 as chapter 50's `BayesUpdater` does. Readout rows name what they count. The click-through script drives controls in order and clicks disabled buttons (issue #166): keep every control mounted and enabled in every view, and order them so it reaches all of them, as chapter 50's outcome describes.
+
+      Out of scope: other chapters (link back, do not edit them), edits to `docs/CURRICULUM.md` (report mismatches in the outcome), changes to shared code. A symbol the chapter needs that §3 lacks goes into the Part XV table of `docs/STYLE_GUIDE.md` §3 in this PR, with the clash it avoids (rebase first and keep every row); where the curriculum's Key math and §3 disagree, follow §3 and report the mismatch. If a library defect blocks you, report it in the outcome and stop with `Goal-Blocked` rather than patch the library. Use the colour tokens in `src/styles/theme.css` and the macros in `src/lib/katexMacros.ts`.
+
+      Where jobs run: build, tests, screenshots and click-through run on the MacBook on seeded simulations; nothing reads CRSP, option or tick data.
+    acceptance:
+      - '`npm test` and `npm run build` pass; `astro check` reports 0 errors, 0 warnings.'
+      - '`npm run screenshots -- 55-mutual-funds-in-equilibrium` passes in both themes at desktop and phone size, and you inspected the images.'
+      - '`npm run clickthrough -- 55-mutual-funds-in-equilibrium` passes and reports every widget of the chapter.'
+      - 'The six `section-tag` headings are in template order.'
+      - 'No hex colour in the chapter or its widget.'
+      - '`BerkGreen` and the prose numbers use seeded simulations from `src/lib/math/rng.ts` through `fundFlows.ts`.'
+      - 'The outcome holds a voice review (one line of the chapter for each rule of `docs/STYLE_GUIDE.md` §1) and a table of every number in the prose with its test.'
+      - 'The prose is 1,500–3,000 words (give the command).'
+      - '`git ls-files | grep -ciE ''\.pdf$|^source/''` prints 0 (exit 1 is accepted under DEC-002).'
+    verify: |-
+      npm ci
+      npm test
+      npm run build
+      npm run screenshots -- 55-mutual-funds-in-equilibrium
+      npm run clickthrough -- 55-mutual-funds-in-equilibrium
+      grep -n 'section-tag' src/content/chapters/55-mutual-funds-in-equilibrium.mdx
+      git diff --name-only origin/main -- 'src/components/plots/*.tsx' src/content/chapters/55-mutual-funds-in-equilibrium.mdx | xargs grep -nE '#[0-9a-fA-F]{3,8}\b' || echo "no hex colours"
+      git ls-files | grep -ciE '\.pdf$|^source/'
+
+      The last command prints 0 and exits 1; that is accepted under DEC-002 when the printed count is exactly 0.
+  - ref: chapter-56
+    title: 'Chapter 56: Measuring skill'
+    milestone: M-17
+    after: [lib-skill]
+    why: >-
+      SC-7 and M-17. The chapter measures skill as dollar value added rather than net alpha, asks which benchmark to
+      use (funds investors could buy at the time, or factor models), and tests whether skill persists. It reuses the
+      `AlphaBars` widget of chapter 16 with four factor benchmarks, as the curriculum's Shared components table plans.
+      This chapter follows the pattern of the Part I to Part XIV chapters.
+    scope: |-
+      Write chapter 56 of `docs/CURRICULUM.md`, "Measuring skill", as `src/content/chapters/56-measuring-skill.mdx`, with its widgets. Read first: the chapter's entry and the Shared components table in `docs/CURRICULUM.md`, all of `docs/STYLE_GUIDE.md` (with the Part XV table of §3), `docs/DATA.md` (the `ff3-monthly`, `ff5-monthly`, `mom-monthly` and `ff25-size-bm-monthly` rows), the finished chapters `src/content/chapters/16-time-series-tests-and-grs.mdx`, `src/content/chapters/19-size-and-value.mdx`, `src/content/chapters/20-momentum.mdx` and, if merged, `src/content/chapters/55-mutual-funds-in-equilibrium.mdx`, and the code named below: `src/lib/finance/skill.ts` (from the library task), `src/lib/finance/fundFlows.ts`, `src/lib/finance/factors.ts` (`modelPanel`), `src/lib/finance/timeSeriesTests.ts`, `src/components/plots/AlphaBars.tsx`, `src/components/plots/factorTestSample.ts`, `src/components/plots/capmSample.ts` and `src/components/plots/seriesSample.ts` (`useSeriesData`). Check each file name with `ls src/content/chapters/` before you link it.
+
+      Reading. Open `/Users/jesusvillotamiranda/GitHub/empirical-finance-lbs/source/papers/BerkVanBinsbergen2015.pdf` (working paper; cite the 2015 *Journal of Financial Economics* article and name working-paper pdf pages) and name the page for any fact you take from it; the library's doc comments list the pages. You may also cite `/Users/jesusvillotamiranda/GitHub/empirical-finance-lbs/source/papers/BerkGreen2004.pdf` for the economy behind the seeded panel. Cite readings in the short form. Explain ideas in your own words; never copy text, figures or tables, and never copy from the LBS outline. State no fact or number as taken from a reading you have not opened. A number in the prose that comes from our data or simulations is read from library output, never from a paper; numbers from the paper (Tables 2 to 5) are named as theirs.
+
+      Data. Seeded panels from `skill.ts`, and `ff3-monthly`, `ff5-monthly`, `mom-monthly` and `ff25-size-bm-monthly` for the `AlphaBars` preset. Mutual fund returns and sizes (CRSP Mutual Fund Database) are licensed and not supplied; say so once in the prose. Load the four series through `useSeriesData`; write no other loading code.
+
+      Chapter:
+      - Frontmatter: `part: 15`, `chapter: 56`, `difficulty: 2`, `prerequisites: [16, 55]`, a one-sentence `summary`. Link chapters 3, 16, 19 and 20, and chapter 55 if it is merged (otherwise name it by title). Every sentence about another chapter must be true of the merged site. Name later Part XV chapters only in "Recap & next up", by title.
+      - The six sections in the template order with `section-tag` headings, 1,500–3,000 words of prose, 2–3 `Quiz` questions, with every symbol in quiz strings written as KaTeX math, never as Unicode letters.
+      - Cover the Goals and the Key math of the chapter's curriculum entry, with no step skipped: why net alpha measures what investors get and not the manager's skill, and why gross alpha measures a return and not a value; value added $V_{it} = q_{i,t-1}(R^g_{it} - R^B_{it})$ (in §3's symbols) as fees plus the investors' share; skill as its expectation, ex ante and ex post; the benchmark as the closest mix of index funds that investors could buy at the time, against factor models whose portfolios were not tradable when the funds ran (Table 2's alphas of the factor portfolios against index funds, as theirs); the persistence test: sort on the skill ratio, measure value added out of sample, and why value added persists while net alpha does not. Put numbers on the seeded Berk–Green panel through the library (mean value added, the share of funds below zero, top-decile value added at 3, 5 and 10 years) and set Berk & van Binsbergen's Tables 3 to 5 beside them, as theirs. Write the curriculum's symbols in those of §3 and report each replacement. Never send the reader to "the curriculum" or "the style guide"; say in the prose what the reader needs.
+      - Every number in the prose is read from library output on the committed data or a named seed, never typed from memory. Add `tests/chapter56-numbers.test.ts` that recomputes each one, as `tests/chapter50-numbers.test.ts` does, and list each number with its test in the outcome.
+
+      Widgets (in `src/components/plots/`), computing only through `skill.ts`, `fundFlows.ts`, `factors.ts` and `timeSeriesTests.ts`:
+      - `ValueAdded`: views by `Segmented`. "Two funds": two seeded funds with the same alpha and different sizes (a size slider for the larger one), their monthly value added and its running mean, gross and net alpha side by side; the readout names each fund's net alpha, gross alpha and value added in \$ millions a month, one quantity per row. "Persistence": the seeded panel sorted into deciles on the skill ratio, the out-of-sample value added per decile with two-standard-error bars, a `Select` or slider for the measurement horizon (3 to 10 years), and a `Segmented` that sorts on net alpha instead; the readout names the horizon, the top-decile value added and the share of months the top decile beats the bottom one.
+      - `AlphaBars` preset: add an optional prop that lists the models to offer, with the default exactly today's CAPM and Fama–French 3, so chapter 16 renders and behaves as before. Chapter 56 offers CAPM, Fama–French 3, Carhart (FF3 plus momentum) and Fama–French 5 from 1963-07, built with `modelPanel`; it treats the 25 size–value portfolios as mechanical style funds with no skill, so the alpha a model leaves is the benchmark's, not the manager's. Keep one component: no copy of `AlphaBars`, no second hook for the same series. Run chapter 16's screenshots and click-through, and show they pass.
+      Both follow style guide §5: shared frames and controls, `client:visible`, colour by CSS variable (do not let colour be the only cue between gross, net and value added), `aria-label`, keyboard use, 360px layout (break wide display math so it fits a 375px phone, and keep each readout line short enough not to wrap at 360px), `prefers-reduced-motion`. In `options={[...]}` strings, double every backslash. Use plain `<details>`, not `<Details>` (issue #83). If you animate with `useTweened`, guard against issue #120 as `AlphaBars` and chapter 50's `BayesUpdater` do. Readout rows name what they count. The click-through script drives controls in order and clicks disabled buttons (issue #166): keep every control mounted and enabled in every view, and order them so it reaches all of them.
+
+      Out of scope: other chapters (link back, do not edit them), edits to `docs/CURRICULUM.md` (report mismatches in the outcome), changes to shared code other than the `AlphaBars` prop and the hook it needs. A symbol the chapter needs that §3 lacks goes into the Part XV table of `docs/STYLE_GUIDE.md` §3 in this PR, with the clash it avoids (rebase first and keep every row); where the curriculum's Key math and §3 disagree, follow §3 and report the mismatch. If a library defect blocks you, report it in the outcome and stop with `Goal-Blocked` rather than patch the library. Use the colour tokens in `src/styles/theme.css` and the macros in `src/lib/katexMacros.ts`.
+
+      Where jobs run: build, tests, screenshots and click-through run on the MacBook on seeded simulations and committed files; nothing reads CRSP, option or tick data.
+    acceptance:
+      - '`npm test` and `npm run build` pass; `astro check` reports 0 errors, 0 warnings.'
+      - '`npm run screenshots -- 56-measuring-skill` and `npm run screenshots -- 16-time-series-tests-and-grs` pass in both themes at desktop and phone size, and you inspected the images.'
+      - '`npm run clickthrough -- 56-measuring-skill` and `npm run clickthrough -- 16-time-series-tests-and-grs` pass and report every widget of each chapter.'
+      - 'The six `section-tag` headings are in template order.'
+      - 'No hex colour in the chapter or its widgets.'
+      - '`ValueAdded` and the prose numbers use seeded panels from `src/lib/math/rng.ts` through `skill.ts`; `AlphaBars` uses the committed French series through `useSeriesData`, and chapter 16''s two `AlphaBars` copies are unchanged.'
+      - 'The outcome holds a voice review (one line of the chapter for each rule of `docs/STYLE_GUIDE.md` §1) and a table of every number in the prose with its test.'
+      - 'The prose is 1,500–3,000 words (give the command).'
+      - '`git ls-files | grep -ciE ''\.pdf$|^source/''` prints 0 (exit 1 is accepted under DEC-002).'
+    verify: |-
+      npm ci
+      npm test
+      npm run build
+      npm run screenshots -- 56-measuring-skill
+      npm run screenshots -- 16-time-series-tests-and-grs
+      npm run clickthrough -- 56-measuring-skill
+      npm run clickthrough -- 16-time-series-tests-and-grs
+      grep -n 'section-tag' src/content/chapters/56-measuring-skill.mdx
+      git diff --name-only origin/main -- 'src/components/plots/*.tsx' src/content/chapters/56-measuring-skill.mdx | xargs grep -nE '#[0-9a-fA-F]{3,8}\b' || echo "no hex colours"
+      git ls-files | grep -ciE '\.pdf$|^source/'
+
+      The last command prints 0 and exits 1; that is accepted under DEC-002 when the printed count is exactly 0.
+  - ref: chapter-57
+    title: 'Chapter 57: Agency, benchmarking and indexing'
+    milestone: M-17
+    after: [lib-benchmarking]
+    why: >-
+      SC-7 and M-17. The chapter shows how paying managers against a benchmark changes what they hold and pushes up
+      the prices of benchmark stocks, and measures the price effect of index inclusion with a regression
+      discontinuity at the Russell 1000/2000 cut-off. It closes Part XV and leads to Part XVI. This chapter follows
+      the pattern of the Part I to Part XIV chapters.
+    scope: |-
+      Write chapter 57 of `docs/CURRICULUM.md`, "Agency, benchmarking and indexing", as `src/content/chapters/57-agency-benchmarking-and-indexing.mdx`, with its widgets. Read first: the chapter's entry and the Part XVI entry of chapter 58 in `docs/CURRICULUM.md`, all of `docs/STYLE_GUIDE.md` (with the Part XV table of §3), `docs/DATA.md`, the finished chapters `src/content/chapters/03-regression-and-standard-errors.mdx`, `src/content/chapters/07-mean-variance-and-the-capm.mdx` and, if merged, `src/content/chapters/55-mutual-funds-in-equilibrium.mdx`, and the code named below: `src/lib/finance/benchmarking.ts` and `src/lib/stats/rd.ts` (from the library task) and `src/lib/finance/portfolio.ts`. Check each file name with `ls src/content/chapters/` before you link it.
+
+      Reading. Open `/Users/jesusvillotamiranda/GitHub/empirical-finance-lbs/source/papers/ChangHongLiskovich2015.pdf` (working paper; cite the 2015 *Review of Financial Studies* article and name working-paper pdf pages) and name the page for any fact you take from it; the library's doc comments list the pages. The benchmarked-demand models (Brennan 1993; Basak & Pavlova 2013) and Lee & Lemieux (2010) are not in `source/papers/`: derive the demand yourself, as the library does, and state no fact from those papers. Cite readings in the short form. Explain ideas in your own words; never copy text, figures or tables, and never copy from the LBS outline. State no fact or number as taken from a reading you have not opened. A number in the prose that comes from our simulations is read from library output, never from a paper; Chang, Hong & Liskovich's estimates are named as theirs.
+
+      Data. Seeded simulations from `benchmarking.ts` and `rd.ts` only. Russell membership data is licensed and not supplied; say so once in the prose. Write no loading code.
+
+      Chapter:
+      - Frontmatter: `part: 15`, `chapter: 57`, `difficulty: 2`, `prerequisites: [7, 55]`, a one-sentence `summary`. Link chapters 3 and 7, and chapter 55 if it is merged (otherwise name it by title). Every sentence about another chapter must be true of the merged site. Name chapter 56 by title unless it is merged.
+      - The six sections in the template order with `section-tag` headings, 1,500–3,000 words of prose, 2–3 `Quiz` questions, with every symbol in quiz strings written as KaTeX math, never as Unicode letters.
+      - Cover the Goals and the Key math of the chapter's curriculum entry, with no step skipped: the agency problem of delegated management and why pay is tied to a benchmark; the benchmarked manager's demand, derived from the stated objective, and its two parts; market clearing with a share of benchmarked money, and why benchmark stocks get higher prices and lower expected returns; why index inclusion is hard to measure (S&P 500 additions carry news) and why the Russell reconstitution gives a cut-off where membership changes but firms barely differ; the jump in index weights at rank 1000 and the back-of-the-envelope price effect (pdf pp. 11–15); the RD effect as the gap between the two limits at the cut-off, sharp and fuzzy, with the first stage; bandwidth as a trade-off of bias against noise; the May placebo. Set the seeded estimates beside Chang, Hong & Liskovich's (about 5% for additions and deletions; the first stage of 0.785), as theirs. Write the curriculum's symbols in those of §3 and report each replacement. Never send the reader to "the curriculum" or "the style guide"; say in the prose what the reader needs.
+      - "Recap & next up" ends Part XV: a short bridge that recaps what chapters 55–57 showed (each sentence true of the merged site) and one sentence that leads to Part XVI, naming chapter 58, "Intermediary asset pricing", by title only.
+      - Every number in the prose is read from library output on a named seed, never typed from memory. Add `tests/chapter57-numbers.test.ts` that recomputes each one, as `tests/chapter50-numbers.test.ts` does, and list each number with its test in the outcome.
+
+      Widgets (in `src/components/plots/`), computing only through `benchmarking.ts` and `rd.ts`:
+      - `BenchmarkDemand`: an asset's price and expected return as the share of benchmarked money grows from 0 to 1, with sliders for that share, the tilt $c$ and the asset's benchmark weight, and a `Segmented` for "in the benchmark" or "out of it"; the readout names the share, the price, the expected return and how much of the asset the benchmarked managers hold, one quantity per row.
+      - `RDPlot`: seeded stocks around a size cut-off as binned means of their June return against rank, with the two local fits and the jump marked; a bandwidth slider (50 to 300 ranks), a `Segmented` for the order (linear, quadratic), a `Segmented` for the month (June, May placebo), a `Segmented` for sharp or fuzzy, and a `Button` for a new seed; the readout names the bandwidth, the number of stocks inside it, the estimate with its standard error, and the first stage when fuzzy.
+      Both follow style guide §5: shared frames and controls, `client:visible`, colour by CSS variable (do not let colour be the only cue between the two sides of the cut-off), `aria-label`, keyboard use, 360px layout (break wide display math so it fits a 375px phone, and keep each readout line short enough not to wrap at 360px), `prefers-reduced-motion`. In `options={[...]}` strings, double every backslash. Use plain `<details>`, not `<Details>` (issue #83). If you animate with `useTweened`, guard against issue #120 as chapter 50's `BayesUpdater` does. Readout rows name what they count. The click-through script drives controls in order and clicks disabled buttons (issue #166): keep every control mounted and enabled in every view, and order them so it reaches all of them.
+
+      Out of scope: other chapters (link back, do not edit them), edits to `docs/CURRICULUM.md` (report mismatches in the outcome), changes to shared code. A symbol the chapter needs that §3 lacks goes into the Part XV table of `docs/STYLE_GUIDE.md` §3 in this PR, with the clash it avoids (rebase first and keep every row); where the curriculum's Key math and §3 disagree, follow §3 and report the mismatch. If a library defect blocks you, report it in the outcome and stop with `Goal-Blocked` rather than patch the library. Use the colour tokens in `src/styles/theme.css` and the macros in `src/lib/katexMacros.ts`.
+
+      Where jobs run: build, tests, screenshots and click-through run on the MacBook on seeded simulations; nothing reads CRSP, option or tick data.
+    acceptance:
+      - '`npm test` and `npm run build` pass; `astro check` reports 0 errors, 0 warnings.'
+      - '`npm run screenshots -- 57-agency-benchmarking-and-indexing` passes in both themes at desktop and phone size, and you inspected the images.'
+      - '`npm run clickthrough -- 57-agency-benchmarking-and-indexing` passes and reports every widget of the chapter.'
+      - 'The six `section-tag` headings are in template order.'
+      - 'No hex colour in the chapter or its widgets.'
+      - '`BenchmarkDemand`, `RDPlot` and the prose numbers use seeded simulations from `src/lib/math/rng.ts` through `benchmarking.ts` and `rd.ts`.'
+      - 'The outcome holds a voice review (one line of the chapter for each rule of `docs/STYLE_GUIDE.md` §1) and a table of every number in the prose with its test.'
+      - 'The prose is 1,500–3,000 words (give the command).'
+      - '`git ls-files | grep -ciE ''\.pdf$|^source/''` prints 0 (exit 1 is accepted under DEC-002).'
+    verify: |-
+      npm ci
+      npm test
+      npm run build
+      npm run screenshots -- 57-agency-benchmarking-and-indexing
+      npm run clickthrough -- 57-agency-benchmarking-and-indexing
+      grep -n 'section-tag' src/content/chapters/57-agency-benchmarking-and-indexing.mdx
+      git diff --name-only origin/main -- 'src/components/plots/*.tsx' src/content/chapters/57-agency-benchmarking-and-indexing.mdx | xargs grep -nE '#[0-9a-fA-F]{3,8}\b' || echo "no hex colours"
+      git ls-files | grep -ciE '\.pdf$|^source/'
+
+      The last command prints 0 and exits 1; that is accepted under DEC-002 when the printed count is exactly 0.
+  - ref: part-15-signoff
+    title: Orchestrator reads Part XV and signs it off
+    milestone: M-17
+    kind: gate
+    after: [chapter-55, chapter-56, chapter-57]
+    why: >-
+      SC-7 and M-17. The orchestrator judges how Part XV reads before Part XVI builds on it. No owner approval is
+      needed (owner decision, 2026-10-23, and the goal rule that plan tasks create no owner approval gates).
+    scope: |-
+      A read-through of chapters 55 to 57 (mutual funds in equilibrium, measuring skill, and agency, benchmarking and indexing) on merged `main`, delivered as a report in this task's outcome. The worker changes no chapter, widget, library or doc; the only file in the PR is this task's outcome file under `goals/course-site/tasks/`.
+
+      1. Run the Verify commands and paste their tails in the outcome.
+      2. Read each chapter in the browser (`npm run dev`, then `http://localhost:4321/empirical-finance-lbs/`) in both themes at desktop and 360px width, and use every widget control.
+      3. Judge four things and write one short section on each: does the voice work for a reader who starts from zero, at the Part's ●● level (`docs/STYLE_GUIDE.md` §1); does each widget teach what its caption says; do the chapters reuse the shared widgets and libraries without forking them (the Berk–Green economy only in `fundFlows.ts`, reused by `skill.ts`; learning through `bayes.ts`; regressions through `ols.ts`; one `AlphaBars` component whose chapter 16 copies are unchanged; no duplicate loading code) and share the Part XV rows of §3 (report any symbol used two ways, such as $q$, $\alpha$, $f$, $c$, $\theta$, $\tau$, $h$, $V$ or $S$); does Part XV read in one voice, follow from Part XIV and lead to Part XVI, with every sentence about another chapter true of the merged site. Chapters were written in parallel and may name another Part XV chapter by title where it was not merged yet: list each such place, since it should now be a link. List any sentence that sends the reader to "the curriculum" or "the style guide", and any readout row whose label does not name what it counts.
+      4. End with `## Sign-off`: either "Part XV reads well" or a numbered list of changes, each naming the chapter, the file and the fix.
+
+      The orchestrator reads the report and the chapters. It signs off by merging this PR. Each listed change becomes a new M-17 task routed to claude opus high, and the orchestrator merges this PR only after those changes are merged.
+
+      Where jobs run: build, screenshots and click-through on the MacBook; nothing reads CRSP, option or tick data.
+    acceptance:
+      - '`npm test` and `npm run build` pass on merged `main`; `astro check` reports 0 errors, 0 warnings.'
+      - '`npm run screenshots` and `npm run clickthrough` pass for `55-mutual-funds-in-equilibrium`, `56-measuring-skill`, `57-agency-benchmarking-and-indexing` and `16-time-series-tests-and-grs`.'
+      - 'The outcome holds the four judgements, the list of plain-text chapter names that should be links, and a `## Sign-off` section with "Part XV reads well" or a numbered list of changes.'
+      - '`git diff --name-only origin/main` lists only this task''s outcome file.'
+    verify: |-
+      npm ci
+      npm test
+      npm run build
+      npm run screenshots -- 55-mutual-funds-in-equilibrium
+      npm run screenshots -- 56-measuring-skill
+      npm run screenshots -- 57-agency-benchmarking-and-indexing
+      npm run screenshots -- 16-time-series-tests-and-grs
+      npm run clickthrough -- 55-mutual-funds-in-equilibrium
+      npm run clickthrough -- 56-measuring-skill
+      npm run clickthrough -- 57-agency-benchmarking-and-indexing
+      npm run clickthrough -- 16-time-series-tests-and-grs
+      git diff --name-only origin/main
+link:
+  - {id: TASK-044, after: [chapter-55]}
