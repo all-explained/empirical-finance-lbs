@@ -66,7 +66,7 @@ data, how often would $R^2$ rise this much?
 
 ### The state is a function of yields
 
-Stack $N$ yields of an affine model into a vector. Each is $y^{(n)}_t = -(A_n + B_n'\Signal{x_t})/n$, so
+Stack $N$ yields of an affine model into a vector. Here $n$ counts months, as in Chapter 43. Each is $y^{(n)}_t = -(A_n + B_n'\Signal{x_t})/n$, so
 
 $$
 y_t = \mathcal{A} + \mathcal{B}\,\Signal{x_t},
@@ -87,7 +87,7 @@ This is Duffee's eq. 13 (Duffee, 2011, pdf p. 7), with $K$ weighted sums of yiel
 Other texts write $W$, $A$ and $B$ for $Q$, $\mathcal{A}$ and $\mathcal{B}$; we avoid those letters because $W$ is the
 GMM weighting matrix, $A$ the VAR matrix of Chapter 5 and $B$ a beta matrix.
 
-Now the expected return. As in Chapter 42, $n$ counts years and $t + 1$ is a year after $t$, so the one-year
+Now the expected return. The returns switch to the years of Chapter 42: $n$ counts years and $t + 1$ is a year after $t$, so the one-year
 excess return of an $n$-year bond is $\Ret{rx^{(n)}_{t+1}} = n\,y^{(n)}_t - (n-1)\,y^{(n-1)}_{t+1} - y^{(1)}_t$.
 Every term is affine in $x_t$ or in $x_{t+1}$, and twelve steps of the monthly VAR of Chapter 43 give
 $\mathbb{E}_t[x_{t+1}]$ as a constant plus $\Phi^{12}x_t$. So the expected return is a constant plus a linear
