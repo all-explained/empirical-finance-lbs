@@ -1,0 +1,378 @@
+---
+title: "Horizon dependence"
+part: 13
+chapter: 48
+difficulty: 3
+prerequisites: [37, 38, 47]
+summary: "The mean yield curve is nearly flat, so the entropy of the SDF per month must barely change with the horizon, a test that most habit, long-run-risk and jump models fail."
+---
+
+import HorizonDependence from '../../components/plots/HorizonDependence';
+import Callout from '../../components/ui/Callout.astro';
+import { Quiz } from '../../components/ui/Quiz';
+
+<Callout type="note" title="What you need from earlier chapters">
+- The **entropy** of a positive random variable is $L(X) = \log\mathbb{E}[X] - \mathbb{E}[\log X]$, a measure of
+  spread ([Chapter 47](/empirical-finance-lbs/chapters/47-entropy-bounds/), first met in
+  [Chapter 15](/empirical-finance-lbs/chapters/15-expected-returns-from-option-prices/)). For a lognormal
+  $X$ it is half the variance of $\log X$ (Backus, Chernov & Zin, 2014, working paper, pdf p. 5).
+- The **entropy bound**: the mean entropy of the SDF one month ahead is at least the mean log excess return of any
+  asset (pdf p. 6). [Chapter 47](/empirical-finance-lbs/chapters/47-entropy-bounds/) derives it and measures it on our data: 0.0088 a month.
+- An $n$-month bond has log price $p^{(n)}_t$ and log yield $y^{(n)}_t = -p^{(n)}_t/n$
+  ([Chapter 40](/empirical-finance-lbs/chapters/40-yields-forwards-and-bond-returns/)).
+- The models come from [Chapter 37](/empirical-finance-lbs/chapters/37-internal-and-external-habits/) (habits),
+  [Chapter 38](/empirical-finance-lbs/chapters/38-long-run-risk/) (long-run risk) and
+  [Chapter 39](/empirical-finance-lbs/chapters/39-rare-disasters-and-jump-risk/) (jumps).
+</Callout>
+
+## <span class="section-tag">Hook</span> Two premia from one SDF
+
+Since November 1985, the portfolio of the smallest value stocks has beaten one-month bills by 0.0088 a month in
+log terms, with a standard error of 0.0031. Over the same years, the five-year Treasury yield has sat above the
+one-month yield by only 0.00074 a month on average, or 0.89% a year. The stock premium is 11.8 times the bond
+spread.
+
+Both prices come from the same stochastic discount factor. The stock premium says the SDF must be very dispersed
+one month ahead. So what does a nearly flat yield curve tell you about how the SDF moves over
+time, and which of the habit, long-run-risk and jump models of Chapters 37 to 39 survive it?
+
+## <span class="section-tag">Intuition</span> Dispersion per month, at every horizon
+
+Think of the SDF from today to $n$ months ahead, $\SDF{M_{t,t+n}}$, the product of $n$ monthly SDFs. Measure its
+spread by its entropy, and divide by $n$. That is the **entropy per period**, $I(n)$.
+
+If the monthly SDFs were independent draws, their spreads would simply add up, as variances of a random walk do.
+Entropy over $n$ months would be $n$ times the entropy over one, and $I(n)$ would be flat. If shocks to the log SDF
+pile up, because a bad month tends to be followed by more bad months, the spread grows faster than $n$ and $I(n)$
+rises. If shocks are partly undone in later months, $I(n)$ falls. The change from one month, $H(n) = I(n) - I(1)$,
+is the **horizon dependence** of the SDF.
+
+$H(n)$ is minus the mean yield spread, so you can read it off the average yield curve.
+Ours slopes up a little, so $\Data{H(n)}$ is a little below zero.
+
+<HorizonDependence client:visible />
+
+The dots are our data, with a band of two standard errors. The vertical bar at 60 months marks
+$|H(60)| \le 0.001$, the band of Backus, Chernov & Zin (2014, working paper, pdf p. 8). The line is a model. At the
+start it is power utility at their preset: its $H(60)$ is 0.0304, 30 times the band, and its entropy, 0.0026, is below
+the bound of 0.0088. It fails both tests.
+
+<Callout type="key">The entropy bound asks the SDF to be dispersed one month ahead. The flat mean yield curve asks
+that dispersion per month barely change with the horizon. A good model needs both.</Callout>
+
+## <span class="section-tag">Formalisation</span> From bond prices to the shape of the SDF
+
+### Multiperiod entropy and entropy per period
+
+The $n$-month SDF is the product of the monthly ones:
+
+$$
+\SDF{M_{t,t+n}} = \SDF{M_{t+1}}\SDF{M_{t+2}}\cdots\SDF{M_{t+n}}.
+$$
+
+A bond that pays 1 in $n$ months is worth $P^{(n)}_t = \mathbb{E}_t[\SDF{M_{t+1}}P^{(n-1)}_{t+1}]$, with
+$P^{(0)}_t = 1$. Put the same rule in for $P^{(n-1)}_{t+1}$, then for $P^{(n-2)}_{t+2}$, and so on. By the law of
+iterated expectations, the bond price is
+
+$$
+P^{(n)}_t = \mathbb{E}_t[\SDF{M_{t,t+n}}].
+$$
+
+Define **multiperiod entropy** as the mean of the conditional entropy $L_t(\SDF{M_{t,t+n}})$, and the entropy per
+period and horizon dependence as
+
+$$
+\begin{aligned}
+I(n) &= \tfrac1n\,\mathbb{E}\big[L_t(\SDF{M_{t,t+n}})\big], \\
+H(n) &= I(n) - I(1).
+\end{aligned}
+$$
+
+$I(1)$ is the mean entropy one month ahead, the quantity of the entropy bound.
+
+<details>
+<summary>A note on the name</summary>
+
+The working paper of Backus, Chernov & Zin (2014, pdf p. 7) calls $H(n)$ "time dependence" and writes it
+$\mathcal{T}(n)$. This course calls it horizon dependence.
+
+</details>
+
+### Why $H(n)$ is minus the mean yield spread
+
+**Step 1.** Write out conditional entropy, using $\log\mathbb{E}_t[\SDF{M_{t,t+n}}] = \log P^{(n)}_t = p^{(n)}_t$
+and $\log\SDF{M_{t,t+n}} = \SDF{m_{t+1}} + \dots + \SDF{m_{t+n}}$:
+
+$$
+\begin{aligned}
+L_t(\SDF{M_{t,t+n}}) &= p^{(n)}_t - \mathbb{E}_t\Big[\textstyle\sum_{j=1}^{n}\SDF{m_{t+j}}\Big] \\
+&= -n\,y^{(n)}_t - \textstyle\sum_{j=1}^{n}\mathbb{E}_t[\SDF{m_{t+j}}].
+\end{aligned}
+$$
+
+**Step 2.** Take the unconditional mean. In a stationary world every $\SDF{m_{t+j}}$ has the same mean
+$\mathbb{E}[\SDF{m}]$:
+
+$$
+\mathbb{E}\big[L_t(\SDF{M_{t,t+n}})\big] = -n\,\mathbb{E}[y^{(n)}_t] - n\,\mathbb{E}[\SDF{m}].
+$$
+
+**Step 3.** Divide by $n$, and do the same at $n = 1$, where $y^{(1)}_t$ is the one-month yield:
+
+$$
+\begin{aligned}
+I(n) &= -\mathbb{E}[y^{(n)}_t] - \mathbb{E}[\SDF{m}], \\
+I(1) &= -\mathbb{E}[y^{(1)}_t] - \mathbb{E}[\SDF{m}].
+\end{aligned}
+$$
+
+**Step 4.** Subtract. The mean of $\SDF{m}$ cancels:
+
+$$
+H(n) = -\mathbb{E}\big[y^{(n)}_t - y^{(1)}_t\big].
+$$
+
+This is eq. (10) of Backus, Chernov & Zin (pdf p. 8). It needs no model, only an SDF that prices the bonds and a
+stationary world.
+
+### Our data
+
+We need yields from one month to ten years. gsw-zero-coupon starts at one year, so we use
+gsw-svensson-parameters, the fitted curve of Gürkaynak, Sack & Wright, which gives a yield at every maturity. Each mean spread has a Newey–West standard error with 36 lags, since spreads move slowly
+([Chapter 4](/empirical-finance-lbs/chapters/04-autocorrelation-and-newey-west/)). The second sample stops at the
+end of 2011, the year of the working paper.
+
+| Sample | Months | $\Data{H(12)}$ | $\Data{H(60)}$ | $\Data{H(120)}$ |
+|---|---|---|---|---|
+| 1985-11 to 2026-09 | 479 | −0.00016 (0.00007) | −0.00074 (0.00017) | −0.00124 (0.00023) |
+| 1985-11 to 2011-12 | 306 | −0.00026 (0.00008) | −0.00100 (0.00018) | −0.00155 (0.00025) |
+
+On both samples $H(60)$ sits inside the band, the shorter one right at its edge (−0.000998). In yearly terms the
+five-year spread is 0.89% on the full sample and 1.20% to 2011. Backus, Chernov & Zin quote 1.2% for their years
+(pdf p. 4). At 120 months both samples fall outside ±0.001, but the paper states its band only at 60 months.
+
+Two limits. First, GSW fit their curve to coupon bonds of longer maturity, so the one-month yield, which every
+spread subtracts, is an extrapolation. Second, and more important, our yields are nominal, while the models below
+price real bonds. Nominal spreads also include a premium for inflation risk. Backus, Chernov & Zin (pdf p. 4) cite evidence
+that real spreads are smaller, which would make our nominal numbers upper bounds on the real ones.
+
+### A loglinear SDF
+
+To see what $H(n)$ says about the SDF, write the log SDF as a moving average of i.i.d. $N(0, 1)$ shocks
+$\varepsilon_t$:
+
+$$
+\SDF{m_t} = \bar m + \textstyle\sum_{j \ge 0}\omega_j\varepsilon_{t-j}.
+$$
+
+Let $\Omega_j = \omega_0 + \dots + \omega_j$ be the partial sums. An AR(1) log SDF with persistence $\phi$, as in
+[Chapter 5](/empirical-finance-lbs/chapters/05-persistence-ar1-and-var/), is the case $\omega_j = \omega_0\phi^j$.
+
+**Entropy.** Given date $t$, only $\omega_0\varepsilon_{t+1}$ in $\SDF{m_{t+1}}$ is unknown. So $\SDF{m_{t+1}}$
+is normal with variance $\omega_0^2$, and $I(1) = \omega_0^2/2$.
+
+**Multiperiod entropy.** In $\SDF{m_{t+1}} + \dots + \SDF{m_{t+n}}$, the shock $\varepsilon_{t+i}$ enters
+$\SDF{m_{t+i}}$ with weight $\omega_0$, $\SDF{m_{t+i+1}}$ with weight $\omega_1$, up to $\SDF{m_{t+n}}$ with weight
+$\omega_{n-i}$. Its total weight is $\Omega_{n-i}$. The shocks are independent, so the sum is normal with variance
+$\sum_{i=1}^{n}\Omega_{n-i}^2 = \sum_{j=1}^{n}\Omega_{j-1}^2$. Its entropy is half of that:
+
+$$
+\begin{aligned}
+I(n) &= \frac{1}{2n}\sum_{j=1}^{n}\Omega_{j-1}^2, \\
+H(n) &= \frac{1}{2n}\sum_{j=1}^{n}\big(\Omega_{j-1}^2 - \Omega_0^2\big).
+\end{aligned}
+$$
+
+These are eqs. (13)–(14) of Backus, Chernov & Zin (pdf p. 9). The first weight $\omega_0$ alone sets entropy. The
+later weights enter only through the partial sums, so they set horizon dependence. If $\omega_j = 0$ for every
+$j \ge 1$, the SDF is i.i.d. and $H(n) = 0$. For an upward-sloping mean curve, the partial sums must shrink in size,
+so the later weights must have the opposite sign to $\omega_0$.
+
+For the AR(1), $\Omega_{j-1} = \omega_0(1 - \phi^j)/(1 - \phi)$, so
+
+$$
+H(n) = \frac{\omega_0^2}{2n}\sum_{j=1}^{n}\left[\Big(\frac{1 - \phi^j}{1 - \phi}\Big)^2 - 1\right].
+$$
+
+Each term is positive when $\phi > 0$, so a persistent AR(1) log SDF gives $H(n) > 0$, a mean curve that slopes
+down, and more persistence gives a larger $H(n)$.
+
+<details>
+<summary>A worked case: the Vasicek SDF</summary>
+
+Backus, Chernov & Zin (pdf p. 10) set $\omega_{j+1} = \phi\omega_j$ from lag 1, so the short rate is an AR(1),
+and pick $\phi = 0.85$, a short-rate standard deviation of 2% a year and a 60-month spread of 0.001. Solving gives
+$\omega_0 = 0.1950$ (they print 0.1953) and
+$\omega_1 = -8.78 \times 10^{-4}$, so $\omega_1/\omega_0 = -0.0045$. Entropy is $\omega_0^2/2 = 0.0190$, above the
+bound, and $H(60) = -0.0010$ by construction. The SDF is almost white noise.
+
+</details>
+
+### The tension
+
+Put the two tests together. To pass the bound of 0.0088, $|\omega_0|$ must be at least
+$\sqrt{2 \times 0.0088} = 0.1324$. Now write
+
+$$
+\Omega_{j-1}^2 - \omega_0^2 = (\Omega_{j-1} - \omega_0)^2 + 2\omega_0(\Omega_{j-1} - \omega_0).
+$$
+
+If the later weights are small, the second term rules, and $H(n)$ is about $\omega_0$ times the average of
+$\Omega_{j-1} - \omega_0$. The band $|H(60)| \le 0.001$ then caps that average at $0.001/|\omega_0|$. As a share of
+$\omega_0$, that is at most $0.001/(2 \times 0.0088) = 0.057$. The later weights, summed, must stay within about 6%
+of the first. That is the tension: a large first weight, and almost no memory after it.
+
+### Power utility
+
+With $\SDF{m_{t+1}} = \log\delta - \gamma\Delta c_{t+1}$ and consumption growth
+$\Delta c_t = \mu_c + \sigma_{\mathrm{N}}\sum_j\omega_{c,j}\varepsilon_{t-j}$, where $\omega_{c,0} = 1$ and
+$\omega_{c,j+1} = \phi_x\omega_{c,j}$ from lag 1, every weight is $\omega_j = -\gamma\sigma_{\mathrm{N}}\omega_{c,j}$.
+Entropy and $H(n)$ both scale with $\gamma^2$. The preset of Backus, Chernov & Zin (Table 2, pdf p. 45) has
+$\gamma = 10$, $\sigma_{\mathrm{N}} = 0.0072$, $\omega_{c,1} = 0.1246$ and $\phi_x = 0.975$. Entropy is
+$(\gamma\sigma_{\mathrm{N}})^2/2 = 0.0026$. To reach 0.0088 you need $\gamma \ge 18.4$. But growth is persistent,
+so the partial sums grow: by lag 119, $\Omega_j$ is 5.74 times $\omega_0$. Then $H(60) = 0.0304$. Raising $\gamma$
+to pass one test fails the other by more.
+
+### Long-run risk
+
+Epstein–Zin preferences with $\psi = 1.5$ change only the first weight
+([Chapter 38](/empirical-finance-lbs/chapters/38-long-run-risk/)):
+
+$$
+\begin{aligned}
+\omega_0 &= \big[-\tfrac{1}{\psi} + \big(\tfrac{1}{\psi} - \gamma\big)\omega_c(\rho_U)\big]\sigma_{\mathrm{N}}, \\
+\omega_j &= -\tfrac{1}{\psi}\sigma_{\mathrm{N}}\omega_{c,j}, \quad j \ge 1.
+\end{aligned}
+$$
+
+Here $\omega_c(\rho_U) = \sum_j\rho_U^j\omega_{c,j} = 1 + \rho_U\omega_{c,1}/(1 - \rho_U\phi_x)$ adds up news about
+all future growth, discounted at $\rho_U = 0.9954$, so $\omega_c(\rho_U) = 5.21$ (the formula is on pdf p. 14;
+Table 2 prints 5.2054). News about the future
+is priced today, so $\omega_0$ is large and entropy is 0.0629, far above the bound. The later weights shrink from
+$\gamma$ to $1/\psi$ times growth, so $\omega_1/\omega_0$ falls from 0.1246 to 0.0017. Yet $H(60) = 0.0041$, four
+times the band: a mean five-year spread of −5.0% a year, the same −5% the paper reports (pdf p. 15).
+
+### Habits
+
+A **ratio habit** measures consumption against a habit $X_t$ by the ratio $C_t/X_t$, where Chapter 37 used the
+difference. The SDF is $\SDF{m_{t+1}} = \log\delta - \gamma\Delta c_{t+1} + (\gamma - 1)\Delta\log X_{t+1}$, with
+$\log X_{t+1} = \text{const} + \sum_j\omega_{X,j}c_{t-j}$ and $\omega_{X,j} = (1 - \phi_X)\phi_X^j$. The habit at
+$t+1$ is known at $t$, so it leaves $\omega_0 = -\gamma\sigma_{\mathrm{N}}$ and entropy unchanged. With i.i.d. growth,
+$\sigma_{\mathrm{N}} = 0.0135$, $\gamma = 10$ and $\phi_X = 0.75$ (Table 3, pdf p. 46), entropy is 0.0091, just
+above the bound. The later weights, $(\gamma - 1)\sigma_{\mathrm{N}}\omega_{X,j-1}$, have the opposite sign and
+undo most of $\omega_0$, so $\omega_1/\omega_0 = -0.2250$ and $H(60) = -0.0086$, 8.6 times the band.
+
+A **difference habit**, linearised around a surplus ratio $\bar S = 0.5$, divides $\omega_0$ by $\bar S$. That
+multiplies entropy by 4, to 0.0365, and $H(60)$ grows with it, to −0.0258.
+
+**Campbell–Cochrane** has $H(n) = 0$ at every persistence, by construction. Chapter 37 showed that its sensitivity
+function makes the risk-free rate constant. Then every bond yield equals that rate, the mean curve is flat, and
+Step 4 gives $H(n) = 0$. Backus, Chernov & Zin (pdf p. 21) describe the trick: the surplus moves the mean and the
+variance of $\SDF{m_{t+1}}$ in offsetting ways. Entropy is $\gamma(1 - \phi_s)/2 = 0.0115$, with $\gamma = 2$ and
+$\phi_s = 0.9885$ a month. It passes both tests, but only because it rules out a sloped curve.
+
+### Jumps
+
+Now add rare jumps to consumption growth, as in [Chapter 47](/empirical-finance-lbs/chapters/47-entropy-bounds/): a Poisson number of jumps a month, with mean $\pi_{\mathrm{J}}$, each a
+normal draw with mean $\mu_{\mathrm{J}}$ and standard deviation $\sigma_{\mathrm{J}}$. The log SDF is not normal, and
+entropy adds up its cumulants from the second on,
+$L(\SDF{M}) = \sum_{j \ge 2}\kappa_j(\SDF{m})/j!$. Under power utility,
+$\kappa_j(\SDF{m}) = (-\gamma)^j\kappa_j(\Delta c)$ (pdf p. 22), so the high cumulants of a small jump count for a
+lot. With $\gamma = 5$, $\sigma_{\mathrm{N}} = 0.0094$, $\pi_{\mathrm{J}} = 0.01/12$, $\mu_{\mathrm{J}} = -0.3$ and
+$\sigma_{\mathrm{J}} = 0.15$ (Table 4), the normal part gives 0.0011 and the jumps 0.0029, a total of 0.0040. The SDF
+is i.i.d., so $H(n) = 0$. Jumps buy entropy with no horizon dependence at all, though not yet enough to pass the
+bound.
+
+To get more, Backus, Chernov & Zin let the jump intensity $\pi_{\mathrm{J},t}$ move as an AR(1) with persistence
+$\phi_{\mathrm{J}} = 0.9934$, under Epstein–Zin preferences with $\psi = 1$. They report entropy above 0.5 with
+$H(60)$ close to zero (pdf p. 24). Our version of their formulas gives entropy 0.8380 and $H(60) = 0.2366$. Two
+gaps explain this. With $\psi = 1$, $\rho_U$ equals $\delta = 0.999$ exactly (pdf p. 13); Table 4's entropy is ours at
+$\rho_U = 0.997$, Table 2's $\delta$. And their $H(60)$ near zero needs a short rate that ignores the jump intensity,
+while with their SDF (pdf p. 23) the short rate falls as the intensity rises, so long yields sit below short ones. On our version, $H(60)$ stays in the band
+only for $\phi_{\mathrm{J}} \le 0.719$, and entropy reaches the bound only from $\phi_{\mathrm{J}} = 0.901$, so no
+persistence passes both.
+
+### The presets next to the paper
+
+All values a month. The columns marked BCZ are Backus, Chernov & Zin's printed values, from their Tables 2–4
+(pdf pp. 45–47), not ours.
+
+| Model | Our $I(1)$ | BCZ $I(1)$ | Our $H(60)$ | BCZ $H(60)$ |
+|---|---|---|---|---|
+| Power utility | 0.0026 | 0.0026 | 0.0304 | 0.0305 |
+| Long-run risk | 0.0629 | 0.0631 | 0.0041 | 0.0042 |
+| Ratio habit | 0.0091 | 0.0091 | −0.0086 | −0.0086 |
+| Difference habit | 0.0365 | 0.0365 | −0.0258 | −0.0258 |
+| Campbell–Cochrane | 0.0115 | 0.0231 | 0 | 0 |
+| Jumps, i.i.d. | 0.0040 | 0.0051 | 0 | 0 |
+| Jumps, persistent | 0.8380 | 0.5193 | 0.2366 | −0.0002 |
+
+The first four rows agree within rounding of the printed inputs. Campbell–Cochrane's printed
+entropy is exactly twice ours. Their formula (pdf p. 20) is the full mean conditional variance of the log SDF,
+$\gamma(1 - \phi_s)$ in the model of Chapter 37, while the entropy of a lognormal is half the variance. The i.i.d.
+jump gap comes from the normal term: 0.0051 is what you get with the total variance of consumption growth in place of
+$\sigma_{\mathrm{N}}^2$.
+
+<Callout type="warning" title="What the evidence can and cannot show">
+The data side averages 479 months of slow-moving spreads, so its standard errors are rough even with 36
+Newey–West lags. The band of ±0.001 is a judgement, not a test statistic. Our yields are nominal and the
+models' are real. Backus, Chernov & Zin show
+(Table 2, column 4, and pdf p. 17) that a smaller persistent part of growth, with stochastic volatility, which we do
+not model, brings long-run risk inside the band.
+</Callout>
+
+## <span class="section-tag">Playground</span> Find a model that passes both
+
+Go back to the widget above. Choosing a model, or "Back to the preset", resets its persistence to the preset.
+
+<p class="try-this"><strong>Try this:</strong> choose long-run risk. At the preset, $\phi_x = 0.975$, entropy is
+0.0629 but $H(60) = 0.0041$. Slide $\phi_x$ down. Both tests pass only between 0.865 and 0.917 (0.87 to 0.91 on
+the slider); below that, entropy falls under the bound. Persistence creates both the entropy and the horizon dependence.</p>
+
+<p class="try-this"><strong>Try this too:</strong> choose jumps and slide $\phi_{\mathrm{J}}$ to 0. The line lies
+almost on zero and entropy is 0.0040. Now raise $\phi_{\mathrm{J}}$. Watch which test fails first. Then switch the data
+sample to 1985-11 to 2011-12 and compare the dots at 60 months with the band.</p>
+
+## <span class="section-tag">Check yourself</span> Three questions
+
+<Quiz
+  client:visible
+  question="On average, the 60-month yield is 0.0012 a month above the one-month yield. What is $H(60)$?"
+  options={["$0.0012$", "$-0.0012$", "$0$", "It depends on the model"]}
+  answer={1}
+  explanation="$H(n) = -\mathbb{E}[y^{(n)}_t - y^{(1)}_t]$ for any SDF that prices the bonds, so $H(60) = -0.0012$. An upward-sloping mean curve means negative horizon dependence."
+/>
+
+<Quiz
+  client:visible
+  question="A log SDF has weights $\omega_0 = 0.2$ and $\omega_j = 0$ for every $j \ge 1$. What are $I(1)$ and $H(60)$?"
+  options={["$I(1) = 0.02$, $H(60) = 0$", "$I(1) = 0.2$, $H(60) = 0$", "$I(1) = 0.02$, $H(60) = 0.02$", "$I(1) = 0.04$, $H(60) = 0.04$"]}
+  answer={0}
+  explanation="Entropy is $\omega_0^2/2 = 0.02$. Every partial sum $\Omega_j$ equals $\omega_0$, so $H(n) = 0$: the SDF is i.i.d. and the mean yield curve is flat."
+/>
+
+<Quiz
+  client:visible
+  question="Why is $H(n) = 0$ in the Campbell–Cochrane model at every persistence $\phi_s$?"
+  options={["Its SDF is i.i.d.", "Its risk-free rate is constant by construction, so every yield equals it and the mean curve is flat", "Its entropy is zero", "It prices nominal bonds"]}
+  answer={1}
+  explanation="The sensitivity function is chosen to keep the risk-free rate constant. Then $y^{(n)}_t = y^{(1)}_t$ at every maturity, and $H(n) = 0$ follows from the yield formula. The SDF itself is far from i.i.d."
+/>
+
+## <span class="section-tag">Recap & next up</span> What to remember
+
+- Entropy per period $I(n)$ is the entropy of the $n$-month SDF divided by $n$, and horizon dependence is
+  $H(n) = I(n) - I(1)$.
+- Bond prices are $\mathbb{E}_t[\SDF{M_{t,t+n}}]$, so $H(n) = -\mathbb{E}[y^{(n)}_t - y^{(1)}_t]$ with no model.
+  On our data $H(60) = -0.00074$, next to an entropy bound of 0.0088.
+- For a loglinear SDF, the first weight sets entropy and the later weights set horizon dependence. A good model
+  needs a large first weight and little memory after it.
+- Power utility fails both tests. Long-run risk and habits pass the bound but miss the band by 4.1 to 25.8 times.
+  Campbell–Cochrane passes by ruling out a sloped curve. i.i.d. jumps add entropy with no horizon dependence.
+
+**Next up:** Chapter 49, *Dividend strips and the equity term structure*, prices claims to a single year's
+dividend and asks how equity premia change with the horizon.
+
+### Further reading
+
+- Backus, Chernov & Zin (2014)
