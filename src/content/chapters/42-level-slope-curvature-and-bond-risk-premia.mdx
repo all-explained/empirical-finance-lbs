@@ -48,8 +48,9 @@ every yield: it is the level. Component 2 falls from 0.69 on the 1-year yield to
 slope. Component 3 is 0.52 at both ends and −0.48 at 2 and 3 years: a bend, the curvature. Then switch to "scree".</p>
 
 The scree view shows how unequal the components are. Over the 479 months from 1985-11 to 2026-09, the level carries
-98.8% of the variance of the five yields, the slope 1.2% and the curvature 0.03%. The last two components together
-carry less than 0.002%. Cochrane & Piazzesi report 98.6, 1.4, 0.03, 0.02 and 0.01% on their sample (p. 147).
+98.8% of the variance of the five yields, the slope 1.2% and the curvature 0.03% (the scree labels it 0.0%). The last
+two components together carry less than 0.002%. Cochrane & Piazzesi report 98.6, 1.4, 0.03, 0.02 and 0.01% on their
+sample (p. 147).
 
 So nearly all the movement of the curve is the level going up and down. A model of yields can stop after three
 components and miss almost nothing. The question of this chapter is different: does a model of *expected returns*
@@ -84,8 +85,9 @@ $$
 
 The fitted value is the **return-forecasting factor**, $\Signal{\mathit{cp}_t} = \vartheta'\mathbf{f}_t$, named after
 the authors. It is known at $t$. The data are monthly, but each return covers a year, so two returns one month apart
-share eleven months. The standard errors are Hansen–Hodrick with 12 lags, as in the paper's Table 1 (p. 143), the
-overlap correction of [Chapter 4](/empirical-finance-lbs/chapters/04-autocorrelation-and-newey-west/).
+share eleven months. The standard errors are Hansen–Hodrick with 12 lags, the paper's choice, one more than the
+eleven months that returns share (Table 1, p. 143). This is the overlap correction of
+[Chapter 4](/empirical-finance-lbs/chapters/04-autocorrelation-and-newey-west/).
 
 ### Step 2: one loading for each bond
 
@@ -216,7 +218,7 @@ maturities, one factor with rising loadings, is robust. The exact shape of the w
 
 <Quiz
   client:visible
-  question="You estimate the tent in step 1 and then the four loadings b⁽ⁿ⁾ in step 2, on the same months. Why do the loadings average exactly 1?"
+  question="You estimate the tent in step 1 and then the four loadings $b^{(n)}$ in step 2, on the same months. Why do the loadings average exactly 1?"
   options={["Because the paper imposes it as a constraint in the second step", "Because the first-step residuals are orthogonal to every forward rate, hence to $\\mathit{cp}_t$", "Because the 5-year bond has the largest loading", "Only by chance in this sample"]}
   answer={1}
   explanation="The mean loading is $\sum_t \mathit{cp}_t\, rx^{\text{avg}}_{t+1} / \sum_t \mathit{cp}_t^2$. Since $rx^{\text{avg}}_{t+1} = \mathit{cp}_t + \varepsilon_{t+1}$ and OLS residuals are orthogonal to the regressors, the numerator equals the denominator."
@@ -224,7 +226,7 @@ maturities, one factor with rising loadings, is robust. The exact shape of the w
 
 <Quiz
   client:visible
-  question="You forecast the average excess return with all five principal components of the 1- to 5-year yields. How does the R² compare with the tent's?"
+  question="You forecast the average excess return with all five principal components of the 1- to 5-year yields. How does the $R^2$ compare with the tent's?"
   options={["It is lower, because components drop information", "It is higher, because components are uncorrelated", "It is exactly the same", "It depends on the signs of the components"]}
   answer={2}
   explanation="The five components and the five yields can each be written with the other, and so can the yields and the forward rates. Regressions on such sets give the same fitted values, so the same $R^2$."
@@ -232,7 +234,7 @@ maturities, one factor with rising loadings, is robust. The exact shape of the w
 
 <Quiz
   client:visible
-  question="On 1985–2003 the weight on f⁽⁴⁾ is 35.34 with a standard error of 37.78. What can you conclude?"
+  question="On 1985–2003 the weight on $f^{(4)}_t$ is 35.34 with a standard error of 37.78. What can you conclude?"
   options={["The 4-year forward rate drives bond returns", "The weight is not distinguishable from zero on its own", "The tent is confirmed", "The single-factor model is rejected"]}
   answer={1}
   explanation="The weight is less than one standard error from zero. With five nearly collinear rates, single weights are poorly measured even when the combination forecasts well."
