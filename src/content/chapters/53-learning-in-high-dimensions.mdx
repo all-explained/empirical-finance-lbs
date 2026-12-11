@@ -1,0 +1,332 @@
+---
+title: "Learning in high dimensions"
+part: 14
+chapter: 53
+difficulty: 3
+prerequisites: [30, 50]
+summary: "Investors who must learn many coefficients shrink their estimates, so returns look predictable in sample as the number of predictors rises toward the number of assets, while out-of-sample tests still measure the premia investors expected."
+---
+
+import BigDataLearner from '../../components/plots/BigDataLearner';
+import Callout from '../../components/ui/Callout.astro';
+import { Quiz } from '../../components/ui/Quiz';
+
+<Callout type="note" title="What you need from Chapters 30 and 50">
+[Chapter 50](/empirical-finance-lbs/chapters/50-bayes-updating-and-priors/) updates a belief with Bayes' rule: the
+posterior mean weighs the prior against the data by their precisions.
+[Chapter 30](/empirical-finance-lbs/chapters/30-shrinking-the-cross-section/) turns a prior on expected returns into a
+ridge regression and picks its penalty by cross-validation. Here both ideas meet: investors who learn many
+coefficients at once.
+</Callout>
+
+## <span class="section-tag">Hook</span> Sixty lags, twenty-five portfolios
+
+Take the 25 size–value portfolios of ff25-size-bm-monthly. Each month, ask which portfolios will beat the others.
+As predictors, use each portfolio's own returns from 2 to 61 months back: 60 numbers that anyone could see at the
+time. Fit one pooled regression over the 27,025 portfolio-months from August 1936 to August 2026. It explains
+1.72% of how returns differ across portfolios.
+
+Now forecast the way an investor would have had to. Fit the same regression on the past 20 years only, and use it
+on next month. From August 1956 on, these forecasts explain 0.52%. Most of the fit is gone.
+
+Martin & Nagel (2022) find the same wedge in U.S. stocks, with 238 predictors (p. 171): an in-sample $R^2$ of
+around 1% (p. 172), and out-of-sample returns close to zero in recent decades (p. 173). So here is the question. If a
+regression finds predictability after the fact, did the market ignore public information? Or can rational
+investors leave exactly this pattern behind?
+
+## <span class="section-tag">Intuition</span> Too many coefficients to learn
+
+Picture investors who price $N$ assets. Each asset has $J$ characteristics, and cash flows depend on them through
+$J$ unknown coefficients. The investors must learn those coefficients from the same assets. With $J$ close to $N$,
+there is almost one coefficient per asset. A plain regression would fit the noise, so a sensible investor shrinks
+the estimates toward zero.
+
+Shrinking leaves two errors in prices. Investors react too little to characteristics that truly matter. And the
+past noise that happened to line up with a characteristic still moves their estimates. Both errors are tied to the
+characteristics. Years later, an econometrician regresses the realised returns on the characteristics and finds
+both errors as "predictability". But investors could not have known them, and the next period's returns carry no
+trace of them.
+
+The widget shows the simulated economy first. The solid curve is the in-sample $R^2$ of the econometrician's
+regression, the dashed curve the out-of-sample $R^2$ of a portfolio that bets on last period's estimates. Move the
+pointer over the plot to read any $J$.
+
+<BigDataLearner client:visible />
+
+It opens with $N = 100$ assets and investors whose prior is the one the coefficients are truly drawn from. At
+$J = 50$ the in-sample $R^2$ is 61.5%. Pure noise would give about $J/N = 50\%$, so the adjusted $R^2$ (dotted)
+removes that part and still leaves 22.9%. The out-of-sample $R^2$ is 0.43%. As $J$ grows, the in-sample fit climbs
+and the out-of-sample one stays near zero.
+
+<Callout type="key">With many predictors, rational investors who learn leave in-sample predictability that no one
+could have used in real time. Out-of-sample tests do not see it.</Callout>
+
+## <span class="section-tag">Formalisation</span> A ridge in prices, a test that rejects, a test that does not
+
+### The economy
+
+Martin & Nagel (2022, pp. 157–158) collect the characteristics in an $N \times J$ matrix $X$, fixed over time and
+scaled so that $\operatorname{tr}X'X = NJ$. Each period, the $N$-vector of cash flows grows by
+
+$$
+\Delta y_t = Xg + \Err{e_t}, \qquad \Err{e_t} \sim N(0, I).
+$$
+
+Investors do not know $g$. Their prior is $g \sim N(0, (\theta_g/J)I)$, and it is the distribution $g$ is truly
+drawn from. Then $\tfrac1N\mathbb{E}[g'X'Xg] = \theta_g$: $\theta_g$ is the ratio of predictable to unpredictable
+variance in cash-flow growth. The paper sets $\theta_g = 1$ (p. 165), and so do we. Investors are risk-neutral and
+the interest rate is zero, so the price of a claim to next period's cash flow is its expected value,
+$P_t = y_t + X\tilde g_t$, where $\tilde g_t$ is the posterior mean after $t$ periods (p. 157). One period is long,
+about a decade.
+
+Three words of caution about symbols. In this chapter $J$ counts predictors; it is not the $J$ statistic of Part VI.
+$\psi = J/N$ is the ratio of predictors to assets, not the elasticity of intertemporal substitution, which does not
+appear here. And the return $r_{t+1} = y_{t+1} - P_t$ is a price change in units of cash flow, not a log return.
+
+### The posterior mean is a ridge regression
+
+After $t$ periods, investors have seen $\Delta y_1, \dots, \Delta y_t$. Stack them as $t$ rows of the Bayesian
+regression of [Chapter 51](/empirical-finance-lbs/chapters/51-learning-and-portfolio-choice/), with noise variance 1
+and prior covariance $V_0 = (\theta_g/J)I$. Precisions add, so the posterior is $N(\tilde g_t, V_t)$ with
+
+$$
+\begin{aligned}
+V_t^{-1} &= \tfrac{J}{\theta_g}I + tX'X, \\
+\tilde g_t &= V_t\,tX'\overline{\Delta y}_t \\
+&= \Big(X'X + \tfrac{J}{\theta_g t}I\Big)^{-1}X'\overline{\Delta y}_t.
+\end{aligned}
+$$
+
+<details>
+<summary>The steps</summary>
+
+1. The prior mean is 0, so Chapter 51's $\boldsymbol b_T = V_T(V_0^{-1}\boldsymbol b_0 + X'y)$ becomes $V_t$ times
+   the regressors times the data.
+2. With $t$ stacked copies of $X$, the regressors times themselves are $tX'X$, and the regressors times the data
+   are $X'(\Delta y_1 + \dots + \Delta y_t) = tX'\overline{\Delta y}_t$.
+3. So $V_t^{-1} = V_0^{-1} + tX'X = \tfrac{J}{\theta_g}I + tX'X$, and $\tilde g_t = V_t\,tX'\overline{\Delta y}_t$.
+4. Divide $V_t^{-1}$ by $t$: $tV_t = (X'X + \tfrac{J}{\theta_g t}I)^{-1}$. That gives the last line.
+
+</details>
+
+This is a **ridge regression** of mean growth on the characteristics, with penalty $J/(\theta_g t)$ (eq. 6, p. 158).
+The penalty is the noise variance of the data over the prior variance: mean growth over $t$ periods has noise
+variance $1/t$, and each $g_j$ has prior variance $\theta_g/J$. The penalty rises with $J$: the more coefficients
+there are, the smaller each one is a priori, and the harder investors shrink.
+
+Where does the shrinkage fall? Write $\tfrac1N X'X = QLQ'$, with eigenvalues $\ell_j$ that average 1. Along
+principal component $j$, the posterior mean is OLS times
+
+$$
+\frac{\ell_j}{\ell_j + \psi/(\theta_g t)}.
+$$
+
+The matrix of these factors is $\Psi_t$, so $\tilde g_t = \Psi_t(X'X)^{-1}X'\overline{\Delta y}_t$ (eq. 7). Strong
+directions keep most of their estimate, weak ones lose most of it: the same pattern as the ridge SDF of Chapter 30.
+In our seeded economy with $N = 100$, $J = 50$ and $t = 1$, the largest eigenvalue is 2.89 and keeps 0.85 of OLS;
+the smallest is 0.081 and keeps 0.14.
+
+### Returns: under-reaction, noise and news
+
+Substitute $\overline{\Delta y}_t = Xg + \Err{\bar e_t}$ into $\tilde g_t$. Since $\Psi_t(X'X)^{-1}X'Xg = \Psi_tg$,
+
+$$
+\tilde g_t = \Psi_tg + \Psi_t(X'X)^{-1}X'\Err{\bar e_t}.
+$$
+
+The return is $r_{t+1} = \Delta y_{t+1} - X\tilde g_t = X(g - \tilde g_t) + \Err{e_{t+1}}$, so
+
+$$
+\begin{aligned}
+r_{t+1} = {} & X(I - \Psi_t)g \\
+& - X\Psi_t(X'X)^{-1}X'\Err{\bar e_t} \\
+& + \Err{e_{t+1}}
+\end{aligned}
+$$
+
+(Proposition 2, p. 159). The first line is **under-reaction**: shrinkage holds back part of the true effect. The
+second is **noise**: past shocks that lined up with $X$ and tilted the estimate. The third is **news**. In our seeded
+economy their mean squares across assets are 0.092, 0.171 and 0.734.
+
+To investors, none of this is predictable. Under their posterior, $\mathbb{E}_t[g] = \tilde g_t$ and
+$\mathbb{E}_t[\Err{e_{t+1}}] = 0$, so $\mathbb{E}_t[r_{t+1}] = X(\tilde g_t - \tilde g_t) = 0$. Prices are right
+given what they knew.
+
+### The econometrician's in-sample test
+
+Later, an econometrician regresses $r_{t+1}$ on $X$ across assets, with slopes
+$h_{t+1} = (X'X)^{-1}X'r_{t+1}$. If investors knew $g$, the return would be $\Err{e_{t+1}}$ alone, and
+$h_{t+1}'X'Xh_{t+1} \sim \chi^2_J$. The paper's test statistic centres and scales it:
+
+$$
+T_{\text{re}} = \frac{h_{t+1}'X'Xh_{t+1} - J}{\sqrt{2J}},
+$$
+
+which is $N(0, 1)$ under that null as $N$ and $J$ grow together (eq. 13, p. 160).
+
+With learning, each principal component of the fit carries more than the news. Along component $j$, the
+under-reaction has variance $a_j/(t(1 + a_j)^2)$ with $a_j = \psi/(\theta_g t\ell_j)$, the noise has variance
+$1/(t(1 + a_j)^2)$, and they add to $1/(t(1 + a_j))$. With the news, the variance is
+
+$$
+\zeta_{j,t} = 1 + \frac{1}{t + \psi/(\theta_g\ell_j)} > 1.
+$$
+
+So $\mathbb{E}[T_{\text{re}}] = (\mu_\zeta - 1)\sqrt{J/2}$, where $\mu_\zeta$ is the mean of the $\zeta_{j,t}$
+(Propositions 3–5, pp. 160–161). With $\psi$ fixed, the mean grows like $\sqrt J$, and the test rejects with
+probability approaching one (Proposition 4, p. 161). At $\psi = 0.5$ and $t = 1$, $\mu_\zeta = 1.586$, and the
+normal approximation gives a rejection probability of 0.789 at $N = 100$. In 1,000 seeded economies with $N = 100$
+and $J = 50$, the test rejects at the 5% level in 78.4% of them.
+Nobody searched over many tests here, as in
+[Chapter 29](/empirical-finance-lbs/chapters/29-multiple-testing/): one honest test of one set of predictors
+rejects, because learning really left a fit to find (p. 156).
+
+The adjusted in-sample $R^2$, $1 - (1 - R^2_{\text{IS}})N/(N - J)$, removes what noise alone would fit. In the limit
+it is 27.0% at $\psi = 0.9$ after one period of learning and 12.7% after four, as in Figure 3a of the paper
+(p. 166). More learning leaves less to find. More predictors leave more.
+
+### Out of sample, the predictability is gone
+
+Now let the econometrician trade in real time: take the slopes $h_t$ from the returns of period $t$, and hold the
+portfolio with weights $Xh_t/N$ during $t+1$. Its return is
+$\Ret{r_{\text{OOS},t+1}} = r_{t+1}'Xh_t/N$ (eq. 19). We report it as a share,
+$R^2_{\text{OOS}} = r_{t+1}'Xh_t/r_{t+1}'r_{t+1}$, in the same units as $R^2_{\text{IS}}$.
+
+Its expected value is zero (Proposition 6, p. 163). The reason is the one above: $h_t$ uses only data investors
+had at $t$, and under their posterior $\mathbb{E}_t[r_{t+1}] = 0$. Because their prior is the true distribution of
+$g$, their expectation is also the average over economies. In our 1,000 seeded economies, $R^2_{\text{OOS}}$
+averages −0.27%. This is not the $R^2_{OS}$ of
+[Chapter 13](/empirical-finance-lbs/chapters/13-out-of-sample-predictability/): that one subtracts squared forecast
+errors, and the noise in $h_t$ would push it far below zero.
+
+If investors shrink *more* than the truth warrants, their under-reaction is no longer balanced by noise, and
+out-of-sample returns become predictable (Section 6, p. 168). With a prior four times too tight, the widget's
+$R^2_{\text{OOS}}$ at $J = 50$ is 29.9%. Four times too loose, it is −21.3%: investors chase noise, and betting on
+past slopes loses.
+
+### Risk premia from out-of-sample moments
+
+So far no return carries a premium. Suppose it does: returns gain $X\lambda$, with $\lambda$ the $J$-vector of
+premia per unit of each characteristic (eq. 20, p. 164). The in-sample fit mixes $\lambda$ with the learning
+errors. The out-of-sample return does not, because the learning parts average zero:
+
+$$
+\mathbb{E}\,\Ret{r_{\text{OOS},t+1}} = \lambda'X'X\lambda/N
+$$
+
+(eq. 21). It measures how much premia spread expected returns across assets, though not each premium. In 200
+seeded economies with $\lambda_j = 0.05$, the premium averages 0.126, the out-of-sample estimate 0.126, and the
+in-sample portfolio return 0.907.
+
+### A posterior for the premia, and cross-validation
+
+How should you shrink the in-sample fit to recover $\lambda$? Penalise the in-sample portfolio return (eq. 22):
+
+$$
+\min_b\ (r_t - Xb)'(r_t - Xb) + \xi\,b'X'Xb.
+$$
+
+The first-order condition is $(1 + \xi)X'Xb = X'r_t$, so $b = h_t/(1 + \xi)$: OLS shrunk by one scalar. This is a
+posterior mean. If $r_t = X\lambda + u$ with $u \sim N(0, \sigma^2I)$ and the prior is
+$\lambda \sim N(0, \tfrac{\sigma^2}{\xi}(X'X)^{-1})$, precisions add to $(1 + \xi)X'X/\sigma^2$, and the posterior
+mean is $h_t/(1 + \xi)$. This prior is our reading, not the paper's; Martin & Nagel note that a penalty is a prior
+(p. 165).
+
+Who sets $\xi$? Cross-validation: leave one period out, predict it with the shrunk slopes of another, and pick the
+$\xi^*$ with the smallest error (eq. 24). The first-order condition of that choice makes the shrunk in-sample return
+$r_{\text{CV}}$ equal the out-of-sample return on average (eq. 26). In each simulated sample where $\xi^*$ is
+finite, the two are exactly equal. In our 200 economies with premia, $1/(1 + \xi^*)$ averages 0.123: cross-validation keeps
+about an eighth of the in-sample fit. So cross-validation estimates the prior, as in Chapter 30, where the prior
+$\mu \sim N(0, c\Sigma^2)$ turned the SDF into $\hat b = (\Sigma + \nu_2I)^{-1}\bar\mu$ and the data chose $\nu_2$.
+
+### The test on 25 portfolios
+
+The Hook ran a small version of the paper's test (pp. 171–172) on our data. For portfolio $i$ in month $m$, the
+predictors are its returns in months $m - 2$ to $m - J - 1$, each standardised across the 25 portfolios that month.
+The target is its return minus the month's average. The in-sample $R^2$ comes from one pooled OLS fit. The
+out-of-sample $R^2$ uses slopes from the 240 months before each month, as the paper's 20-year windows do. The ridge
+fit picks its penalty by leaving out one year at a time, as the paper does (footnote 10, p. 171).
+
+| Lags $J$ | $J/N$ | In-sample | Out-of-sample | Ridge, CV |
+|---|---|---|---|---|
+| 1 | 0.04 | 0.16% | 0.18% | 0.12% |
+| 12 | 0.48 | 0.55% | 0.47% | 0.37% |
+| 60 | 2.40 | 1.72% | 0.52% | 0.65% |
+
+All three use the 27,025 portfolio-months from August 1936; the out-of-sample column starts in August 1956. Noise
+alone would fit about $J$/27,025, which is 0.22% at $J = 60$. The in-sample fit grows with $J$ far faster than the
+out-of-sample one, and the ridge fit stays close to the out-of-sample column, as eq. (26) suggests.
+
+<Callout type="warning" title="What this test can and cannot show">
+With $N = 25$, $J/N$ reaches 1 at $J = 25$; one month's cross-section could not fit 60 slopes, and only pooling
+1,081 months makes the regression possible. The predictors are lagged returns, not fixed characteristics, and the
+assets are portfolios, not stocks. We report no standard errors, so we cannot say whether 0.52% is above zero.
+Unlike the model with the correct prior, our out-of-sample $R^2$ is positive at every $J$; eq. (21) reads that as
+premia, or as investors who shrank too much. Martin & Nagel's CRSP results are theirs.
+</Callout>
+
+<Callout type="note" title="The symbols">
+Characteristics predict cash-flow growth, not returns, and $X$ carries no date because it is fixed; returns follow
+from prices. Martin & Nagel's $\theta$,
+$\lambda_j$, $\Lambda$, $\Gamma_t$, $D_t$, $p_t$, $\gamma$, $\mu$ and $\sigma^2$ are $\theta_g$, $\ell_j$, $L$,
+$\Psi_t$, $V_t$, $P_t$, $\lambda$, $\mu_\zeta$ and $\sigma^2_\zeta$ here.
+</Callout>
+
+## <span class="section-tag">Playground</span> Shrink, overfit, and trade
+
+Go back to the widget. The pointer, or the arrow keys once the plot has focus, picks $J$.
+
+<p class="try-this"><strong>Try this:</strong> keep the correct prior and press "New seed" a few times. The
+in-sample curve barely moves, while the out-of-sample one wobbles around zero. Then set the prior tightness to
+4.00×: at $J = 50$ the out-of-sample $R^2$ jumps to 29.9%. At 0.25× it falls to −21.3%. Only the correct prior
+leaves nothing to trade.</p>
+
+<p class="try-this"><strong>Try this too:</strong> switch to "25 portfolios" and move to $J = 12$: in sample
+0.55%, out of sample 0.47%, almost no gap. At $J = 60$ the gap is 1.19 points. Which lags would you have picked in
+1936?</p>
+
+## <span class="section-tag">Check yourself</span> Three questions
+
+<Quiz
+  client:visible
+  question="Investors price with their posterior mean $\tilde g_t$. Why can an econometrician still find in-sample predictability in $r_{t+1}$?"
+  options={["Investors ignore some of the characteristics in $X$", "The under-reaction and noise parts of $r_{t+1}$ line up with $X$, and the regression sees them after the fact", "The shocks $e_{t+1}$ are correlated with $X$", "The test statistic $T_{\\text{re}}$ has the wrong null distribution"]}
+  answer={1}
+  explanation="Both learning errors, $X(I - \Psi_t)g$ and $-X\Psi_t(X'X)^{-1}X'\bar e_t$, lie in the span of $X$. Investors could not know them, but a regression on $X$ after the fact picks them up."
+/>
+
+<Quiz
+  client:visible
+  question="Investors' prior is the true distribution of $g$, and no return carries a premium. What is the expected return of the portfolio with weights $Xh_t/N$, held in period $t+1$?"
+  options={["Zero", "$\\psi\\mu_\\zeta$", "$\\theta_g$", "It grows with $J/N$"]}
+  answer={0}
+  explanation="The slopes $h_t$ use only data investors had, and under their posterior $\mathbb{E}_t[r_{t+1}] = 0$. With the correct prior that holds on average over economies (Proposition 6)."
+/>
+
+<Quiz
+  client:visible
+  question="Cross-validation picks the penalty $\xi^*$ of the in-sample regression. In the Bayesian reading, what does it estimate?"
+  options={["The noise in next period's returns", "How tight the prior on the premia $\\lambda$ should be", "The number of predictors $J$", "The investors' posterior $\\tilde g_t$"]}
+  answer={1}
+  explanation="The shrunk slopes $h_t/(1 + \xi)$ are a posterior mean under the prior $\lambda \sim N(0, \tfrac{\sigma^2}{\xi}(X'X)^{-1})$, so choosing $\xi$ chooses the prior. At $\xi^*$ the shrunk in-sample return matches the out-of-sample one on average."
+/>
+
+## <span class="section-tag">Recap & next up</span> What to remember
+
+- With $J$ predictors and $N$ assets, the Bayesian posterior mean is a ridge regression with penalty
+  $J/(\theta_g t)$; it shrinks weak principal components most.
+- Realised returns are under-reaction plus noise plus news. Investors cannot predict them, but the first two lie in
+  the span of $X$.
+- An in-sample test finds predictability that grows with $J/N$ and rejects with probability near one, even though
+  investors are rational.
+- Out-of-sample returns average zero under the correct prior, and with premia they measure
+  $\lambda'X'X\lambda/N$; cross-validated shrinkage gets there too, and estimates the prior.
+- On 25 portfolios the in-sample fit grows with the number of lags much faster than the out-of-sample one.
+
+**Next up:** [Chapter 54](/empirical-finance-lbs/chapters/54-experience-expectations-and-overreaction/), *Experience,
+expectations and overreaction*, leaves the rational learner and asks how people actually form beliefs.
+
+### Further reading
+
+- Martin & Nagel (2022)
+- Kozak, Nagel & Santosh (2020)
