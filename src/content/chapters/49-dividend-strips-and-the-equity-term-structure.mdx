@@ -96,15 +96,15 @@ with $P^{D,(0)}_{t+1} = D_{t+1}$, and its log return is $\Ret{r^{D,(n)}_{t+1}} =
 
 Dividend swaps trade over the counter, and exchanges listed dividend futures only from 2008 (van Binsbergen,
 Brandt & Koijen, pdf pp. 7–8). Their option data start in 1996 (pdf p. 9). Write $S_t$ for the level of
-the index, its price $P_t$; $\mathrm{put}_t(K)$ and $\mathrm{call}_t(K)$ for European options with strike $K$
-that expire in $n$ months; and $r$ for the riskless log rate per month until then.
+the index, the same number as its price $P_t$; $\mathrm{put}_t(K)$ and $\mathrm{call}_t(K)$ for European options with strike $K$
+that expire in $n$ months; and $\Rf{r^f}$ for the riskless log rate per month until then.
 
 The key fact is that index options pay on the **ex-dividend** index: the level $S_{t+n}$ at expiry has already
 paid out the dividends of months 1 to $n$, and the option holder gets none of them. Compare two ways to hold the
 index at $t + n$:
 
 1. Buy the index for $S_t$. You get $S_{t+n}$ and the dividends $D_{t+1}, \dots, D_{t+n}$ on the way.
-2. Buy a call, sell a put and lend $Ke^{-rn}$. The options pay $S_{t+n} - K$ in every state and the loan pays $K$,
+2. Buy a call, sell a put and lend $Ke^{-\Rf{r^f} n}$. The options pay $S_{t+n} - K$ in every state and the loan pays $K$,
    so you get $S_{t+n}$ and nothing else.
 
 They differ only by the first $n$ months of dividends, so the price gap is the price of those dividends:
@@ -113,15 +113,15 @@ $$
 \begin{aligned}
 P^{D,(1:n)}_t &= \sum_{j \le n} P^{D,(j)}_t \\
 &= S_t + \mathrm{put}_t(K) \\
-&\quad - \mathrm{call}_t(K) - Ke^{-rn}.
+&\quad - \mathrm{call}_t(K) - Ke^{-\Rf{r^f} n}.
 \end{aligned}
 $$
 
 This is put–call parity, as in
 [Chapter 15](/empirical-finance-lbs/chapters/15-expected-returns-from-option-prices/), now with dividends (eq. 3,
 pdf p. 7). $P^{D,(1:n)}_t$ is the **short-term asset**. A future with price $F$ gives a second route: it pays
-$S_{t+n} - F$, so $S_{t+n}$ costs $Fe^{-rn}$ today, and the **cost-of-carry** formula is
-$P^{D,(1:n)}_t = S_t - Fe^{-rn}$ (eq. 4). Both work because the derivative pays on the ex-dividend index.
+$S_{t+n} - F$, so $S_{t+n}$ costs $Fe^{-\Rf{r^f} n}$ today, and the **cost-of-carry** formula is
+$P^{D,(1:n)}_t = S_t - Fe^{-\Rf{r^f} n}$ (eq. 4). Both work because the derivative pays on the ex-dividend index.
 
 A single strip is a difference, $P^{D,(n)}_t = P^{D,(1:n)}_t - P^{D,(1:n-1)}_t$. Each matched put and call gives
 one noisy price, so van Binsbergen, Brandt & Koijen take the median across matched quotes (pdf p. 10).
@@ -191,13 +191,13 @@ is no riskier per month than a near one, and the term structure is flat.**
 
 ### Yields and the slope
 
-The **equity yield** of the $n$-month strip, annualised, is
+The **equity yield** of the $n$-month strip, per month, is
 
 $$
 \mathit{ey}^{(n)}_t = -\frac1n\log\frac{P^{D,(n)}_t}{D_t} - \Rf{r^f},
 $$
 
-like the bond yield $y^{(n)}_t = -p^{(n)}_t/n$ of Chapter 40. Held to maturity, it is roughly the average premium
+like the bond yield $y^{(n)}_t = -p^{(n)}_t/n$ of Chapter 40. The chapter quotes it a year, as 12 times the monthly number. Held to maturity, it is roughly the average premium
 over the strip's life minus the average dividend growth. The **equity yield spread** is $\mathit{ys}^{(n,m)}_t =
 \mathit{ey}^{(n)}_t - \mathit{ey}^{(m)}_t$. In Gormsen's model at the average, the 1-, 12-, 60- and 120-month
 yields are −0.28%, −0.95%, −2.29% and −2.74% a year: below zero because expected dividend growth, 3.24% a year,
@@ -225,7 +225,7 @@ Gormsen (2021) asks how the slope moves. With S&P 500 data from 1996 to 2019, he
 longest claim, with strips of one to seven years; bad times are months when the market's dividend–price ratio is
 in its top fifth (Figure 1, p. 1961). His numbers (p. 1960): in good times the
 long claim's expected annual return was about 4% below the short claims', and in bad times about 5% above. The
-term premium is **countercyclical**: negative on average, positive in bad times.
+equity term premium is **countercyclical**: negative on average, positive in bad times.
 
 That pair is hard for any model with one priced risk (p. 1961). Suppose one shock is priced, at a price that is
 higher in bad times, and each strip has a fixed exposure to it. Every premium is the price times the exposure, and
@@ -297,24 +297,27 @@ month's dividend ten years out, not the market.
 Test it as Gormsen tests the data. Simulate 1,200 months (seed 1) and regress the one-year return of the 120-month strip minus the 12-month strip on the model's own $\Signal{dp_t}$, with Newey–West
 standard errors for the overlapping years. A positive slope $b_{\Delta R}$ is countercyclical.
 
-| Priced risks | Mean term premium, a year | Slope on the cycle (s.e.) |
+| Priced risks | Mean equity term premium, a year | Slope on the cycle (s.e.) |
 |---|---|---|
 | Both (Gormsen) | −0.66% | 0.156 (0.066) |
 | Dividend risk only | −2.18% | −0.063 (0.058) |
 | Discount-rate risk only | +2.11% | 0.156 (0.066) |
 
 Dividend risk alone gives the negative average and no cycle; discount-rate risk alone, the cycle with a positive
-average. Together they give both: the two-factor term premium averages −1.70% in good times and +3.48% in
+average. Together they give both: the two-factor equity term premium averages −1.70% in good times and +3.48% in
 bad times, the top fifth of $\Signal{dp_t}$. The fixed dividend-risk premium shifts the level and leaves the slope
 on $\Signal{dp_t}$ almost unchanged.
 
 ### Where the cycle slider sits in Shiller's history
 
-The slider spans three standard deviations of $x^D_t$ each side of $\bar x^D$, and the readout ranks the
-model's index $\Signal{d_t - p_t}$ in Shiller's monthly history since 1881. One limit: at $\bar x^D$ the model's
-index yields only 1.14% ($\Signal{d_t - p_t} = -4.47$), while Shiller's $\Signal{d_t - p_t}$ averages $-3.28$, a
-yield of 3.76%. So it ranks distances from the centre: the 42nd percentile at $\bar x^D$, and the 35th and 50th one
-standard deviation each side.
+The slider spans three standard deviations of $x^D_t$ each side of $\bar x^D$, and the readout places the model's
+index in Shiller's monthly history since 1881. The levels do not match. At $\bar x^D$ the model's index yields only
+1.14%, where $\Signal{d_t - p_t} = -4.47$. That is far below Shiller's average yield of 3.76%, where
+$\Signal{d_t - p_t} = -3.28$. So the readout compares moves, not levels. It ranks the model's $\Signal{d_t - p_t}$ less its value at $\bar x^D$ among
+Shiller's $\Signal{d_t - p_t}$ less its mean. The moves are signed: a fall in the dividend yield ranks low, a rise
+ranks high. A zero move is the 42nd percentile, not the 50th, because Shiller's history has a long low tail: since
+the late 1990s the yield has mostly stayed under 2%, which pulls the mean below the median, so only 42% of months
+sit at or below the mean. One standard deviation of $x^D_t$ each side gives the 35th and 50th percentiles.
 
 ## <span class="section-tag">Playground</span> Turn the cycle
 
@@ -336,10 +339,10 @@ discount rates rise. What should the bars do when you drag it to the left?</p>
 
 <Quiz
   client:visible
-  question="An index stands at 1,000. Its 12-month put and call at strike $K = 1{,}000$ cost 50 and 60, and $Ke^{-12r} = 960$. What are the next 12 months of dividends worth today?"
+  question="An index stands at 1,000. Its 12-month put and call at strike $K = 1{,}000$ cost 50 and 60, and $Ke^{-12\Rf{r^f}} = 960$. What are the next 12 months of dividends worth today?"
   options={["10", "30", "40", "90"]}
   answer={1}
-  explanation="$P^{D,(1:12)}_t = S_t + \mathrm{put}_t(K) - \mathrm{call}_t(K) - Ke^{-12r} = 1{,}000 + 50 - 60 - 960 = 30$. The options pay on the ex-dividend index, so the gap to the index itself is the dividends."
+  explanation="$P^{D,(1:12)}_t = S_t + \mathrm{put}_t(K) - \mathrm{call}_t(K) - Ke^{-12\Rf{r^f}} = 1{,}000 + 50 - 60 - 960 = 30$. The options pay on the ex-dividend index, so the gap to the index itself is the dividends."
 />
 
 <Quiz
@@ -372,7 +375,7 @@ discount rates rise. What should the bars do when you drag it to the left?</p>
 
 Part XIII in three lines:
 
-- **Entropy** ([Chapter 47](/empirical-finance-lbs/chapters/47-entropy-bounds/)): mean log excess returns put a
+- **Entropy** ([Chapter 47](/empirical-finance-lbs/chapters/47-entropy-bounds/), *Entropy bounds*): mean log excess returns put a
   floor under the SDF's entropy, most of it in the SDF's permanent part.
 - **Horizons** ([Chapter 48](/empirical-finance-lbs/chapters/48-horizon-dependence/), *Horizon dependence*): entropy per period across horizons ties the SDF's persistence to average
   yield spreads.
