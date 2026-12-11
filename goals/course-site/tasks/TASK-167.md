@@ -3,7 +3,7 @@ id: TASK-167
 title: Orchestrator reads Part XII and signs it off
 milestone: M-14
 state: approved
-depends_on: [TASK-164, TASK-165, TASK-166]
+depends_on: [TASK-164, TASK-165, TASK-166, TASK-179, TASK-180, TASK-181, TASK-182, TASK-183]
 delivery: pr
 kind: gate
 ---
