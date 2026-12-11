@@ -1,0 +1,324 @@
+---
+title: "Agency, benchmarking and indexing"
+part: 15
+chapter: 57
+difficulty: 2
+prerequisites: [7, 55]
+summary: "Managers judged against a benchmark buy its stocks whatever they cost, which raises their prices and lowers their expected returns; a regression discontinuity at the Russell 1000/2000 cut-off measures that price effect."
+---
+
+import BenchmarkDemand from '../../components/plots/BenchmarkDemand';
+import RDPlot from '../../components/plots/RDPlot';
+import Callout from '../../components/ui/Callout.astro';
+import { Quiz } from '../../components/ui/Quiz';
+
+<Callout type="note" title="What you need from Chapters 7 and 55">
+[Chapter 7](/empirical-finance-lbs/chapters/07-mean-variance-and-the-capm/) showed that a mean–variance investor
+holds the tangency portfolio, $\tfrac{1}{\gamma}\Sigma^{-1}\mu$, plus the safe asset, and that when everyone does
+this, expected excess returns line up with market betas: the CAPM.
+[Chapter 55](/empirical-finance-lbs/chapters/55-mutual-funds-in-equilibrium/) showed that money flows to managers
+whose returns beat a passive benchmark.
+</Callout>
+
+## <span class="section-tag">Hook</span> Why does a stock's price rise when it joins an index?
+
+When a stock is added to a famous index, its price tends to jump. Chang, Hong & Liskovich (2015, working paper pdf
+p. 3) sum up the studies of the S&P 500: an addition effect of about five to seven percent in the month after the
+announcement, much of it permanent. Yet the firm's profits and risk are the same as the day before.
+
+One answer is that index funds, and managers judged against the index, must now buy the stock, and that buying
+moves the price. Another is that the addition is news. A committee picks the S&P 500, and Chang, Hong & Liskovich
+note (pdf p. 3) that studies find additions come with better earnings forecasts.
+
+Here is the question this chapter answers. Do prices rise because benchmarked money must buy, and can we measure
+that effect without the news mixed in?
+
+We first build the answer from a model of a manager paid against a benchmark, then measure the price effect at the
+cut-off between two Russell indices. Russell's membership data are licensed, and this site does not have them. So
+every number below comes from a seeded simulation, and the paper's estimates are named as theirs.
+
+## <span class="section-tag">Intuition</span> A manager who fears falling behind
+
+Suppose you hand your savings to a manager. You cannot watch the manager work, and you do not know their skill. You
+only see returns. But a raw return mixes skill with luck: in a year when the whole market rises, almost every
+manager looks good. So you compare the manager with a benchmark, an index they could have bought passively. Beating
+it is what you pay for and, as Chapter 55 showed, what makes money flow in.
+
+This is the **agency problem** of delegated management: you cannot see what your agent does, so you judge an
+outcome. Tying pay to a benchmark filters out the market's luck. It also has a side effect. The risk that now matters
+to the manager is falling behind the benchmark, called **tracking error**, and holding the benchmark itself is the
+safe choice. So a benchmarked manager keeps a slice of every benchmark stock, whatever it costs.
+
+Now picture a market where part of the wealth is run by such managers. Benchmark stocks have extra buyers who do not
+ask about their price. The other investors must hold less of those stocks, so they need a smaller reward for holding
+them. A smaller reward on the same payoff means a higher price.
+
+The widget follows one stock in a market of ten identical stocks, in the benchmark (solid) and out of it (dashed),
+as the share of wealth run by benchmarked managers grows.
+
+<BenchmarkDemand client:visible />
+
+<p class="try-this"><strong>Try this:</strong> drag the share benchmarked to 0%. In or out, the stock costs
+\$102.53 and expects 5.33%: with no benchmarked money, the market is the CAPM market of Chapter 7. Back at 25%, the
+stock in the benchmark costs \$103.79 and expects 4.05%; out of it, \$103.39 and 4.46%. Being in the benchmark is
+worth +0.39% of price. The managers hold 61% of its shares when it is in, against 25% when it is out. Drag the share
+to 100%: the gap grows to +1.47%. Then set the weight to 50% at a share of 25%: the gap is +0.97%. At 10% it is
++0.19%.</p>
+
+Both prices rise with the share of benchmarked money, but the one in the benchmark rises faster. A stock outside the
+benchmark gains too, because it moves with the benchmark stocks and the others now bear less of their risk.
+
+<Callout type="key">Managers judged against a benchmark buy its stocks whatever their price. The more money is
+benchmarked, the higher the prices and the lower the expected returns of benchmark stocks, against otherwise
+identical stocks.</Callout>
+
+## <span class="section-tag">Formalisation</span> Benchmarked demand, prices and a regression discontinuity
+
+### The benchmarked manager's demand
+
+There are $N$ risky assets with expected excess returns $\mu$ and covariance matrix $\Sigma$ over one period. A
+manager puts $\theta_B$ dollars in each risky asset per dollar managed, and the rest in the safe asset. The benchmark
+has weights $w_B$, zero for assets outside it, and its excess return is $w_B'R^e$. The manager chooses $\theta_B$ to
+maximise
+
+$$
+\begin{aligned}
+&\mathbb{E}[\theta_B'R^e] \\
+&\quad - \frac{\gamma}{2}\operatorname{Var}\big((\theta_B - c_Bw_B)'R^e\big).
+\end{aligned}
+$$
+
+The tilt $c_B \ge 0$ says how much the benchmark matters. With $c_B = 0$, the manager is the plain mean–variance
+investor of Chapter 7. With $c_B = 1$, risk is the variance of the gap between the portfolio and the benchmark,
+the tracking error. We write $c_B$, not $c$, because $c_t$ is log consumption elsewhere in the course. We take this
+objective as given; deriving it from a pay contract is beyond this chapter.
+
+The variance of a portfolio $v'R^e$ is $v'\Sigma v$, so the objective is
+
+$$
+\theta_B'\mu - \frac{\gamma}{2}(\theta_B - c_Bw_B)'\Sigma(\theta_B - c_Bw_B).
+$$
+
+Its gradient with respect to $\theta_B$ is $\mu - \gamma\Sigma(\theta_B - c_Bw_B)$. Set it to zero, multiply by
+$\Sigma^{-1}/\gamma$ and move $c_Bw_B$ across:
+
+$$
+\theta_B = \underbrace{\tfrac{1}{\gamma}\Sigma^{-1}\mu}_{\text{mean–variance}} + \underbrace{c_Bw_B}_{\text{hedge}}.
+$$
+
+The second derivative, $-\gamma\Sigma$, is negative definite, so this is the maximum. The demand has two parts. The
+first is Chapter 7's tangency portfolio, scaled by risk aversion. The second is a **benchmark hedge**: $c_B$ dollars
+of the benchmark per dollar managed. The hedge does not depend on $\mu$ at all. If a benchmark stock's expected
+return falls, the first part holds less of it, but the hedge does not budge.
+
+### Market clearing with benchmarked money
+
+A share $\omega_B$ of all wealth is run by benchmarked managers. The rest is invested directly by mean–variance
+investors, who hold $\tfrac{1}{\gamma}\Sigma^{-1}\mu$. Everyone has the same $\gamma$. Per dollar of total wealth,
+total demand is
+
+$$
+\begin{aligned}
+&(1 - \omega_B)\tfrac{1}{\gamma}\Sigma^{-1}\mu + \omega_B\big(\tfrac{1}{\gamma}\Sigma^{-1}\mu + c_Bw_B\big) \\
+&\quad = \tfrac{1}{\gamma}\Sigma^{-1}\mu + c_B\omega_Bw_B.
+\end{aligned}
+$$
+
+Let $\theta_{\mathrm{mkt}}$ be the supply: the dollar value of each asset outstanding, per dollar of total wealth.
+Prices adjust until demand equals supply. Subtract the hedge and multiply by $\gamma\Sigma$:
+
+$$
+\mu = \gamma\Sigma\big(\theta_{\mathrm{mkt}} - c_B\omega_Bw_B\big).
+$$
+
+Row $i$ of $\Sigma v$ is the covariance of $R_i$ with the portfolio return $v'R$. With $R^B = w_B'R$, the return
+of the benchmark, row $i$ reads
+
+$$
+\begin{aligned}
+\mu_i &= \gamma\operatorname{Cov}(R_i, \theta_{\mathrm{mkt}}'R) \\
+&\quad - \gamma c_B\omega_B\operatorname{Cov}(R_i, R^B).
+\end{aligned}
+$$
+
+The first line is the CAPM: $\theta_{\mathrm{mkt}}'R$ is a multiple of the market return, so with $\omega_B = 0$
+expected excess returns are proportional to covariances with the market. The second line is new. The hedge takes
+$c_B\omega_Bw_B$ out of the supply that the mean–variance part of demand must absorb. Every asset that moves with
+the benchmark then needs a smaller premium. A member moves with the benchmark the most, because its own variance is
+part of $R^B$. Its payoff is unchanged, so a lower expected return means a higher price.
+
+$\mu$ and $\Sigma$ are moments at the equilibrium prices, so this is a condition the prices must meet, not yet a
+formula for them. The library solves it exactly for prices, and the widget uses that solution: at
+$\omega_B = 25\%$ the member expects 4.05% and the outsider 4.46%, against a safe rate of 1%.
+
+### Why index inclusion is hard to measure
+
+To test the model, compare stocks that join a benchmark with stocks that do not. With the S&P 500 that comparison
+is spoiled, because the committee's picks carry news. We need a case where membership changes but the firms on
+either side barely differ.
+
+The Russell indices give one (pdf pp. 4 and 8). On the last trading day of May, Russell ranks stocks by market
+capitalisation. Ranks 1 to 1000 form the Russell 1000; ranks 1001 to 3000 form the Russell 2000. The new lists take
+effect at the end of June and hold for a year. A stock ranked 1000 and a stock ranked 1001 are almost the same size,
+yet they land in different indices.
+
+Both indices are value-weighted. At rank 1000 a stock is among the smallest of the large-stock index; at rank 1001
+it is among the largest of the small-stock index. In our simulated universe, the stock at rank 1000 has 0.0090% of
+the Russell 1000 and the stock at rank 1001 has 0.0960% of the Russell 2000, 10.7 times as much. Chang, Hong & Liskovich report weights near 0.01% at rank 1000 and a ten- to
+fifteen-fold jump across the cut-off (pdf p. 11).
+
+**A back-of-the-envelope price effect.** Chang, Hong & Liskovich (pdf pp. 13–15) take about \$100 billion as the
+money tracking the Russell 2000, and \$1.4 billion as the typical size of a stock at the cut-off. A weight jump near
+0.1% means about \$100 million of index buying: 7% of the stock, if the price rose one for one. Demand is not that
+inelastic, so 7% is an upper bound. With our simulated jump of 0.087 percentage points, the same \$100
+billion buys \$87 million, 6.2% of a \$1.4 billion stock. Since 2007 Russell has used a band around the cut-off to
+limit switching (pdf pp. 8–9), which moves the cut-off away from 1000; our simulation keeps the strict cut-off.
+
+### The jump at the cut-off
+
+The widget shows a seeded sample built like the paper's addition design: last year's Russell 1000 stocks, ranked
+again at the end of May. The simulation plants the paper's June effect of 5% and first stage of 0.785, so our
+numbers match theirs by construction; the point is to watch the estimator work. Each dot is the mean June return of
+the stocks in ten ranks.
+
+<RDPlot client:visible />
+
+<p class="try-this"><strong>Try this:</strong> look at the two fitted lines at the cut-off. They jump by 4.7%. The
+bottom panel shows why that jump is smaller than the 5% planted: the share of stocks in the Russell 2000 jumps from
+0.09 to 0.92, not from 0 to 1. Switch the design to "Sharp" and back to "Fuzzy" to see the two estimates.</p>
+
+Write $\mathit{rank}_{it}$ for stock $i$'s end-of-May rank in year $t$ (1 the largest), $\mathit{cut} = 1000$ for
+the cut-off, and $R_{it}$ for its June return. Stocks with $\mathit{rank}_{it} > \mathit{cut}$ are on the right:
+smaller, and headed for the Russell 2000. The **regression discontinuity** (RD) effect is the gap between the two
+limits of the mean return at the cut-off:
+
+$$
+\begin{aligned}
+\tau_{\mathrm{RD}} &= \lim_{\mathit{rank} \downarrow \mathit{cut}}\mathbb{E}[R_{it} \mid \mathit{rank}_{it}] \\
+&\quad - \lim_{\mathit{rank} \uparrow \mathit{cut}}\mathbb{E}[R_{it} \mid \mathit{rank}_{it}].
+\end{aligned}
+$$
+
+The idea needs one assumption: firms cannot place themselves precisely on one side of the cut-off. Then stocks just
+left and just right of it are alike on average, and the only thing that jumps there is membership. This is the
+**sharp** design, where crossing the cut-off decides membership.
+
+**Fuzzy.** In practice crossing does not decide it. Chang, Hong & Liskovich rebuild the ranks from public prices and
+shares, which differ a little from Russell's own numbers (pdf p. 17), so some stocks just right of the cut-off stay
+out and some just left of it get in. The probability of membership jumps by less than one. That jump is the
+**first stage**. Let $\mathit{member}_{it}$ be 1 if the stock is in the Russell 2000 after June. If crossing raises
+the chance of membership by the first stage, and membership raises every stock's return by $\tau_{\mathrm{RD}}$,
+then the return jumps by their product. So divide:
+
+$$
+\tau_{\mathrm{RD}} = \frac{\text{jump in }\mathbb{E}[R_{it} \mid \mathit{rank}_{it}]}{\text{jump in }\mathbb{E}[\mathit{member}_{it} \mid \mathit{rank}_{it}]}.
+$$
+
+**Estimation.** Keep the stocks within $\mathit{bw}$ ranks of the cut-off, the **bandwidth**. On each side
+separately, regress the return on a polynomial of order $\mathrm{p}$ in the distance to the cut-off:
+
+$$
+\begin{aligned}
+R_{it} &= a + b_1(\mathit{rank}_{it} - \mathit{cut}) \\
+&\quad + b_2(\mathit{rank}_{it} - \mathit{cut})^2 + \varepsilon_{it},
+\end{aligned}
+$$
+
+with $b_2 = 0$ for the linear fit ($\mathrm{p} = 1$). At the cut-off the distance is zero, so each side's limit is
+its intercept $\hat a$, and the sharp estimate is $\hat a$ on the right minus $\hat a$ on the left. The same two
+regressions with $\mathit{member}_{it}$ in place of $R_{it}$ give the first stage, and the fuzzy estimate is the
+ratio. It equals two-stage least squares with the side of the cut-off as the instrument, which is how the paper
+estimates it (pdf pp. 17–18). The two sides are separate samples, so the variance of the gap is the sum of the two
+variances, each a White variance from
+[Chapter 3](/empirical-finance-lbs/chapters/03-regression-and-standard-errors/). In the simulation, returns are
+independent across stocks and years. In real data, stocks in one June share shocks, and standard errors that ignore
+this are too small.
+
+On seed 7, with $\mathit{bw} = 100$ and $\mathrm{p} = 1$, the window holds 1,042 stock-years. The first stage is
+0.826. The sharp estimate, the jump in returns, is 4.7% (standard error 1.5%). The fuzzy estimate is 5.7%
+(standard error 1.8%), against the 5% planted. Chang, Hong & Liskovich, on 1,057 stock-years from 1996 to 2012,
+find a first stage of 0.785 (Table 3, pdf p. 47) and a June addition effect of 5% with a $t$-statistic of 2.65 at
+the same bandwidth and order (Table 4, pdf p. 48; text pdf p. 21). For stocks that leave the Russell 2000 they find a
+deletion effect of 5.4% (pdf p. 22).
+
+### Bandwidth: bias against noise
+
+A narrow window keeps only stocks that are truly alike, but few of them, so the estimate is noisy. A wide window
+has more stocks, but if the true curve bends far from the cut-off, a straight line misses the limit: bias.
+
+Across seeds 1 to 100, the linear fuzzy estimate averages 5.1% at a bandwidth of 50, 5.0% at 100 and 5.1% at 300.
+Its standard deviation across seeds falls from 2.6% to 2.0% to 1.2%. The averages do not move because our true
+curve is a straight line, so the simulation shows only the noise side of the trade-off. A quadratic fit can follow
+a bend, but it pays in noise: at a bandwidth of 100 its standard deviation across seeds is 2.8%. Real data do bend.
+The paper's linear estimates are 0.11 at a bandwidth of 50, 0.05 at 100, 0.022 at 200 and 0.009 at 300 (Table 4,
+pdf p. 48), and the paper picks 100 with a rule of thumb (pdf p. 18).
+
+### The May placebo
+
+Membership is decided at the end of May, so May returns cannot respond to it. A jump in May would mean that the
+two sides differ for some other reason. This check is a **placebo**: the same test where the effect must be zero.
+On seed 7, the fuzzy May estimate is 0.1% (standard error 1.9%). Chang, Hong & Liskovich find no May effect either
+(pdf p. 21).
+
+## <span class="section-tag">Playground</span> Bandwidth, order and placebo
+
+This copy opens with a bandwidth of 300 ranks, the whole simulated window.
+
+<RDPlot client:visible initialBandwidth={300} />
+
+<p class="try-this"><strong>Try this:</strong> with all 3,134 stock-years, the fuzzy estimate is 6.3% (standard
+error 1.1%). Drag the bandwidth down to 50: 503 stock-years remain, the estimate is 7.7%, and the standard error
+rises to 2.8%. Go back to 300 and switch to "Quadratic": 5.8% (1.6%). Now pick "May (placebo)": the jump is gone.</p>
+
+<p class="try-this"><strong>Try this too:</strong> press "New seed" a few times at a bandwidth of 100. The estimate
+moves by about two points from seed to seed, as the 2.0% spread above says.</p>
+
+## <span class="section-tag">Check yourself</span> Three questions
+
+<Quiz
+  client:visible
+  question="A benchmarked manager holds $\theta_B = \tfrac{1}{\gamma}\Sigma^{-1}\mu + c_Bw_B$. Which part of the holding does not respond when a benchmark stock's expected return $\mu_i$ falls?"
+  options={["The hedge $c_Bw_B$", "The mean–variance part $\\tfrac{1}{\\gamma}\\Sigma^{-1}\\mu$", "Both parts", "Neither part"]}
+  answer={0}
+  explanation="The hedge depends only on the tilt $c_B$ and the benchmark weights, not on $\mu$. So part of the demand for benchmark stocks ignores their expected return."
+/>
+
+<Quiz
+  client:visible
+  question="At the cut-off, June returns jump by 4.7% and the share of stocks in the Russell 2000 jumps by 0.826. What is the fuzzy RD estimate of the effect of membership, $\tau_{\mathrm{RD}}$?"
+  options={["About 3.9%", "4.7%", "About 5.7%", "0.83%"]}
+  answer={2}
+  explanation="Divide the jump in returns by the first stage: $4.7\% / 0.826 \approx 5.7\%$. Only a share 0.826 of the crossing changes membership, so the return jump understates the effect of membership."
+/>
+
+<Quiz
+  client:visible
+  question="Your RD estimate finds a large, clearly non-zero jump in May returns at the cut-off. What does that suggest?"
+  options={["The June effect is even larger", "The stocks on the two sides differ for some reason other than membership", "The bandwidth is too wide", "The first stage is too strong"]}
+  answer={1}
+  explanation="Membership is decided at the end of May, so May returns cannot respond to it. A May jump means the sides were not alike to begin with, so the June jump may not be an effect of membership."
+/>
+
+## <span class="section-tag">Recap & next up</span> What to remember
+
+- Pay tied to a benchmark filters out luck, but makes tracking error the risk the manager fears.
+- The benchmarked manager holds $\theta_B = \tfrac{1}{\gamma}\Sigma^{-1}\mu + c_Bw_B$: Chapter 7's tangency portfolio
+  plus a hedge that ignores expected returns.
+- Market clearing gives $\mu_i = \gamma\operatorname{Cov}(R_i, \theta_{\mathrm{mkt}}'R) - \gamma c_B\omega_B\operatorname{Cov}(R_i, R^B)$:
+  benchmarked money lowers the expected returns, and raises the prices, of benchmark stocks.
+- At the Russell 1000/2000 cut-off, index weights jump about tenfold between stocks of nearly the same size. The
+  fuzzy RD effect is the jump in returns over the jump in membership; a May placebo checks the design.
+- Bandwidth trades noise against bias. Chang, Hong & Liskovich estimate about 5% for additions and 5.4% for
+  deletions, with a first stage of 0.785.
+
+**Part XV in one breath.** Chapter 55 showed that competition among investors pushes a fund's expected net return
+to zero, so skill earns a large fund, not high returns. *Measuring skill* asks how to see skill in data
+when net alpha is zero by design. This chapter showed that the benchmarks used to judge managers feed back into
+prices.
+
+**Next up:** Part XVI opens with *Intermediary asset pricing*, which prices assets with the wealth of the financial
+firms that trade them, not that of households.
+
+### Further reading
+
+- Chang, Hong & Liskovich (2015)
