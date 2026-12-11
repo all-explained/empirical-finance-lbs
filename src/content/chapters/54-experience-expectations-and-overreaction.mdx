@@ -1,0 +1,395 @@
+---
+title: "Experience, expectations and overreaction"
+part: 14
+chapter: 54
+difficulty: 2
+prerequisites: [3, 50]
+summary: "People weigh the returns they lived through, so cohorts expect different things; forecast errors regressed on forecast revisions show whether forecasters over- or under-react, and diagnostic expectations explain why each forecaster can over-react while the consensus under-reacts."
+---
+
+import ExperienceWeights from '../../components/plots/ExperienceWeights';
+import ForecastErrorRegression from '../../components/plots/ForecastErrorRegression';
+import Callout from '../../components/ui/Callout.astro';
+import { Quiz } from '../../components/ui/Quiz';
+
+<Callout type="note" title="What you need from Chapters 3, 4 and 50">
+[Chapter 3](/empirical-finance-lbs/chapters/03-regression-and-standard-errors/) fits a line by OLS and attaches a
+standard error to its slope. [Chapter 4](/empirical-finance-lbs/chapters/04-autocorrelation-and-newey-west/) fixes
+that standard error when neighbouring errors are correlated. [Chapter 50](/empirical-finance-lbs/chapters/50-bayes-updating-and-priors/)
+builds the Kalman filter: a learner who adds a share $\mathcal{K}$ of each surprise to the estimate.
+</Callout>
+
+## <span class="section-tag">Hook</span> Two investors, one market, two different histories
+
+It is 1982. Two people look at the same stock market. One was born in 1957 and is 25. The other was born in 1907
+and is 75. Suppose each one judges the market by the
+years they lived through, and weighs recent years more.
+
+On Shiller's data, with the weights that Malmendier & Nagel (2011) estimate, the 25-year-old has *experienced* a
+real return of 0.43% a year: the 1970s were most of their adult life. The 75-year-old has experienced 5.96% a year,
+since the 1920s and the post-war boom still count. Now move to 2000. The 25-year-old, born in 1975, has
+experienced 15.46% a year, the boom of the 1990s; the 75-year-old, born in 1925, has experienced 10.07%. The
+average real return over the whole sample, 1881 to 2022, is 7.77% a year.
+
+So here is the question. **If everyone sees the same prices, why would people of different ages expect different
+returns, and does anyone's forecast react to news the way a rational forecast should?**
+
+## <span class="section-tag">Intuition</span> Weights on the past, and errors that follow revisions
+
+Start with the weights. Malmendier & Nagel average the annual returns since a person's birth with weights whose
+shape one number sets, $\lambda_{\text{MN}}$. The widget opens on a 50-year-old
+at their estimate, $\lambda_{\text{MN}} = 1.466$. The dashed line weighs every year equally.
+
+<ExperienceWeights client:visible />
+
+<p class="try-this"><strong>Try this:</strong> the latest year gets 4.91% of the weight and the last ten years
+together 42.7%. Drag the age to 25: the latest year now gets 9.77%, because a young person has fewer years to
+spread the weight over. Back at 50, drag $\lambda_{\text{MN}}$ to 0: every year gets 2.04%, the flat dashed line.
+Drag it to 3: the latest year gets 7.84%.</p>
+
+The second idea concerns professional forecasters. Each quarter they forecast an interest rate three quarters
+ahead, and next quarter they revise that forecast. A rational forecast already uses everything you know, so its
+later error should not depend on how you just revised it. If forecasters **under-react**, a revision up is too
+small and the rate ends up higher still: errors line up with revisions, a positive slope. If they **over-react**,
+a revision up goes too far and the error is negative: a negative slope.
+
+<ForecastErrorRegression client:visible />
+
+<p class="try-this"><strong>Try this:</strong> the widget opens on 25 seeded forecasters with a bias that makes
+each one over-react. Their average, the consensus, has a slope of 1.164: it *under*-reacts. Pick "Individual": the
+pooled slope is −0.239, over-reaction. Same people, opposite verdicts.</p>
+
+<Callout type="key">Experience weights make people of different ages extrapolate different histories. The
+regression of forecast errors on forecast revisions tests whether forecasts react too little (slope above 0) or
+too much (below 0), and the answer can differ between each forecaster and their average.</Callout>
+
+## <span class="section-tag">Formalisation</span> Weights, the error-on-revision regression, and a biased filter
+
+### Experience weights
+
+Let $\Ret{R_{t-k}}$ be the real return of the stock market in calendar year $t - k$, and let person $i$ be
+$\text{age}_{it}$ years old in year $t$. Malmendier & Nagel (2011, eq. 1, working paper pdf p. 13) weight the
+return of $k$ years ago by
+
+$$
+\begin{aligned}
+\omega_{it}(k) &= \frac{(\text{age}_{it} - k)^{\lambda_{\text{MN}}}}
+{\sum_{j=1}^{\text{age}_{it}-1}(\text{age}_{it} - j)^{\lambda_{\text{MN}}}}, \\
+k &= 1, \dots, \text{age}_{it} - 1 .
+\end{aligned}
+$$
+
+Their paper divides each term by $\text{age}_{it}^{\lambda_{\text{MN}}}$ first; that factor is the same in the
+numerator and in every term of the sum, so it cancels. The weights sum to one. The **experienced return** is the
+weighted mean of the returns lived through, the current year excluded:
+
+$$
+\Ret{\bar R^\omega_{it}} = \sum_{k=1}^{\text{age}_{it}-1}\omega_{it}(k)\,\Ret{R_{t-k}}.
+$$
+
+The shape follows from the term $(\text{age}_{it} - k)^{\lambda_{\text{MN}}}$ (pdf p. 14):
+
+- $\lambda_{\text{MN}} = 0$: every term is 1, so the weights are equal and $\Ret{\bar R^\omega_{it}}$ is the plain
+  average since birth.
+- $\lambda_{\text{MN}} = 1$: the weights fall in a straight line, from $\text{age}_{it} - 1$ at lag 1 to 1 at the
+  year after birth.
+- $\lambda_{\text{MN}} > 1$: they fall faster at first, a convex curve; between 0 and 1, slower, a concave one.
+- $\lambda_{\text{MN}} < 0$: the years near birth weigh the most.
+
+Malmendier & Nagel estimate $\lambda_{\text{MN}} = 1.466$ (s.e. 0.303) from how willing households in the Survey of
+Consumer Finances say they are to take financial risk (pdf p. 20). Their numbers, not ours. Recent years count
+most, yet years from long ago keep some weight: at 50, the first 25 years of life still get 19.5% of the weight
+together. Compare the Kalman filter of Chapter 50, whose weights $\mathcal{K}(1 - \mathcal{K})^j$ fall at the
+same rate for everyone. Here the weights depend on age: for a 75-year-old the latest year gets 3.28%, for a
+25-year-old 9.77%.
+
+We compute $\Ret{R_{t-k}}$ from Shiller's monthly file, January to January, with the year's dividends and
+deflated by the CPI: 142 annual returns, 1881 to 2022. At $\lambda_{\text{MN}} = 1.466$, the
+gap between the cohorts aged 25 and 75 is widest in 1975, when the young had experienced 6.22 points a year less
+than the old.
+
+### What surveys of expectations show
+
+Adam & Nagel (2023) review the survey evidence; here is what they report, as theirs. In the UBS/Gallup survey of retail investors, expected stock returns over the next
+year are higher for investors whose own portfolios did well, and, at the level of birth cohorts, they rise with
+the experience-weighted returns of Malmendier & Nagel (working paper pdf pp. 17–18). The average expectation
+also rises after a year of high returns and when the price–dividend ratio is high (pdf p. 18). Individual
+investors' expected returns therefore fail to be countercyclical, the opposite of what the predictive regressions
+of Part II imply, so their forecast errors are predictable (pdf p. 19). Those surveys are not in this course.
+
+### The error-on-revision regression
+
+Let $y_t$ be a rate in percent in quarter $t$, and let $\hat y^i_{t+h\mid t}$ be forecaster $i$'s forecast of
+$y_{t+h}$ made in quarter $t$. The **consensus** $\hat y_{t+h\mid t}$ averages the forecasters of quarter $t$. The
+**revision** is how much the forecast of the same quarter $t + h$ moved since last quarter:
+
+$$
+\mathit{FR}_{t,h} = \hat y_{t+h\mid t} - \hat y_{t+h\mid t-1}.
+$$
+
+The regression of Coibion & Gorodnichenko (2015), as Bordalo et al. (2020, eq. 1, working paper pdf p. 13) write
+it, is
+
+$$
+\begin{aligned}
+y_{t+h} - \hat y_{t+h\mid t} &= a + \Model{b}\,\mathit{FR}_{t,h} \\
+&\quad + e_{t,t+h},
+\end{aligned}
+$$
+
+and the same with $\hat y^i$, $\mathit{FR}^i_{t,h}$, $a^p$ and $b^p$ pooled over forecasters (eq. 2, pdf p. 15).
+
+**Why a rational forecast gives $b = 0$.** Write $\mathbb{E}_t$ for the expectation given everything the forecaster
+knows at $t$. A rational forecast is $\hat y_{t+h\mid t} = \mathbb{E}_t[y_{t+h}]$. Last quarter's forecast is known at
+$t$, so the revision is known at $t$ too. Then
+
+$$
+\begin{aligned}
+&\mathbb{E}_t\big[(y_{t+h} - \hat y_{t+h\mid t})\,\mathit{FR}_{t,h}\big] \\
+&\quad = \mathit{FR}_{t,h}\,\big(\mathbb{E}_t[y_{t+h}] - \hat y_{t+h\mid t}\big) \\
+&\quad = 0 .
+\end{aligned}
+$$
+
+Average over $t$: the error is uncorrelated with the revision, so the population slope is zero.
+
+**Why the sign tells over from under.** Suppose good news arrives and $\mathit{FR}_{t,h} > 0$. If the forecast
+moved too little, the rate tends to beat it, so the error is positive: $b > 0$ is **under-reaction**. If it moved
+too far, the rate tends to fall short, so the error is negative: $b < 0$ is **over-reaction** (pdf p. 13).
+
+**Standard errors.** Forecasts three quarters ahead overlap: the errors of quarters $t$ and $t + 1$ share the shocks
+of $t + 2$ and $t + 3$, the moving-average error of Chapter 4. The consensus regression uses Newey–West errors
+with $\max(h, \lfloor 4(T/100)^{2/9}\rfloor)$ lags, 4 lags for 133 quarters. The pooled regression clusters by
+forecaster and by quarter: it lets the errors of one forecaster correlate across quarters, and the errors of one
+quarter correlate across forecasters (pdf p. 15).
+
+### The SPF on our data
+
+The Survey of Professional Forecasters asks each panelist every quarter for the average rate of this quarter and
+the next four. We take $h = 3$, as Bordalo et al. do, and the actual rate is the mean of the quarter's three
+monthly averages. On their window of survey quarters, which ends in 2014:Q4:
+
+| Rate, level | Ours: slope (s.e., $p$) | **Theirs**, Table 3 | Ours: $N$ |
+|---|---|---|---|
+| 3-month, consensus | 0.711 (0.173, 0.000) | **0.71 (0.26, 0.01)** | 133 quarters |
+| 3-month, individual | 0.244 (0.094, 0.009) | **0.24 (0.09, 0.01)** | 3,407 |
+| 10-year, consensus | −0.010 (0.190, 0.959) | **−0.01 (0.28, 0.97)** | 91 quarters |
+| 10-year, individual | −0.183 (0.098, 0.062) | **−0.18 (0.10, 0.06)** | 2,624 |
+
+The bold columns are Bordalo et al.'s (2020, Table 3, pdf p. 15). Our slopes match theirs to two decimals. Our
+consensus standard errors are smaller: we use a fixed lag rule where they choose the lags from the data
+(pdf p. 14), and our files are newer vintages. For the 3-month rate both slopes are
+positive and significant at 5%: under-reaction, even for single forecasters. For the 10-year rate the consensus
+slope is zero and the individual slope is negative, but not significant at 5%. On all survey quarters to
+2025:Q4 the 3-month slopes are 0.896 (s.e. 0.199) and 0.385 (0.099), the 10-year slopes 0.175 (0.145) and
+−0.080 (0.083). What both rates share is the ordering: **the consensus slope is above the individual one.** In
+all 20 series of their Table 3, macroeconomic and financial, it is the same (theirs).
+
+### Diagnostic expectations
+
+Bordalo et al. explain the ordering with a model (pdf pp. 20–24). A hidden state follows an AR(1), and forecaster
+$i$ sees only a private noisy copy of it:
+
+$$
+\begin{aligned}
+y_t &= \phi\,y_{t-1} + u_t, & u_t &\sim N(0, \sigma_u^2), \\
+\tilde y^i_t &= y_t + \varepsilon^i_t, & \varepsilon^i_t &\sim N(0, \sigma_\varepsilon^2),
+\end{aligned}
+$$
+
+with the noise independent across forecasters and quarters. A rational forecaster runs the Kalman filter of
+Chapter 50, with the signal in place of the return. In the steady state the gain is fixed at
+$\mathcal{K} = \bar V/(\bar V + \sigma_\varepsilon^2)$:
+
+$$
+\begin{aligned}
+\hat y^i_{t\mid t-1} &= \phi\,\hat y^i_{t-1\mid t-1}, \\
+\hat y^i_{t\mid t} &= \hat y^i_{t\mid t-1} + \mathcal{K}\,(\tilde y^i_t - \hat y^i_{t\mid t-1}).
+\end{aligned}
+$$
+
+A **diagnostic** forecaster overweights what the news has made more likely. Bordalo et al. show that the
+distorted belief is normal, with the same variance and a mean that moves $1 + \theta_{\text{DE}}$ times as far
+(Proposition 1, eq. 8, pdf p. 22):
+
+$$
+\begin{aligned}
+\hat y^{i,\text{DE}}_{t\mid t} &= \hat y^i_{t\mid t-1} \\
+&\quad + (1 + \theta_{\text{DE}})\,\mathcal{K}\,(\tilde y^i_t - \hat y^i_{t\mid t-1}),
+\end{aligned}
+$$
+
+and the forecast is $\hat y^i_{t+h\mid t} = \phi^h\hat y^{i,\text{DE}}_{t\mid t}$. With $\theta_{\text{DE}} = 0$
+the forecaster is rational.
+
+**Each forecaster over-reacts.** Call $\tilde y^i_t - \hat y^i_{t\mid t-1}$ the forecaster's *surprise* in
+quarter $t$. The diagnostic nowcast is the rational one plus $\theta_{\text{DE}}\mathcal{K}$ times the surprise.
+Last quarter's forecast of $y_{t+h}$ is $\phi^{h+1}\hat y^{i,\text{DE}}_{t-1\mid t-1}$, and
+$\phi\,\hat y^i_{t-1\mid t-1} = \hat y^i_{t\mid t-1}$, so
+
+$$
+\begin{aligned}
+\phi^{h+1}\hat y^{i,\text{DE}}_{t-1\mid t-1} &= \phi^h\hat y^i_{t\mid t-1} \\
+&\quad + \phi^{h+1}\theta_{\text{DE}}\mathcal{K} \\
+&\qquad \times(\tilde y^i_{t-1} - \hat y^i_{t-1\mid t-2}).
+\end{aligned}
+$$
+
+Subtract it from $\phi^h\hat y^{i,\text{DE}}_{t\mid t}$ for the revision, and split the error into its rational
+part and the extra move:
+
+$$
+\begin{aligned}
+\mathit{FR}^i_{t,h} &= \phi^h\mathcal{K}(1 + \theta_{\text{DE}}) \\
+&\qquad \times(\tilde y^i_t - \hat y^i_{t\mid t-1}) \\
+&\quad - \phi^{h+1}\mathcal{K}\theta_{\text{DE}} \\
+&\qquad \times(\tilde y^i_{t-1} - \hat y^i_{t-1\mid t-2}), \\
+y_{t+h} - \hat y^i_{t+h\mid t} &= \big(y_{t+h} - \phi^h\hat y^i_{t\mid t}\big) \\
+&\quad - \phi^h\theta_{\text{DE}}\mathcal{K} \\
+&\qquad \times(\tilde y^i_t - \hat y^i_{t\mid t-1}).
+\end{aligned}
+$$
+
+The bracket is the rational error, uncorrelated with anything the forecaster knows, both surprises included. The
+surprises of a steady-state Kalman filter are uncorrelated over time and share one variance. So in the covariance
+only this quarter's surprise meets itself, and the covariance is $-\phi^{2h}\theta_{\text{DE}}(1 + \theta_{\text{DE}})\mathcal{K}^2$
+times the surprise's variance, while the variance of the revision is $\phi^{2h}\mathcal{K}^2((1 + \theta_{\text{DE}})^2 + \phi^2\theta_{\text{DE}}^2)$
+times the same variance. Their ratio is
+
+$$
+\begin{aligned}
+b^p &= \frac{-\theta_{\text{DE}}(1 + \theta_{\text{DE}})}{(1 + \theta_{\text{DE}})^2 + \theta_{\text{DE}}^2\phi^2},
+\end{aligned}
+$$
+
+Bordalo et al.'s eq. (11), pdf p. 24. It is negative whenever $\theta_{\text{DE}} > 0$, and the horizon cancels.
+
+**The consensus under-reacts.** Take many forecasters and $\theta_{\text{DE}} = 0$ first. Each private noise averages
+away, so the consensus updates on the true state, but only by the share $\mathcal{K}$:
+$\hat y_{t\mid t} = \hat y_{t\mid t-1} + \mathcal{K}(y_t - \hat y_{t\mid t-1})$. Then
+
+$$
+\begin{aligned}
+\mathit{FR}_{t,h} &= \phi^h\mathcal{K}\,(y_t - \hat y_{t\mid t-1}), \\
+y_{t+h} - \hat y_{t+h\mid t} &= \phi^h(1 - \mathcal{K})(y_t - \hat y_{t\mid t-1}) \\
+&\quad + \textstyle\sum_{j=1}^{h}\phi^{h-j}u_{t+j}.
+\end{aligned}
+$$
+
+The shocks after $t$ are uncorrelated with the revision, so $b = (1 - \mathcal{K})/\mathcal{K} = \sigma_\varepsilon^2/\bar V > 0$.
+Each forecaster rightly discounts a noisy signal, but the average signal is not noisy, so the consensus moves too
+little. With $\theta_{\text{DE}} > 0$, Proposition 2 (eq. 10, pdf p. 23) gives
+$b$ as $\sigma_\varepsilon^2/\bar V - \theta_{\text{DE}}$ times a positive number. The consensus under-reacts as long as
+$\theta_{\text{DE}} < \sigma_\varepsilon^2/\bar V$: noisy private signals hold back more than the bias pushes.
+
+<details>
+<summary>The consensus slope in full</summary>
+
+With a continuum of forecasters, the proof of Proposition 2 (Appendix A, pdf pp. 49–50) gives, with a
+denominator that is always positive,
+
+$$
+\begin{aligned}
+b &= \Big(\frac{1 - \mathcal{K}}{\mathcal{K}} - \theta_{\text{DE}}\Big) \\
+&\quad\times\big(1 + \theta_{\text{DE}} - \theta_{\text{DE}}\phi^2(1 - \mathcal{K})\big) \\
+&\quad\big/\big((1 + \theta_{\text{DE}})^2 + \theta_{\text{DE}}^2\phi^2 \\
+&\qquad - 2\theta_{\text{DE}}(1 + \theta_{\text{DE}})\phi^2(1 - \mathcal{K})\big).
+\end{aligned}
+$$
+
+With a finite panel, the mean noise, of variance $\sigma_\varepsilon^2$ divided by the number of forecasters, does
+not average away, and it pulls $b$ down toward $b^p$. The widget's "Model" row uses that finite-panel slope, from
+`src/lib/finance/expectations.ts`.
+
+</details>
+
+**Numbers.** Bordalo et al. estimate, for the 10-year rate, $\theta_{\text{DE}} = 0.59$ and
+$\sigma_\varepsilon/\sigma_u = 2.91$ (Table 8, pdf p. 38; theirs). With our AR(1) fit of the 10-year rate,
+$\phi = 0.967$ and $\sigma_u = 0.3818$ points a quarter, the gain is $\mathcal{K} = 0.271$, so
+$\sigma_\varepsilon^2/\bar V = 2.694$, well above 0.59. The model's consensus slope is 1.587 with many
+forecasters and 1.001 with 25, and its individual slope is −0.329. The model gets the ordering of the data, not the
+sizes: the data's consensus slope is −0.010. For the 3-month rate their Table 8 uses an AR(2), which we do not
+build; on our AR(1) their $\theta_{\text{DE}} = 0.18$ gives an individual slope of −0.149, where the data say
++0.244.
+
+## <span class="section-tag">Playground</span> Cohorts and forecasters
+
+This copy opens on the cohorts of 1982, with the 25-year-old picked. The solid line is each cohort's experienced return at the chosen
+$\lambda_{\text{MN}}$; the dashed line, the plain average since birth.
+
+<ExperienceWeights client:visible initialView="cohorts" initialAge={25} />
+
+<p class="try-this"><strong>Try this:</strong> the picked cohort, born in 1957, is the 25-year-old of the hook:
+0.43% a year. Point at older cohorts to see their higher numbers. Now drag the year to 2000: the line tilts the other way, and the young are the optimists. Drag
+$\lambda_{\text{MN}}$ to 0: the 1957 cohort's return in 1982 rises to 4.16%, the dashed line, because equal
+weights spread the weight beyond the 1970s.</p>
+
+This copy opens on the SPF data: individual forecasts of the 10-year rate.
+
+<ForecastErrorRegression client:visible initialSource="spf" initialLevel="individual" />
+
+<p class="try-this"><strong>Try this:</strong> switch between "Consensus" and "Individual" for both rates and check
+the table above. Then pick "Seeded forecasters", "Individual", and set $\theta_{\text{DE}}$ to 0. The model's
+slope is 0, yet this panel gives 0.265 with $p = 0.027$. In 80 seeded panels of rational forecasters the clustered
+test rejects a zero slope at 5% in 31: clustering by forecaster and by quarter ignores the shocks that different
+forecasters share in neighbouring quarters, so treat a pooled $p$-value as too small. Last, at
+$\theta_{\text{DE}} = 0.59$, drag the signal noise to 0.50: the model's consensus slope turns negative, −0.230.</p>
+
+## <span class="section-tag">Check yourself</span> Three questions
+
+<Quiz
+  client:visible
+  question="Malmendier & Nagel weight the return of $k$ years ago by $\omega_{it}(k) \propto (\text{age}_{it} - k)^{\lambda_{\text{MN}}}$. What does $\lambda_{\text{MN}} = 0$ give?"
+  options={["Only the latest year counts", "Every year since birth counts equally", "The years near birth count the most", "Every year since 1881 counts equally"]}
+  answer={1}
+  explanation="At $\lambda_{\text{MN}} = 0$ every term $(\text{age}_{it} - k)^0$ is 1, so each of the $\text{age}_{it} - 1$ years gets the same weight, and $\bar R^\omega_{it}$ is the plain average since birth. It still covers only the years the person lived through."
+/>
+
+<Quiz
+  client:visible
+  question="A forecaster revises the forecast of a rate up, $\mathit{FR}^i_{t,h} > 0$, and over many quarters such upward revisions are followed by negative errors $y_{t+h} - \hat y^i_{t+h\mid t}$. What is the sign of $b^p$, and what does it mean?"
+  options={["$b^p > 0$: under-reaction", "$b^p < 0$: over-reaction", "$b^p = 0$: rational", "$b^p < 0$: under-reaction"]}
+  answer={1}
+  explanation="Positive revisions with negative errors give a negative slope. The forecast moved up too far, and the rate fell short of it: over-reaction. A rational forecast would leave errors uncorrelated with revisions, $b^p = 0$."
+/>
+
+<Quiz
+  client:visible
+  question="Every forecaster is rational, $\theta_{\text{DE}} = 0$, and sees a private noisy signal with steady-state gain $\mathcal{K} = 0.25$. With many forecasters, what is the consensus slope $b$?"
+  options={["0", "0.25", "1", "3"]}
+  answer={3}
+  explanation="The private noise averages away, but each forecaster moves only a share $\mathcal{K}$ toward the signal, so the consensus moves only $\mathcal{K}$ of the way toward the true state. Then $b = (1 - \mathcal{K})/\mathcal{K} = 0.75/0.25 = 3$: under-reaction, from rational people."
+/>
+
+## <span class="section-tag">Recap & next up</span> What to remember
+
+- Malmendier & Nagel weight the returns a person lived through by $\omega_{it}(k) \propto
+  (\text{age}_{it} - k)^{\lambda_{\text{MN}}}$; at their $\lambda_{\text{MN}} = 1.466$ recent years count most and
+  the young weight them most.
+- On Shiller's data, the young of 1982 had experienced 0.43% a year, the young of 2000 15.46%.
+- In the regression of forecast errors on revisions, a rational forecast gives $b = 0$; $b > 0$ is
+  under-reaction and $b < 0$ over-reaction.
+- On the SPF to 2014, our slopes match Bordalo et al.'s Table 3. The consensus slope exceeds the individual slope
+  for both rates, though only the 3-month slopes are significant at 5%.
+- Diagnostic expectations move each forecaster $1 + \theta_{\text{DE}}$ times as far as the Kalman filter, so
+  $b^p < 0$; noisy private signals still leave the consensus under-reacting while
+  $\theta_{\text{DE}} < \sigma_\varepsilon^2/\bar V$.
+
+Part XIV in three lines:
+
+- **Bayes and the Kalman filter** ([Chapter 50](/empirical-finance-lbs/chapters/50-bayes-updating-and-priors/), *Bayes updating and priors*): a
+  belief about a mean return is a distribution that data narrow, and a mean that moves keeps the gain above zero.
+- **Learning in markets** (Chapters 51–53, *Learning and portfolio choice*, *Learning about consumption dynamics*
+  and *Learning in high dimensions*): the same learner faces unknown parameters in portfolios, in consumption
+  growth and with many predictors.
+- **Experience and expectations** (this chapter): people weigh the history they lived through, and forecasters
+  over-react to their own news while their average under-reacts.
+
+**Next up:** Part XV turns to the people who manage other people's money, starting with *Mutual funds in
+equilibrium*.
+
+### Further reading
+
+- Malmendier & Nagel (2011)
+- Bordalo et al. (2020)
+- Adam & Nagel (2023)
