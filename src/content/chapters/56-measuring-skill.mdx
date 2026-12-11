@@ -1,0 +1,320 @@
+---
+title: "Measuring skill"
+part: 15
+chapter: 56
+difficulty: 2
+prerequisites: [16, 55]
+summary: "Measure a manager's skill as the dollars she adds over the index funds investors could buy at the time, not as net alpha, and test whether that value added persists."
+---
+
+import AlphaBars from '../../components/plots/AlphaBars';
+import ValueAdded from '../../components/plots/ValueAdded';
+import Callout from '../../components/ui/Callout.astro';
+import { Quiz } from '../../components/ui/Quiz';
+
+<Callout type="note" title="What you need from Chapters 16 and 55">
+[Chapter 16](/empirical-finance-lbs/chapters/16-time-series-tests-and-grs/) reads an alpha as the intercept of a
+regression on factors: the return a model does not explain.
+[Chapter 55](/empirical-finance-lbs/chapters/55-mutual-funds-in-equilibrium/) built Berk & Green's fund economy, where
+investors move money until every fund's expected net return equals the benchmark's. This chapter asks how to measure
+skill in such a world.
+</Callout>
+
+## <span class="section-tag">Hook</span> If net alpha is zero, where is the skill?
+
+Chapter 55 ended with a skilled manager whose investors earn nothing extra: competition puts her skill into the size
+of her fund, not into its return.
+
+Now look at how skill has usually been measured. For decades, studies took the average return that investors earn
+over a benchmark, after fees, and called it the fund's alpha. They found it near zero or below, and concluded that
+active managers lack skill. Berk & van Binsbergen (2015, working paper pdf p. 3) sum up that literature this way.
+
+If Chapter 55 is right, that test cannot work. Net alpha is zero for a skilled manager too. So here is the question
+of this chapter: if competition hides skill in net returns, how do you see it at all?
+
+Berk & van Binsbergen answer with a dollar measure. On their sample of almost 6,000 actively managed equity funds, the average fund
+adds about \$140,000 a month in year-2000 dollars (their Table 3, pdf p. 18). Mutual fund returns and sizes come from
+the CRSP Mutual Fund Database, which is licensed, and this site does not have it. So every number of ours below comes
+from Berk & Green's economy, run on a fixed seed, and every number from the paper is named as theirs.
+
+## <span class="section-tag">Intuition</span> A return is not a value
+
+Take two funds that run the same strategy. Each month they earn exactly the same return. One manages \$50 million and
+the other \$1,000 million. Both charge a fee of 1% a year, and before fees both beat the benchmark by that same 1% a
+year on average. So investors in either fund expect to earn exactly the benchmark: net alpha zero, as in Chapter 55.
+
+By any return measure the two managers are identical. But the larger one earns that rate on twenty times as many
+dollars. To know how much each manager produces, you count dollars. Berk & van Binsbergen give an example of the same kind:
+1% a year on \$10 billion is worth more than 10% a year on \$1 million (pdf p. 3).
+
+The widget runs the two funds for 10 years. The top panel shows the large fund's value added each month as dots, and
+the running mean of each fund's value added. The bottom panel shows each fund's gross and net alpha.
+
+<ValueAdded client:visible />
+
+<p class="try-this"><strong>Try this:</strong> on seed 1 both funds have a gross alpha of +1.08% a year and a net
+alpha of +0.08% a year. Yet the large fund adds \$0.902 million a month and the small one \$0.045 million. Drag the
+large fund to \$5,000 million. Its alphas do not move, and its value added grows to \$4.509 million a month.</p>
+
+Notice how noisy the dots are. After 10 years the large fund's value added has a standard error of \$0.976 million,
+larger than the estimate itself. One fund over one decade cannot prove skill. That is why the test at the end of
+this chapter pools thousands of funds.
+
+<Callout type="key">Skill is a quantity of dollars, not a rate of return. Value added multiplies the return a manager
+earns over the benchmark, before fees, by the money she runs.</Callout>
+
+## <span class="section-tag">Formalisation</span> Value added, benchmarks and persistence
+
+### Three returns and two alphas
+
+Every return here is a monthly excess return over the risk-free rate, as in Chapter 16, not over the benchmark as in
+Chapter 55. So the benchmark return $R^B_{i,t}$ of fund $i$ is no longer zero.
+
+Write $R^n_{i,t}$ for the **net return**, what investors earn after costs and fees, and $f_{i,t}$ for the fee, so the
+**gross return**, after costs but before fees, is $R^g_{i,t} = R^n_{i,t} + f_{i,t}$. Here $f_{i,t}$ is a fee, dated
+and indexed by fund. When a factor appears below, we write it by name, such as $\text{MKT}_t$. Call
+$\varepsilon^n_{i,t} = R^n_{i,t} - R^B_{i,t}$ the net abnormal return. Then
+
+$$
+\begin{aligned}
+\Ret{R^n_{i,t}} &= \Ret{R^B_{i,t}} + \Err{\varepsilon^n_{i,t}}, \\
+\Ret{R^g_{i,t}} &= \Ret{R^B_{i,t}} + \Err{\varepsilon^n_{i,t}} + f_{i,t}.
+\end{aligned}
+$$
+
+Average over the $T_i$ months fund $i$ exists (eqs. 1–4, pdf pp. 6–7):
+
+$$
+\begin{aligned}
+\Err{\hat\alpha^n_i} &= \frac{1}{T_i}\sum_{t=1}^{T_i}\big(R^n_{i,t} - R^B_{i,t}\big), \\
+\Err{\hat\alpha^g_i} &= \frac{1}{T_i}\sum_{t=1}^{T_i}\big(R^g_{i,t} - R^B_{i,t}\big) \\
+&= \frac{1}{T_i}\sum_{t=1}^{T_i}\big(f_{i,t} + \varepsilon^n_{i,t}\big).
+\end{aligned}
+$$
+
+The **net alpha** $\alpha^n_i$ is what investors earn over their next best choice. Chapter 55 showed that
+competition among investors sets it to zero for every fund, skilled or not. So it measures how competitive the supply
+of money is, not the manager's skill (pdf p. 6). The **gross alpha** $\alpha^g_i$ adds the fee back. That is closer,
+but it is still a rate. A rate of return cannot rank investments of different sizes, just as an internal rate of
+return cannot replace a net present value (pdf p. 7).
+
+### Value added
+
+Multiply the gross return over the benchmark by the fund's size $q_{i,t-1}$ at the end of the previous month, in
+\$ millions. That gives the **value added** in month $t$ (eq. 5, pdf p. 7). Substitute the second line above for
+$R^g_{i,t}$:
+
+$$
+\begin{aligned}
+V_{i,t} &= q_{i,t-1}\big(\Ret{R^g_{i,t}} - \Ret{R^B_{i,t}}\big) \\
+&= q_{i,t-1}\big(f_{i,t} + \Err{\varepsilon^n_{i,t}}\big) \\
+&= \underbrace{q_{i,t-1}f_{i,t}}_{\text{fees}} + \underbrace{q_{i,t-1}\Err{\varepsilon^n_{i,t}}}_{\text{investors' share}}.
+\end{aligned}
+$$
+
+The first part is what the manager takes home, and it is never negative. The second is what investors gain or lose
+against the benchmark, in dollars. **Skill** is the expected value added, and its estimate is the time-series mean
+(eqs. 6–7):
+
+$$
+S_i = \mathbb{E}[V_{i,t}], \qquad \hat S_i = \frac{1}{T_i}\sum_{t=1}^{T_i}V_{i,t}.
+$$
+
+### Ex ante and ex post
+
+Averaging $\hat S_i$ across $N$ funds can mean two things (eqs. 8–9, pdf pp. 7–8):
+
+$$
+\bar S_{\mathrm{ew}} = \frac{1}{N}\sum_{i=1}^{N}\hat S_i,
+\qquad
+\bar S_{\mathrm{tw}} = \frac{\sum_{i=1}^{N}T_i\hat S_i}{\sum_{i=1}^{N}T_i}.
+$$
+
+The equally weighted $\bar S_{\mathrm{ew}}$ is the mean skill of a new manager drawn at random: the ex-ante mean. The
+time-weighted $\bar S_{\mathrm{tw}}$ weights each fund by its months, so it describes the funds you see in a typical
+month: the ex-post mean. Funds that close early after bad luck count fully in the first and barely in the second.
+
+Our seeded panel has 2,000 funds over 35 years. Of these, 1,952 live the 12 months a benchmark needs. In \$ millions a
+month, $\bar S_{\mathrm{ew}} = 0.0087$ (standard error 0.0031, $t = 2.83$), about \$8,700 a month, and
+$\bar S_{\mathrm{tw}} = 0.0571$ (standard error 0.0025). The time-weighted fee income is 0.0550, close to
+$\bar S_{\mathrm{tw}}$: in Berk & Green's economy expected value added is fee income, as shown below. The equally weighted mean is far lower because short-lived funds closed
+after bad months. For the same reason 47.3% of the funds have $\hat S_i < 0$, although every manager's expected value
+added is positive: here a negative estimate is only bad luck. The same split shows up in net alpha. It is zero for
+every fund at every date, yet the equally weighted mean is −0.233% a month ($t = -15.9$), while the time-weighted one
+is +0.003% a month ($t = 0.68$).
+
+Berk & van Binsbergen's Table 3 (pdf p. 18) gives, in year-2000 \$ millions a month over 5,974 funds, a mean of 0.14
+(standard error 0.03, $t = 4.57$), a time-weighted mean of 0.27 (standard error 0.05) and 57.01% of funds below zero.
+Their funds are far larger than ours: their deciles on the skill ratio hold \$234 million to \$760 million on
+average (Table 6, pdf p. 23). So the levels differ. The ordering, ex post above ex ante, is the same.
+
+### The benchmark: what investors could buy
+
+Value added needs $R^B_{i,t}$, the return of investors' next best choice. Berk & van Binsbergen take it literally:
+the closest mix of index funds that investors could actually buy in month $t$ (eq. 16, pdf p. 11). If
+$R^{\mathrm{idx}}_{j,t}$ is the excess return of index fund $j$,
+
+$$
+\Ret{R^B_{i,t}} = \sum_{j\ \text{open at}\ t}\beta_{i,j}\,\Ret{R^{\mathrm{idx}}_{j,t}},
+$$
+
+where $\beta_{i,j}$ is the coefficient of a projection, an OLS regression as in
+[Chapter 3](/empirical-finance-lbs/chapters/03-regression-and-standard-errors/), of the fund's gross return on the
+index funds. They use Vanguard's index funds, which net out the funds' own trading costs and fees. These funds opened
+on different dates, from the S&P 500 fund in 1976 to three funds in 1998 (Table 1, pdf p. 12). So the coefficients
+change each time a new index fund opens.
+
+<details>
+<summary>How to project on index funds that start on different dates</summary>
+
+Order the index funds by start date. Regress each one, over the months it exists, on a constant and the basis funds
+before it. Its intercept plus residual is its basis fund:
+
+$$
+\Ret{R^{\perp}_{j,t}} = \Ret{R^{\mathrm{idx}}_{j,t}} - \sum_{k<j}\beta_{j,k}\Ret{R^{\perp}_{k,t}}.
+$$
+
+The basis funds are uncorrelated with each other. Fill each basis fund with its own mean in the months before it
+starts, and run one OLS of $R^g_{i,t}$ on a constant and these filled funds. That gives coefficients
+$\beta^{\perp}_{i,j}$. The benchmark is then $R^B_{i,t} = \sum_j\beta^{\perp}_{i,j}R^{\perp}_{j,t}$, with zeros
+before each basis fund starts. The filling with means makes the coefficient on each basis fund equal to the slope you
+would get over the months that fund exists (Appendix A, pdf pp. 33–35).
+
+</details>
+
+The usual alternative is a factor model, as in Chapter 16: $R^B_{i,t} = \beta_i'\Factor{f_t}$, with the market, size,
+value and momentum factors, $\Factor{f_t} = (\text{MKT}_t, \text{SMB}_t, \text{HML}_t, \text{WML}_t)'$. That is
+Carhart's four-factor model, which [Chapter 20](/empirical-finance-lbs/chapters/20-momentum/) built by adding momentum
+to the three factors of [Chapter 19](/empirical-finance-lbs/chapters/19-size-and-value/). Berk & van Binsbergen make
+two objections (pdf p. 10). Factor portfolios ignore trading costs; momentum trades a lot, and no momentum index fund
+existed. And many factors were found after the funds had run: a manager who bought small value stocks in the 1970s
+had a strategy that most investors did not know. A benchmark built with hindsight charges her for it.
+
+Their Table 2 (pdf p. 13) shows the size of the gap. Regressed on the Vanguard funds, the factor portfolios have
+alphas, in basis points a month, of 2 for MKT ($t = 0.83$), 22 for SMB ($t = 2.80$), 35 for HML ($t = 3.37$) and 70
+for the momentum factor, which they call UMD ($t = 3.38$). The factor portfolios beat what investors could buy. So
+the paper reads the factor model as a risk adjustment, not as a benchmark.
+
+The widget below makes the same point from the other side. Treat each of the 25 size–value portfolios as a style
+fund that follows a fixed rule with no manager. It has no skill, so any alpha that a benchmark leaves on it is the
+benchmark's error, not the manager's.
+
+<AlphaBars client:visible models={['capm', 'ff3', 'carhart', 'ff5']} />
+
+<p class="try-this"><strong>Try this:</strong> from 1963-07 to 2026-08, 758 months, step through the four models.
+The average absolute alpha is 2.36% a year under the CAPM, 1.04% under Fama–French 3, 0.96% under Carhart and 1.05%
+under Fama–French 5. Under each model a GRS test rejects that all 25 alphas are zero, with $p$-values of
+$7.4 \times 10^{-11}$, $8.3 \times 10^{-9}$, $2.8 \times 10^{-7}$ and $2.6 \times 10^{-7}$. Watch small growth, the
+first dot: a fund that held it by rule would look like it destroyed 5.58% a year under Fama–French 3.</p>
+
+No model prices these rule-based funds, so a factor benchmark would credit or blame a manager for alphas that come
+from the model itself.
+
+### Does skill persist?
+
+If value added reflects skill and not luck, the managers who added most in the past should keep adding more. The
+test sorts funds on how sure we are of their past value added. At a sort date $t$, the **skill ratio** of fund $i$ is
+the $t$-statistic of its value added over its whole history so far (eq. 17, pdf p. 18):
+
+$$
+\begin{aligned}
+\mathit{SKR}_{i,t} &= \frac{\hat S_{i,t}}{\sigma(\hat S_{i,t})}, \\
+\sigma(\hat S_{i,t}) &= \frac{1}{T_{i,t}}\sqrt{\textstyle\sum_s\big(V_{i,s} - \hat S_{i,t}\big)^2},
+\end{aligned}
+$$
+
+where $\hat S_{i,t}$ is the mean of the fund's $T_{i,t}$ values of $V_{i,s}$ before $t$. Funds with at least two years
+of history go into ten deciles on $\mathit{SKR}_{i,t}$. Then measure each decile's value added over the next $h$
+months. The benchmark for this window is estimated on the window's months only, so errors in the sorting period
+cannot carry over. The first $T^{\mathrm{drop}} = 18$ months of each fund's window are dropped, and so are funds with
+fewer months (pdf p. 19). Average each decile's value added across its funds month by month, then repeat from the
+next sort date. The mean of those monthly averages, with its standard error, is the decile's out-of-sample record.
+
+### Why value added persists and net alpha does not
+
+In Berk & Green's economy, the forecast of next month's value added is
+
+$$
+\begin{aligned}
+\mathbb{E}_t[V_{i,t+1}] &= q_{i,t}\big(f + \mathbb{E}_t[\varepsilon^n_{i,t+1}]\big) \\
+&= q_{i,t}f,
+\end{aligned}
+$$
+
+because competition sets $\mathbb{E}_t[\varepsilon^n_{i,t+1}] = 0$. Size follows investors' belief about skill, and
+that belief moves slowly. So a fund that added a lot in the past is large and will keep adding a lot. The same
+competition sets every fund's expected net abnormal return to zero at every date, whatever its past. No sort can find
+a decile with a positive net alpha to come.
+
+On our panel, the top decile on the skill ratio adds \$0.120 million a month over the next 3 years (standard error
+0.016), \$0.121 million over 5 years (0.012) and \$0.095 million over 10 years (0.012). It beats the bottom decile in
+63.1%, 65.1% and 58.2% of months. Sort on the $t$-statistic of net alpha instead, and the top-minus-bottom spread in
+net alpha is −0.76, −0.28 and −0.29 standard errors at the same horizons: no persistence.
+
+Berk & van Binsbergen's Table 4 (pdf p. 21) puts their top decile at 1.19, 2.32 and 2.38 year-2000 \$ millions a
+month at 3, 5 and 10 years. It beats the bottom one in 56.32%, 55.81% and 54.69% of months. Their Table 5 (pdf p. 22)
+gives a net alpha of 2.74 basis points a month ($t = 0.73$) for an equally weighted portfolio of all funds, and −0.95
+($t = -0.31$) for a value-weighted one. And the top decile's net alpha out of sample stays within 3 basis points a
+month of zero at every horizon (Table 7, pdf p. 25). Skill persists. Investors do not share in it.
+
+## <span class="section-tag">Playground</span> Sort the panel yourself
+
+This copy of the widget opens on the persistence test: ten deciles of the seeded panel, sorted on the skill ratio,
+with two-standard-error bars.
+
+<ValueAdded client:visible initialView="persistence" />
+
+<p class="try-this"><strong>Try this:</strong> step the horizon from 3 to 10 years. The top decile stays the highest
+point at every horizon, and every decile adds value, because every manager in this economy earns her fees. Then
+switch "Sort on" to "Net alpha". The points flatten around zero, and the top decile beats the bottom one in about half
+of the months.</p>
+
+<p class="try-this"><strong>Try this too:</strong> switch "View" back to "Two funds" and press "New seed" twice, to
+seed 3. The realised gross alpha is −0.23% a year, so both funds show negative value added, though the managers are
+as skilled as before.</p>
+
+## <span class="section-tag">Check yourself</span> Three questions
+
+<Quiz
+  client:visible
+  question="Fund A runs \$100 million with a gross alpha of 3% a year. Fund B runs \$5,000 million with a gross alpha of 0.5% a year. Both have the same benchmark. Which manager adds more value?"
+  options={["Fund A, because its gross alpha is six times larger", "Fund B, about \\$25 million a year against \\$3 million", "Neither, because net alpha is zero for both", "They add the same value"]}
+  answer={1}
+  explanation="Value added is size times the gross return over the benchmark: $5{,}000 \times 0.005 = 25$ against $100 \times 0.03 = 3$, in \$ millions a year. A rate of return cannot rank managers of different sizes."
+/>
+
+<Quiz
+  client:visible
+  question="Why do Berk & van Binsbergen prefer Vanguard index funds to the Carhart factors as a benchmark for a fund that ran in the 1980s?"
+  options={["Index funds have higher returns", "The factors were not tradable then, so they charge the manager for strategies investors could not buy", "Factor regressions have no standard errors", "Index funds have no fees"]}
+  answer={1}
+  explanation="A benchmark is the investor's next best choice. Factor portfolios ignore trading costs, and some were found later; their Table 2 gives the size, value and momentum factors positive alphas against the index funds."
+/>
+
+<Quiz
+  client:visible
+  question="In Berk & Green's economy, funds sorted on their skill ratio show persistent value added, while funds sorted on net alpha do not. Why?"
+  options={["Value added is measured with less noise", "Expected value added is fee income $q_{i,t}f$, which grows with beliefs about skill, while competition sets $\\mathbb{E}_t[\\varepsilon^n_{i,t+1}] = 0$ for every fund", "Net alpha uses the wrong benchmark", "Skilled managers leave the panel early"]}
+  answer={1}
+  explanation="Size follows investors' slowly moving belief about skill, so value added persists. Net abnormal returns are unpredictable by construction, so no sort can produce a spread in them."
+/>
+
+## <span class="section-tag">Recap & next up</span> What to remember
+
+- Net alpha $\alpha^n_i$ measures what investors earn, and competition sets it to zero; gross alpha $\alpha^g_i$ is a
+  rate, not a value.
+- Value added $V_{i,t} = q_{i,t-1}(R^g_{i,t} - R^B_{i,t})$ is fees plus investors' share, in dollars; skill is its
+  expectation $S_i$. The ex-post mean $\bar S_{\mathrm{tw}}$ sits above the ex-ante mean $\bar S_{\mathrm{ew}}$
+  because short-lived funds were unlucky.
+- The benchmark should be the closest mix of index funds investors could buy at the time. The size, value and
+  momentum factors beat those funds by 22 to 70 basis points a month in Berk & van Binsbergen's Table 2.
+- Sorted on the skill ratio, value added persists out of sample, up to 10 years; net alpha does not. On our panel
+  the top decile adds \$0.121 million a month over 5 years; theirs adds 2.32.
+
+**Next up:** *Agency, benchmarking and indexing* asks what happens to prices when managers are paid to beat a
+benchmark, and when stocks join an index.
+
+### Further reading
+
+- Berk & van Binsbergen (2015)
+- Berk & Green (2004)

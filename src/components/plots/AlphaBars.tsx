@@ -1,13 +1,14 @@
 import { Line, Point } from 'mafs';
 import { useMemo, useState } from 'react';
-import type { FactorModel } from '../../lib/finance/timeSeriesTests';
+import type { Model } from '../../lib/finance/factors';
 import { Segmented, Select } from '../ui/controls';
 import { RichText } from '../ui/Tex';
 import { WidgetFrame } from '../ui/WidgetFrame';
 import { useTweened } from './animation';
-import { DEFAULT_START, factorTest, MODELS, STARTS, useFactorData, type Start } from './factorTestSample';
-import { extent, niceTicks } from './format';
+import { DEFAULT_START, factorTest, MODEL_FIRST_MONTH, MODEL_LABELS, STARTS, type Start } from './factorTestSample';
+import { clamp, extent, niceTicks } from './format';
 import { PlotFrame } from './PlotFrame';
+import { useSeriesData } from './seriesSample';
 
 const HEIGHT = 320;
 const SIZE = ['small', 'ME2', 'ME3', 'ME4', 'big'];
@@ -17,25 +18,61 @@ const X: [number, number] = [-1, 29];
 const pct = (v: number, digits = 1) => `${v < 0 ? '−' : ''}${Math.abs(v * 100).toFixed(digits)}%`;
 const pValue = (p: number) => (p < 0.001 ? `$p = ${p.toExponential(1).replace(/e([+-])(\d+)/, (_, s, d) => ` \\times 10^{${s === '-' ? '-' : ''}${d}}`)}$` : `$p = ${p.toFixed(3)}$`);
 
-/**
- * Chapter 16: the annualised alpha of each of the 25 size–B/M portfolios with its 95% confidence bar,
- * for the CAPM or FF3, and the GRS test that all 25 alphas are zero.
- */
-export default function AlphaBars({ initialModel = 'capm', initialStart = DEFAULT_START }: { initialModel?: FactorModel; initialStart?: Start }) {
-  const [model, setModel] = useState<FactorModel>(initialModel);
-  const [start, setStart] = useState<Start>(initialStart);
-  const { data, failed } = useFactorData();
+const DEFAULT_MODELS: readonly Model[] = ['capm', 'ff3'];
+const BASE_SERIES = ['ff3-monthly', 'ff25-size-bm-monthly'] as const;
+const ALL_SERIES = ['ff3-monthly', 'ff25-size-bm-monthly', 'ff5-monthly', 'mom-monthly'] as const;
+const REGRESSORS: Record<Model, string> = {
+  capm: 'on Mkt-RF (CAPM)',
+  ff3: 'on Mkt-RF, SMB and HML (FF3)',
+  carhart: 'on Mkt-RF, SMB, HML and Mom (Carhart)',
+  ff5: 'on Mkt-RF, SMB, HML, RMW and CMA of ff5-monthly (FF5)',
+};
+const list = (items: string[]) => (items.length < 2 ? items.join('') : `${items.slice(0, -1).join(', ')} and ${items.at(-1)}`);
+const datasets = (models: readonly Model[]) => list([
+  'ff25-size-bm-monthly', 'ff3-monthly', ...(models.includes('ff5') ? ['ff5-monthly'] : []), ...(models.includes('carhart') ? ['mom-monthly'] : []),
+]);
 
-  const tests = useMemo(() => (data ? { capm: factorTest(data, 'capm', start), ff3: factorTest(data, 'ff3', start) } : null), [data, start]);
-  const view = tests?.[model];
-  // One y range for both models, so switching shows the bars shrink or grow.
+/**
+ * The annualised alpha of each of the 25 size–B/M portfolios with its 95% confidence bar, for each model offered,
+ * and the GRS test that all 25 alphas are zero. Chapter 16 offers the CAPM and FF3 (the default); Chapter 56 also
+ * offers Carhart and FF5, from 1963-07. The four series load through useSeriesData; ff5-monthly and mom-monthly load
+ * only when a model needs them.
+ */
+export default function AlphaBars({ initialModel = 'capm', initialStart = DEFAULT_START, models = DEFAULT_MODELS }: { initialModel?: Model; initialStart?: Start; models?: readonly Model[] }) {
+  const [model, setModel] = useState<Model>(initialModel);
+  const [start, setStart] = useState<Start>(initialStart);
+  const extra = models.some((m) => m === 'carhart' || m === 'ff5');
+  const { data, failed } = useSeriesData(extra ? ALL_SERIES : BASE_SERIES);
+  const starts = STARTS.filter((s) => models.every((m) => s.value >= MODEL_FIRST_MONTH[m]));
+
+  const tests = useMemo(() => {
+    if (!data) return null;
+    const series = {
+      ff3: data['ff3-monthly'],
+      ff25: data['ff25-size-bm-monthly'],
+      ff5: 'ff5-monthly' in data ? data['ff5-monthly'] : undefined,
+      mom: 'mom-monthly' in data ? data['mom-monthly'] : undefined,
+    };
+    return models.map((m) => factorTest(series, m, start));
+  }, [data, start, models]);
+  const index = models.indexOf(model);
+  const view = tests?.[index];
+  // One y range for every model, so switching shows the bars shrink or grow.
   const [lo, hi] = tests
-    ? extent([...tests.capm.alpha.flatMap((a, j) => [a - tests.capm.half[j], a + tests.capm.half[j]]), ...tests.ff3.alpha.flatMap((a, j) => [a - tests.ff3.half[j], a + tests.ff3.half[j]]), 0])
+    ? extent([...tests.flatMap((test) => test.alpha.flatMap((a, j) => [a - test.half[j], a + test.half[j]])), 0])
     : [-0.1, 0.1];
   const bottom = useTweened(lo - 0.005);
   const top = useTweened(hi + 0.02);
-  const mix = useTweened(model === 'ff3' ? 1 : 0);
-  const at = (values: 'alpha' | 'half', j: number) => (tests ? tests.capm[values][j] + mix * (tests.ff3[values][j] - tests.capm[values][j]) : 0);
+  // The bars move through the models in the order offered. useTweened can overshoot its start on the first frame
+  // (GitHub issue 120); the clamp keeps the position inside the list.
+  const position = clamp(useTweened(index), 0, models.length - 1);
+  const at = (values: 'alpha' | 'half', j: number) => {
+    if (!tests) return 0;
+    const below = Math.floor(position);
+    const above = Math.min(below + 1, models.length - 1);
+    const w = position - below;
+    return tests[below][values][j] + w * (tests[above][values][j] - tests[below][values][j]);
+  };
 
   const plot = tests && view ? (
     <PlotFrame
@@ -76,7 +113,7 @@ export default function AlphaBars({ initialModel = 'capm', initialStart = DEFAUL
   const rejected = g ? g.pValue < 0.05 : false;
   const significant = view ? view.alpha.filter((a, j) => Math.abs(a) > view.half[j]).length : 0;
   const meanAbs = view ? view.alpha.reduce((sum, a) => sum + Math.abs(a), 0) / view.N : 0;
-  const modelName = MODELS.find((m) => m.value === model)!.label;
+  const modelName = MODEL_LABELS[model];
 
   return (
     <WidgetFrame
@@ -90,8 +127,8 @@ export default function AlphaBars({ initialModel = 'capm', initialStart = DEFAUL
       plot={plot}
       controls={
         <>
-          <Segmented label="Model" value={model} onChange={setModel} options={MODELS.map((m) => ({ ...m, color: 'var(--c-factor)' }))} />
-          <Select label="Sample starts" value={start} onChange={setStart} options={STARTS.map((s) => ({ value: s.value, label: s.label }))} />
+          <Segmented label="Model" value={model} onChange={setModel} options={models.map((m) => ({ value: m, label: MODEL_LABELS[m], color: 'var(--c-factor)' }))} />
+          <Select label="Sample starts" value={start} onChange={setStart} options={starts.map((s) => ({ value: s.value, label: s.label }))} />
         </>
       }
       readout={
@@ -119,7 +156,7 @@ export default function AlphaBars({ initialModel = 'capm', initialStart = DEFAUL
           <p>{failed ? 'The data did not load.' : 'Loading the data…'}</p>
         )
       }
-      caption={`Data: ff25-size-bm-monthly and ff3-monthly (Kenneth French Data Library), ${view ? `${view.first} to ${view.last}` : 'from the chosen start to 2026-08'}. Alpha = intercept of the OLS regression of each portfolio's monthly excess return on Mkt-RF (CAPM) or on Mkt-RF, SMB and HML (FF3), ×12. Bars: ±1.96 classical standard errors, ×12. Groups run from the smallest (small) to the largest (big) size quintile; inside each, book-to-market rises from growth (left) to value (right). GRS assumes normal, independent errors.`}
+      caption={`Data: ${datasets(models)} (Kenneth French Data Library), ${view ? `${view.first} to ${view.last}` : 'from the chosen start to 2026-08'}. Alpha = intercept of the OLS regression of each portfolio's monthly excess return ${models.map((m) => REGRESSORS[m]).join(' or ')}, ×12. Bars: ±1.96 classical standard errors, ×12. Groups run from the smallest (small) to the largest (big) size quintile; inside each, book-to-market rises from growth (left) to value (right). GRS assumes normal, independent errors.`}
     />
   );
 }
