@@ -1,0 +1,298 @@
+---
+title: "Spanned and unspanned factors"
+part: 12
+chapter: 45
+difficulty: 3
+prerequisites: [12, 43]
+summary: "In an invertible affine model the yield curve holds everything that forecasts bond returns; a bootstrap under that null shows how often growth and inflation seem to add to it by chance, and a hidden factor shows how the null could still fail."
+---
+
+import SpanningBootstrap from '../../components/plots/SpanningBootstrap';
+import Callout from '../../components/ui/Callout.astro';
+import { Quiz } from '../../components/ui/Quiz';
+
+<Callout type="note" title="What you need from Chapters 4, 12, 42 and 43">
+[Chapter 4](/empirical-finance-lbs/chapters/04-autocorrelation-and-newey-west/): overlapping returns and
+Hansen–Hodrick errors. [Chapter 12](/empirical-finance-lbs/chapters/12-stambaugh-bias/): the bias of a persistent
+predictor. [Chapter 42](/empirical-finance-lbs/chapters/42-level-slope-curvature-and-bond-risk-premia/): level,
+slope and curvature, and one-year bond returns.
+[Chapter 43](/empirical-finance-lbs/chapters/43-affine-term-structure-models/): bond prices
+$p^{(n)}_t = A_n + B_n'\Signal{x_t}$ from a state $\Signal{x_t}$.
+</Callout>
+
+## <span class="section-tag">Hook</span> Does the economy know something the yield curve does not?
+
+Take the one-year excess return of a 2-year Treasury bond, $\Ret{rx^{(2)}_{t+1}}$, bought each month from 1985-11 to
+2007-12: 252 returns from the `gsw-zero-coupon` curve. Regress it on the level, slope and curvature of that month's
+curve. The $R^2$ is 5.5%. Now add two macro variables measured in the same month: a measure of economic growth and
+the past year's inflation. The $R^2$ jumps to 29.6%. The test that both new slopes are zero gives a Wald statistic
+of 57.6, and its $p$-value is below 0.001.
+
+A clear win for the macro economy? In the models of Chapter 43 every yield is a function of a few state variables,
+so, as we will see, the state is a function of yields, and nothing beyond the curve should forecast bond returns.
+Either the model is wrong, or the regression is fooling us. This chapter asks which, and how sure we can be.
+
+## <span class="section-tag">Intuition</span> Why yields should know everything, and why a regression can disagree
+
+### The curve as a summary
+
+Investors price bonds with what they know about the future: inflation, growth, the Fed's next moves. So each yield
+is a function of that information. If you can run the function backwards, today's yields tell you what investors
+know, and anything they use to forecast returns is already in the curve. The level, slope and curvature of
+Chapter 42 summarise the curve almost perfectly, so these three numbers should be all you need. This is
+the **spanning hypothesis**: the yield curve *spans* the information that forecasts bond returns. A variable it
+leaves out would be an **unspanned factor**.
+
+Inflation surely moves rates. The claim is only that its effect is already in today's curve.
+
+### Three warning signs
+
+Why might the Hook's regression disagree when the hypothesis is true? Three features of its data matter.
+
+1. **The predictors are persistent.** Their monthly autocorrelations are 0.975 for the level, 0.973 for the slope,
+   0.946 for inflation and 0.868 for growth. Slow series can seem to move together in a short sample even when
+   they are unrelated.
+2. **The returns overlap.** A one-year return measured every month shares eleven months with its neighbour. The 252
+   returns hold only 21 non-overlapping years, so the sample is smaller than it looks.
+3. **The curve moves with the returns.** A bond's return comes from changes in yields, so shocks to the return are
+   also shocks to the level and slope. This is the setting of Chapter 12, where a persistent predictor whose shocks
+   move with the return's gives a biased slope.
+
+Any added regressor raises $R^2$ a little, even noise, and with slow predictors and overlapping returns "a little"
+can be a lot. So the fair question is: in a world where the hypothesis is true and everything else looks like our
+data, how often would $R^2$ rise this much?
+
+## <span class="section-tag">Formalisation</span> The spanning property and a fair test of it
+
+### The state is a function of yields
+
+Stack $N$ yields of an affine model into a vector. Each is $y^{(n)}_t = -(A_n + B_n'\Signal{x_t})/n$, so
+
+$$
+y_t = \mathcal{A} + \mathcal{B}\,\Signal{x_t},
+$$
+
+where entry $n$ of $\mathcal{A}$ is $-A_n/n$ and row $n$ of the $N \times K$ matrix $\mathcal{B}$ is $-B_n'/n$.
+Now pick any $N \times K$ matrix of weights $Q$, for example the loadings $q_1, q_2, q_3$ of the first three
+principal components, so $K = 3$. Then:
+
+1. Multiply by $Q'$: $Q'y_t = Q'\mathcal{A} + Q'\mathcal{B}\,\Signal{x_t}$.
+2. $Q'\mathcal{B}$ is $K \times K$. If it is invertible, subtract $Q'\mathcal{A}$ and solve:
+
+$$
+\Signal{x_t} = (Q'\mathcal{B})^{-1}Q'(y_t - \mathcal{A}).
+$$
+
+This is Duffee's eq. 13 (Duffee, 2011, pdf p. 7), with $K$ weighted sums of yields in place of $K$ yields. The
+curriculum writes $W$, $A$ and $B$; here $W$ is the GMM weighting matrix, $A$ the VAR matrix of Chapter 5 and $B$ a
+beta matrix.
+
+Now the expected return. As in Chapter 42, $n$ counts years and $t + 1$ is a year after $t$, so the one-year
+excess return of an $n$-year bond is $\Ret{rx^{(n)}_{t+1}} = n\,y^{(n)}_t - (n-1)\,y^{(n-1)}_{t+1} - y^{(1)}_t$.
+Every term is affine in $x_t$ or in $x_{t+1}$, and twelve steps of the monthly VAR of Chapter 43 give
+$\mathbb{E}_t[x_{t+1}]$ as a constant plus $\Phi^{12}x_t$. So the expected return is a constant plus a linear
+function of $\Signal{x_t}$. Insert the inverted state, and it becomes a constant plus a linear function of
+$Q'(y_t - \mathcal{A})$. The principal components are $\Signal{\mathit{PC}_t} = Q'(y_t - \bar y)$, which differs from
+$Q'(y_t - \mathcal{A})$ by a constant, so
+
+$$
+\mathbb{E}_t\big[\Ret{rx^{(n)}_{t+1}}\big] = a + b_{\mathit{PC}}'\,\Signal{\mathit{PC}_t}
+$$
+
+for some constant $a$ and 3-vector $b_{\mathit{PC}}$. In an invertible three-factor model the expected return is a
+linear function of the three components. Anything else known at $t$ adds nothing.
+
+Two conditions do the work: at most three factors, and an invertible $Q'\mathcal{B}$. Bauer & Hamilton (2018,
+pdf pp. 7–8) list ways the property can fail: more factors, measurement error that hides a factor whose effects on
+yields nearly cancel, and learning. We return to the second at the end.
+
+### The spanning regression
+
+The test regresses the return on the components and the candidate variables:
+
+$$
+\begin{aligned}
+\Ret{rx^{(n)}_{t+1}} = {} & a + b_{\mathit{PC}}'\Signal{\mathit{PC}_t} \\
+& + b_{\mathit{mac}}'\Signal{\mathit{mac}_t} + \Err{\varepsilon_{t+1}},
+\end{aligned}
+$$
+
+with the null $b_{\mathit{mac}} = 0$ (Bauer & Hamilton, eq. 1, pdf p. 8). Here
+$\Signal{\mathit{mac}_t} = [\mathit{gro}_t, \mathit{infl}_t]'$. Growth $\mathit{gro}_t$ is the three-month mean
+of the Chicago Fed National Activity Index, and inflation $\mathit{infl}_t$ is the log change in the CPI over the
+past twelve months. Bauer & Hamilton re-examine Joslin, Priebsch & Singleton (2014), who use a survey forecast of
+inflation instead (pdf p. 20); it is not public.
+
+Two statistics summarise the evidence. The Wald statistic measures how far $\hat b_{\mathit{mac}}$ is from zero,
+scaled by its Hansen–Hodrick covariance, and is compared with $\chi^2_2$. We use 12 lags, as Chapter 42 does; for
+12-month returns Chapter 4 asks for at least 11. The **$R^2$ gain** is
+$\Delta R^2 = R^2_{\mathit{PC},\mathit{mac}} - R^2_{\mathit{PC}}$.
+
+### Why the usual test rejects too often
+
+Bauer & Hamilton (pdf p. 9) explain it in steps.
+
+1. **Split the regression.** By the Frisch–Waugh–Lovell theorem, $\hat b_{\mathit{mac}}$ equals the slope of the
+   return on the part of $\mathit{mac}_t$ that the components do not explain: the residual of a first regression
+   of $\mathit{mac}_t$ on a constant and $\mathit{PC}_t$.
+2. **The first step is noisy.** With very persistent predictors that first regression behaves like a spurious
+   one: its slope differs from sample to sample, and long samples do not fix that.
+3. **The noise is not innocent.** The components move with the return shocks (warning sign 3), so the first-step
+   error is correlated with $\Err{\varepsilon_{t+1}}$, the channel of Chapter 12's bias.
+4. **The formula misses it.** It treats the first step as exact, so its standard errors are too small and the
+   Wald statistic too big.
+5. **Overlap makes it worse.** Hansen–Hodrick handles the eleven overlapping months in large samples, but with 21
+   non-overlapping years its estimate is itself noisy and tends to be too small.
+
+The $R^2$ gain suffers in the same way (Bauer & Hamilton, eq. 13, pdf p. 16). Roughly, $T\,\Delta R^2$ is a squared,
+scaled sum of that residual times $\Err{\varepsilon_{t+1}}$. If $\mathit{mac}_t$ were independent from month
+to month, those products would not move together even with overlapping returns, and $T\,\Delta R^2$ would behave like
+a $\chi^2_1$ for each added variable, with mean 1. In a seeded world with one independent macro variable and $T = 455$
+months, the mean gain is 0.0024, close to $1/455 \approx 0.0022$. Make the variable persistent, and the products move
+together for many months. At a monthly persistence of 0.98 the mean gain rises to 0.034 and its 95th percentile from
+0.010 to 0.117. Nothing predicts returns in either world.
+
+### The bootstrap under the null
+
+The cure is to simulate the null with data like ours, in six steps (Bauer & Hamilton, pdf pp. 16–18). A tilde
+marks a draw.
+
+1. **Fit the curve.** Take the first three principal components of the yields at 1 to 10 years, with loadings
+   $q_1, q_2, q_3$. On our full sample the fitting errors have a standard deviation of 1.6 basis points.
+2. **Fit two VAR(1)s** by OLS: one for $\mathit{PC}_t$, one for $\mathit{mac}_t$.
+3. **Simulate the predictors** from their first observed values. Each month, draw the residuals of one observed
+   month for both VARs together, so the shocks keep their correlation.
+4. **Rebuild the yields from the components alone:**
+   $\tilde y^{(n)}_t = \bar y^{(n)} + \sum_k q_{k,n}\widetilde{\mathit{PC}}_{k,t}$ plus a normal error with the
+   fitting errors' standard deviation. Then
+   $\widetilde{rx}^{(n)}_{t+1} = n\tilde y^{(n)}_t - (n-1)\tilde y^{(n-1)}_{t+1} - \tilde y^{(1)}_t$. By
+   construction only $\widetilde{\mathit{PC}}_t$ can forecast these returns, yet $\widetilde{\mathit{mac}}_t$ is as
+   persistent as the real one.
+5. **Run the same regression** on the same months and record $\Delta\tilde R^2_i$ and the Wald statistic.
+6. **Repeat**, here 1,000 times (they use 5,000). The bootstrap $p$-value is the share of samples at or above the
+   data's statistic. The 95th percentile is the bootstrap's 5% critical value. The share of samples where the
+   asymptotic test rejects at 5% is that test's true size.
+
+This is their simple bootstrap. Even with a bias-corrected VAR their test rejects slightly too often (pdf p. 18).
+Ours does not correct, so its rejections are a little weaker evidence than its $p$-values say.
+
+### On our data
+
+With seed 1 and 1,000 samples, the four regressions of the widget give:
+
+| Sample, bond | $\Delta R^2$ | Wald $p$, asymptotic | 95th percentile of $\Delta\tilde R^2$ | share at or above | Wald $p$, bootstrap |
+|---|---|---|---|---|---|
+| 1985–2007, 2-year | 0.241 | < 0.001 | 0.152 | 0.6% | 0.003 |
+| 1985–2007, 10-year | 0.029 | 0.361 | 0.134 | 56.4% | 0.635 |
+| 1985–2025, 2-year | 0.088 | 0.075 | 0.077 | 3.6% | 0.300 |
+| 1985–2025, 10-year | 0.019 | 0.586 | 0.073 | 46.2% | 0.736 |
+
+1985–2007 is the months we share with Bauer & Hamilton; 1985–2025 runs to 2025-09, 455 returns. On 1985–2007 the
+asymptotic Wald test rejects at 5% in 30.8% of the null samples for the 2-year bond and 30.7% for the 10-year bond.
+
+Now set this next to theirs. For the average return on 2- to 10-year bonds, Bauer & Hamilton's Table 2 (pdf p. 39)
+reports an adjusted $R^2$ that rises from 0.19 to 0.38 on their 1985–2008 data, a gain of 0.19, while their bootstrap
+gives a mean gain of 0.06 and a 95% interval of 0.00 to 0.20. Over 1985–2016 their gain is 0.04. For the same
+average return, our adjusted $R^2$ rises from 0.079 to 0.138 on the shared
+months, a gain of 0.059, and our full-sample gain is 0.028. Our gains are smaller: their yields, months and
+inflation measure differ from ours.
+
+What the evidence allows: on 1985–2007, growth and inflation forecast the 2-year bond's return beyond the curve by
+more than our bootstrap produces by chance; growth carries it, with a $t$-statistic of −5.47 against −0.07 for
+inflation. What it does not allow: a claim that macro risks are unspanned along the curve. At 10 years the gain is
+ordinary under the null in both samples. Over 1985–2025 the 2-year gain clears the 95th percentile only narrowly, and
+the Wald test does not reject. And our bootstrap, without bias correction, leans towards rejecting.
+
+### A hidden factor
+
+Could the spanning property fail in a model? Duffee (2011, pdf pp. 9–11) shows how with a two-factor example; here
+is the same idea with a third factor. Take a factor $x_{3,t}$ that raises expected short rates and, at the same time,
+lowers risk premia by just enough to offset it. Long yields rise with both, so the two effects cancel.
+
+In the recursion of Chapter 43, $B_n' = B_{n-1}'(\Phi - \Lambda_1) + B_1'$. Suppose $x_{3,t}$ is not in the short rate,
+so entry 3 of $B_1$ is 0. Suppose also that the risk-adjusted matrix $\Phi - \Lambda_1$ does not let $x_{3,t}$ move
+the other factors, so its third column is zero off the diagonal. Then entry 3 of $B_n$ is zero for every $n$, by
+induction. The third column of $\mathcal{B}$ is zero, $Q'\mathcal{B}$ cannot be inverted, and no weighting of yields
+recovers $x_{3,t}$.
+
+Yet under the real-world dynamics $x_{3,t}$ raises the expected level, through $\Phi$. And Chapter 43's expected
+one-month excess return is $B_{n-1}'(\Lambda_0 + \Lambda_1x_t)$ less a convexity term ($n$ in months there), so the
+column of $\Lambda_1$ that offsets it makes expected returns move with $x_{3,t}$. Yields do not see the factor;
+returns do.
+
+A *nearly* hidden factor is enough. In the library's seeded model such a factor moves the 10-year yield by 0.0026 per
+unit, against 0.131 if fully visible. Without measurement error the state is still recovered exactly. Add 5 basis
+points of error to each yield and the recovered $x_{3,t}$ is noise: its error is 183 times its standard deviation. The first three principal components then miss 17.2% of the variance of the 10-year
+bond's expected excess return, against 0.35% when the factor is visible. Duffee's estimated model puts almost half of
+the variation in bond risk premia in such a hidden part (pdf p. 1).
+
+A spanning regression can find a hidden factor only through a variable that tracks it, and Duffee finds that macro
+variables explain little of his (pdf p. 1). A failure to reject says the candidates do not track a hidden factor, not
+that none exists.
+
+<Callout type="key">An invertible model puts everything that forecasts returns into today's yields. Persistent
+predictors and overlapping returns make a macro variable seem to add to them by chance, so judge the gain against a
+bootstrap under the null.</Callout>
+
+## <span class="section-tag">Playground</span> Put the data's gain in its place
+
+The histogram shows the $R^2$ gain in many samples where the null is true, against the data's gain. In the seeded
+world, one independent macro variable, whose persistence you set, joins components that follow our data's VAR. The
+other view runs the bootstrap on our data.
+
+<SpanningBootstrap client:visible />
+
+<p class="try-this"><strong>Try this:</strong> the widget opens on the seeded world, the 10-year bond and
+1985–2025, with persistence 0.980 and seed 1. The data's gain is 0.019, the 95th percentile 0.117, and 47.0% of
+samples reach it. Drag the persistence to 0: the 95th percentile falls to 0.010, and only 0.5% of samples reach
+0.019. The same gain looks impressive or ordinary depending only on how slowly the macro variable moves.</p>
+
+<p class="try-this"><strong>Try this too:</strong> switch to the bootstrap, the 2-year bond and 1985–2007. The
+data's gain is 0.241 against a 95th percentile of 0.152, and 0.6% of samples reach it. Now choose 1985–2025: the
+gain falls to 0.088, the 95th percentile is 0.077, and 3.6% of samples reach it, while the asymptotic $p$-value is
+0.075. Press "New seed" a few times and watch how much the share moves.</p>
+
+## <span class="section-tag">Check yourself</span> Three questions
+
+<Quiz
+  client:visible
+  question="In a three-factor affine model, $Q'\mathcal{B}$ is invertible for the loadings $Q$ of the first three principal components. Which variable known at $t$ can improve the forecast of $rx^{(n)}_{t+1}$ beyond $\mathit{PC}_t$?"
+  options={["None: the expected return is a linear function of $\\mathit{PC}_t$", "Inflation, because it moves interest rates", "The fourth principal component of yields", "Any variable more persistent than the level"]}
+  answer={0}
+  explanation="With $Q'\mathcal{B}$ invertible, $x_t = (Q'\mathcal{B})^{-1}Q'(y_t - \mathcal{A})$, and the expected return is affine in $x_t$, so in $\mathit{PC}_t$. Inflation's effect on rates is already in today's curve."
+/>
+
+<Quiz
+  client:visible
+  question="Returns are unpredictable beyond the curve, yet adding a macro variable raises $R^2$ by much more when the variable has monthly persistence 0.98 than when it is independent from month to month. Why?"
+  options={["Persistent variables have larger true slopes", "With overlapping returns, the products of a persistent variable and the errors move together, so chance gains are larger", "OLS cannot be used with persistent regressors", "A persistent variable has a larger variance"]}
+  answer={1}
+  explanation="$T\,\Delta R^2$ is a squared, scaled sum of those products. When they move together for many months the sum swings more, so its square is larger on average. In the seeded world the 95th percentile rises from 0.010 to 0.117."
+/>
+
+<Quiz
+  client:visible
+  question="Why does the bootstrap rebuild the yields, and so the returns, from the simulated components alone?"
+  options={["To make the simulation faster", "To remove measurement error", "To impose the null: only the components can forecast the simulated returns", "To make the macro variables less persistent"]}
+  answer={2}
+  explanation="The simulated macro variables keep their persistence and their correlation with the components' shocks, but cannot forecast returns built only from the components. So any gain they show is chance."
+/>
+
+## <span class="section-tag">Recap & next up</span> What to remember
+
+- If $Q'\mathcal{B}$ is invertible, $x_t = (Q'\mathcal{B})^{-1}Q'(y_t - \mathcal{A})$, and expected bond returns
+  are linear in the first three principal components: the spanning hypothesis.
+- The spanning regression tests $b_{\mathit{mac}} = 0$. Persistent predictors, overlapping returns and components
+  that move with the return shocks make the usual test reject too often: in 31% of null samples, not 5%, on our
+  1985–2007 data.
+- Bauer & Hamilton's bootstrap builds returns from simulated components alone, so it measures the gains chance gives.
+- On our data the macro gain survives the bootstrap only for the 2-year bond in 1985–2007. It does not at 10 years.
+- A hidden factor moves expected short rates and risk premia in opposite directions, so yields barely see it.
+
+**Next up:** "The convenience yield of Treasuries" asks why investors accept a lower yield on Treasuries than on
+other safe bonds, and links that gap to the supply of government debt.
+
+### Further reading
+
+- Bauer & Hamilton (2018)
+- Duffee (2011)
