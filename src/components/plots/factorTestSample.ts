@@ -1,4 +1,5 @@
 import type { Series } from '../../lib/data/series';
+import { modelPanel, type Model } from '../../lib/finance/factors';
 import { sampleCovariance, sampleMeans } from '../../lib/finance/portfolio';
 import { factorPanel, grs, sharpeFrontiers, timeSeriesRegressions, type FactorModel, type GrsResult } from '../../lib/finance/timeSeriesTests';
 import { solve } from '../../lib/math/linalg';
@@ -9,10 +10,10 @@ import { annualiseMean, annualiseSharpe, annualiseVolatility } from '../../lib/s
 
 export { useCapmData as useFactorData } from './capmSample';
 
-export const MODELS: { value: FactorModel; label: string }[] = [
-  { value: 'capm', label: 'CAPM' },
-  { value: 'ff3', label: 'Fama–French 3' },
-];
+export const MODEL_LABELS: Record<Model, string> = { capm: 'CAPM', ff3: 'Fama–French 3', carhart: 'Carhart', ff5: 'Fama–French 5' };
+export const MODELS: { value: FactorModel; label: string }[] = (['capm', 'ff3'] as const).map((value) => ({ value, label: MODEL_LABELS[value] }));
+/** First month each model's factors exist, as modelPanel documents: Mom starts 1927-01 and FF5 1963-07. */
+export const MODEL_FIRST_MONTH: Record<Model, string> = { capm: '1926-07-01', ff3: '1926-07-01', carhart: '1927-01-01', ff5: '1963-07-01' };
 export const STARTS = [
   { value: '1926-07-01', label: '1926-07' },
   { value: '1963-07-01', label: '1963-07' },
@@ -23,6 +24,8 @@ export type Start = (typeof STARTS)[number]['value'];
 export const DEFAULT_START: Start = '1963-07-01';
 
 type Data = { ff3: Series<'ff3-monthly'>; ff25: Series<'ff25-size-bm-monthly'> };
+/** Data for any model: Carhart also needs mom-monthly and FF5 needs ff5-monthly. */
+type ModelData = Data & { ff5?: Series<'ff5-monthly'>; mom?: Series<'mom-monthly'> };
 
 /** The x with P(F(df1, df2) > x) = q. */
 export function fCritical(q: number, df1: number, df2: number): number {
@@ -50,8 +53,8 @@ export interface FactorTest {
 }
 
 /** Time-series regressions and GRS for the 25 size–B/M portfolios on one model, from start to the end. */
-export function factorTest({ ff3, ff25 }: Data, model: FactorModel, start: string): FactorTest {
-  const panel = factorPanel(ff3, ff25, { start, model });
+export function factorTest({ ff3, ff25, ff5, mom }: ModelData, model: Model, start: string): FactorTest {
+  const panel = modelPanel({ ff3, ff5, mom }, ff25, { start, model });
   const fit = timeSeriesRegressions(panel.excess, panel.factors);
   const result = grs(panel.excess, panel.factors);
   const z = invCdf(0.975);
