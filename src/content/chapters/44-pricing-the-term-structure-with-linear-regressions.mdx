@@ -1,0 +1,343 @@
+---
+title: "Pricing the term structure with linear regressions"
+part: 12
+chapter: 44
+difficulty: 3
+prerequisites: [42, 43]
+summary: "Three rounds of OLS estimate a five-factor affine model from the yield curve; it prices yields to within a basis point, and its 10-year term premium fell from 4.66% in 1985 to below zero around 2020."
+---
+
+import RegressionLab from '../../components/plots/RegressionLab';
+import TermPremium from '../../components/plots/TermPremium';
+import Callout from '../../components/ui/Callout.astro';
+import { Quiz } from '../../components/ui/Quiz';
+
+<Callout type="note" title="What you need from Chapters 3, 6, 42 and 43">
+[Chapter 3](/empirical-finance-lbs/chapters/03-regression-and-standard-errors/) fits a line by OLS and reads its
+slope. [Chapter 6](/empirical-finance-lbs/chapters/06-principal-components/) finds the principal components of many
+series. [Chapter 42](/empirical-finance-lbs/chapters/42-level-slope-curvature-and-bond-risk-premia/) shows that one
+combination of yields forecasts the returns of all bonds at once, and that a principal component too small to matter
+for yields can still carry a forecast.
+[Chapter 43](/empirical-finance-lbs/chapters/43-affine-term-structure-models/) builds the affine model: a VAR for
+the state $\Signal{x_t}$, prices of risk $\Lambda_0 + \Lambda_1x_t$, the recursions for $A_n$ and $B_n$, and the
+model term premium $\mathit{tp}^{(n)}_t$.
+</Callout>
+
+## <span class="section-tag">Hook</span> Why did the 10-year yield rise?
+
+In July 2020 the 10-year Treasury zero-coupon yield was 0.55%. In September 2026 it was 5.28%, a rise of 4.73
+points. Suppose you bought the bond then. Did you expect short rates to stay higher for the next ten years? Or did
+you ask for more pay to hold a long bond?
+
+[Chapter 43](/empirical-finance-lbs/chapters/43-affine-term-structure-models/) split a yield into those two parts,
+but with a model whose numbers we chose by hand. To split the real yield you need a model estimated on the real
+curve. The usual route is maximum likelihood: search over dozens of parameters for those that make the yields most
+likely. Prices depend on the parameters through the recursions, in a nonlinear way, so the search is slow and can
+stop at the wrong place.
+
+Adrian, Crump & Moench (2013) found a shortcut. The whole model comes from three rounds of ordinary least squares,
+and no search at all. In this chapter you run those regressions on our data, check the yields they price, and read
+the history of the 10-year term premium they imply.
+
+## <span class="section-tag">Intuition</span> Exposure times price
+
+First the state. As in [Chapter 42](/empirical-finance-lbs/chapters/42-level-slope-curvature-and-bond-risk-premia/),
+take the principal components of the yield curve. On the paper's sample, the 292 months from 1987-01 to 2011-12, we
+rebuild 118 yields a month, from 3 months to 10 years. The first component, the level, explains 97.0% of their
+variance. The first three explain 99.99% and the first five 99.9998%. So five numbers a month describe the curve
+almost exactly. They are the state $\Signal{x_t}$.
+
+Each month the state moves, partly as forecast and partly by surprise. Call the surprise the **shock**
+$v_{t+1}$. A bond's return reacts to the shock: when the level jumps, long bond prices fall. How much a bond reacts is
+its **exposure**. The widget plots the 10-year bond's excess return in each month against that month's shock to the
+level.
+
+<RegressionLab client:visible initialSource="acm-returns" />
+
+The solid line has slope −0.197. A typical month's level shock is 0.13 (its standard deviation), so it moves the
+10-year bond by about 2.6%. The dashed line is the slope from the full regression, which also holds the other four
+shocks fixed: −0.169.
+
+<p class="try-this"><strong>Try this:</strong> pick the 6-month bond. The slope shrinks to −0.005, because a short
+bond barely reacts to the level. Then go back to 10 years and pick PC2, the slope of the curve: the slope of the line
+turns positive, +0.091.</p>
+
+Now recall what you saw in Chapter 43. A bond's expected excess return is its exposure times the prices of risk, less a convexity
+term. Every bond faces the same prices. So if you know each bond's exposures and how its expected return moves, a
+regression across bonds can find the prices. That gives three rounds of OLS:
+
+1. Fit the state's VAR. Its residuals are the shocks.
+2. Regress each bond's excess return on the shocks and on last month's state. The slopes on the shocks are its
+   exposures. The slopes on the state say how its expected return moves.
+3. Across bonds, regress the numbers from step 2 on the exposures. The slopes are the prices of risk.
+
+<Callout type="key">An expected bond return is exposure times price. Time-series regressions measure each bond's
+exposures; one regression across bonds turns them into prices of risk.</Callout>
+
+## <span class="section-tag">Formalisation</span> Three regressions and what they price
+
+We follow Adrian, Crump & Moench (2013); pages are those of the working-paper pdf. The model runs in months, and a
+maturity $n$ counts months. The test assets are $N = 12$ bonds with $n$ = 6, 12, 18, …, 60, 84 and 120 months (pdf
+p. 16). The excess return of the $n$-month bond is
+$\Ret{rx^{(n)}_{t+1}} = p^{(n-1)}_{t+1} - p^{(n)}_t - \Rf{y^{(1)}_t}$, as in Chapter 40, with the one-month yield
+as the riskless rate.
+
+### Step 1: the state and its VAR
+
+The state is the first $K = 5$ principal components of the yields from 3 to 120 months, about their means, each
+scaled to variance 1. It follows the VAR of Chapter 43:
+
+$$
+\Signal{x_{t+1}} = \mu_x + \Phi\,\Signal{x_t} + v_{t+1}.
+$$
+
+The components have mean zero, so the paper sets $\mu_x = 0$ (pdf p. 20). OLS, one equation at a time, gives
+$\hat\Phi$, the shocks $\hat v_{t+1}$ and their covariance $\hat\Sigma_v = \tfrac1T\sum_t \hat v_{t+1}\hat v_{t+1}'$.
+One honest detail: the GSW files skip 8 of the paper's 300 months. A month enters only when the next month exists,
+so steps 1 and 2 use 284 pairs of months.
+
+<RegressionLab client:visible initialSource="acm-var" />
+
+The level is almost a random walk: its own-lag coefficient is 0.997 alone and 0.996 in the full VAR. The diagonal
+of $\hat\Phi$ falls with each component, from 1.00 to 0.98, 0.83, 0.78 and 0.55. The higher components die out
+within months.
+
+### Why the expected return is exposure times price
+
+Write the bond's surprise as its part along the state shocks plus a part orthogonal to them:
+
+$$
+\begin{aligned}
+& \Ret{rx^{(n)}_{t+1}} - \mathbb{E}_t\big[\Ret{rx^{(n)}_{t+1}}\big] \\
+& = \beta^{(n)\prime}v_{t+1} + \mathit{pe}^{(n)}_{t+1}.
+\end{aligned}
+$$
+
+Here $\beta^{(n)}$ is the exposure, a $K$-vector, and the **return pricing error** $\mathit{pe}^{(n)}_{t+1}$ is
+i.i.d. with variance $\sigma^2_{\mathit{pe}}$. Now price the bond:
+
+1. With $r^{(n)}_{t+1} = p^{(n-1)}_{t+1} - p^{(n)}_t$, Chapter 8 gives
+   $\mathbb{E}_t[\exp(\SDF{m_{t+1}} + r^{(n)}_{t+1})] = 1$.
+2. The two are jointly normal given $x_t$. Use $\log\mathbb{E}[e^z] = \mathbb{E}[z] + \tfrac12\operatorname{Var}(z)$:
+
+   $$
+   \begin{aligned}
+   0 = {} & \mathbb{E}_t\SDF{m_{t+1}} + \tfrac12\operatorname{Var}_t\SDF{m_{t+1}} \\
+   & + \mathbb{E}_t r^{(n)}_{t+1} + \tfrac12\operatorname{Var}_t r^{(n)}_{t+1} \\
+   & + \operatorname{Cov}_t(\SDF{m_{t+1}}, r^{(n)}_{t+1}).
+   \end{aligned}
+   $$
+
+3. Chapter 43 showed $\mathbb{E}_t\SDF{m_{t+1}} + \tfrac12\operatorname{Var}_t\SDF{m_{t+1}} = -\Rf{y^{(1)}_t}$. Move
+   it across. $\Rf{y^{(1)}_t}$ is known at $t$, so the variance and covariance of $r^{(n)}_{t+1}$ are those of
+   $\Ret{rx^{(n)}_{t+1}}$:
+
+   $$
+   \begin{aligned}
+   & \mathbb{E}_t\Ret{rx^{(n)}_{t+1}} + \tfrac12\operatorname{Var}_t\Ret{rx^{(n)}_{t+1}} \\
+   & = -\operatorname{Cov}_t(\SDF{m_{t+1}}, \Ret{rx^{(n)}_{t+1}}).
+   \end{aligned}
+   $$
+
+4. The shock of $\SDF{m_{t+1}}$ is $-(\Lambda_0 + \Lambda_1x_t)'\Sigma_v^{-1}v_{t+1}$, and
+   $\mathit{pe}^{(n)}_{t+1}$ is orthogonal to $v_{t+1}$. So the covariance is
+   $-(\Lambda_0 + \Lambda_1x_t)'\Sigma_v^{-1}\Sigma_v\beta^{(n)} = -\beta^{(n)\prime}(\Lambda_0 + \Lambda_1x_t)$,
+   and the variance is $\beta^{(n)\prime}\Sigma_v\beta^{(n)} + \sigma^2_{\mathit{pe}}$.
+
+5. Put both into step 3 and add the surprise back:
+
+   $$
+   \begin{aligned}
+   \Ret{rx^{(n)}_{t+1}} = {} & \beta^{(n)\prime}(\Lambda_0 + \Lambda_1 x_t) \\
+   & - \tfrac12\big(\beta^{(n)\prime}\Sigma_v\beta^{(n)} + \sigma^2_{\mathit{pe}}\big) \\
+   & + \beta^{(n)\prime}v_{t+1} + \mathit{pe}^{(n)}_{t+1}.
+   \end{aligned}
+   $$
+
+The four lines are the expected return, a convexity term from working in logs, the priced shock and the pricing
+error (the paper's eq. 12, pdf p. 8). Chapter 43's model gives $\beta^{(n)} = B_{n-1}$. Here $\beta^{(n)}$ is left
+free, to be estimated. Stack the $N$ bonds into vectors $\Ret{rx_{t+1}}$ and $\mathit{pe}_{t+1}$, and their
+exposures into the $K \times N$ matrix $\beta$:
+
+$$
+\begin{aligned}
+\Ret{rx_{t+1}} = {} & \beta'(\Lambda_0 + \Lambda_1 x_t) \\
+& - \tfrac12\big(B^\star\operatorname{vec}(\Sigma_v) + \sigma^2_{\mathit{pe}}\mathbf{1}_N\big) \\
+& + \beta'v_{t+1} + \mathit{pe}_{t+1}.
+\end{aligned}
+$$
+
+Row $i$ of $B^\star$ is $\operatorname{vec}(\beta^{(n_i)}\beta^{(n_i)\prime})'$, so entry $i$ of
+$B^\star\operatorname{vec}(\Sigma_v)$ is bond $i$'s convexity term $\beta^{(n_i)\prime}\Sigma_v\beta^{(n_i)}$.
+
+### Step 2: returns on the shocks and the lagged state
+
+The last formula is a regression. For each bond,
+
+$$
+\begin{aligned}
+\Ret{rx^{(n)}_{t+1}} = {} & a^{(n)} + \beta^{(n)\prime}\hat v_{t+1} \\
+& + \xi^{(n)\prime}\Signal{x_t} + \mathit{pe}^{(n)}_{t+1},
+\end{aligned}
+$$
+
+with $a^{(n)} = \beta^{(n)\prime}\Lambda_0 - \tfrac12(\beta^{(n)\prime}\Sigma_v\beta^{(n)} + \sigma^2_{\mathit{pe}})$
+and $\xi^{(n)\prime} = \beta^{(n)\prime}\Lambda_1$. The shock carries the surprise and $x_t$ carries what was known,
+so one OLS per bond separates the exposure $\hat\beta^{(n)}$ from the slopes $\hat\xi^{(n)}$ that move its expected
+return. The mean squared residual over bonds and months is $\hat\sigma^2_{\mathit{pe}}$. On our data
+$\hat\sigma_{\mathit{pe}}$ is 1.6 basis points a month: five shocks and five components explain almost all of each
+bond's return.
+
+### Step 3: prices of risk from a regression across maturities
+
+Step 2 says that for each component $j$, the 12 slopes $\xi^{(n)}_j$ are the exposures $\beta^{(n)}$ times column
+$j$ of $\Lambda_1$, with no constant. So a regression of $\hat\xi^{(n)}_j$ on $\hat\beta^{(n)}$ across the 12
+maturities estimates that column. In the same way, $\hat a^{(n)}$ plus the convexity term, regressed on
+$\hat\beta^{(n)}$, estimates $\Lambda_0$. Stacked, with $\hat a$ the $N$-vector of intercepts and $\hat\xi$ the
+$K \times N$ matrix of slopes (pdf pp. 9–10):
+
+$$
+\begin{aligned}
+\hat\Lambda_0 &= (\hat\beta\hat\beta')^{-1}\hat\beta\,\big(\hat a \\
+&\quad + \tfrac12(\hat B^\star\operatorname{vec}(\hat\Sigma_v) + \hat\sigma^2_{\mathit{pe}}\mathbf{1}_N)\big), \\
+\hat\Lambda_1 &= (\hat\beta\hat\beta')^{-1}\hat\beta\,\hat\xi'.
+\end{aligned}
+$$
+
+<RegressionLab client:visible initialSource="acm-cross-section" />
+
+The widget regresses on one exposure at a time, while the full regression uses all five at once. The exposures
+are correlated across maturities, so leaving four out can mislead badly. For the fifth component the one-regressor
+slope is 1.25; the full $(\hat\Lambda_1)_{55}$ is −0.33, with the opposite sign.
+
+This resembles the two-pass regression of
+[Chapter 17](/empirical-finance-lbs/chapters/17-cross-sectional-regressions-and-fama-macbeth/), with three
+differences. Chapter 17 regresses mean returns on betas and gets one premium per factor; here the slopes on the
+state are regressed too, which gives the matrix $\Lambda_1$ that makes premia move. The convexity term is added
+before the regression. And there is no constant, no zero-beta rate: the riskless one-month yield is already
+subtracted. Last, the short rate $\Rf{y^{(1)}_t} = -A_1 - B_1'x_t$ is regressed on a constant and $x_t$, which
+gives $\hat A_1$ and $\hat B_1$.
+
+### No recursion imposed, and yet
+
+Steps 1 to 3 never use the recursions of Chapter 43. Now put the estimates into them. The model says
+$\beta^{(n)} = B_{n-1}$, so the regression exposures and the recursion's loadings should agree. Across 12 bonds and
+5 components, the largest gap is 0.00106, for the 10-year bond's exposure to the level: −0.1692 from step 2 against
+−0.1703 from the recursion, 0.6% of it. Its standard error (the paper's eq. 20) is only 0.00011, so the gap is about
+10 standard errors: the data can detect it, but it is too small to matter. The paper finds the same (pdf p. 24).
+The step 2 widget shows $B_{n-1}$ in its readout.
+
+### Fitted yields and their pricing errors
+
+The recursions turn the estimates into fitted yields, $y^{(n)}_t = -(\hat A_n + \hat B_n'x_t)/n$. The model was fitted
+to returns, never to yields, so the yields are a test. The **yield pricing error** is the observed minus the fitted
+yield. On the paper's sample, in basis points, ours next to theirs (Table 2, Panel A, pdf p. 55, which reports
+percent):
+
+| Maturity | Mean, ours / theirs | S.d., ours / theirs |
+|---|---|---|
+| 1 year | −0.06 / −0.1 | 0.46 / 0.4 |
+| 2 years | −0.05 / 0.0 | 0.52 / 0.6 |
+| 3 years | −0.10 / −0.1 | 0.48 / 0.6 |
+| 5 years | −0.25 / −0.3 | 0.44 / 0.4 |
+| 7 years | −0.26 / −0.3 | 0.45 / 0.4 |
+| 10 years | −0.34 / −0.4 | 0.77 / 0.8 |
+
+Less than a basis point on average, and the largest 10-year error in any month is 3.1 basis points.
+
+### Prices of risk against the paper
+
+Our estimates on the paper's sample, next to theirs (Table 3, pdf p. 55): for each component, its entry of
+$\hat\Lambda_0$ and its own entry on the diagonal of $\hat\Lambda_1$. We have no standard errors for
+$\hat\Lambda_0$ and $\hat\Lambda_1$: the library does not compute the paper's formula for them.
+
+| PC | $\hat\Lambda_0$, ours / theirs | Diagonal of $\hat\Lambda_1$, ours / theirs |
+|---|---|---|
+| 1 | −0.019 / −0.019 | −0.003 / −0.003 |
+| 2 | −0.012 / 0.013 | −0.005 / −0.011 |
+| 3 | −0.030 / −0.030 | −0.097 / −0.093 |
+| 4 | −0.040 / 0.042 | −0.053 / −0.058 |
+| 5 | 0.013 / 0.005 | −0.333 / −0.324 |
+
+As [Chapter 6](/empirical-finance-lbs/chapters/06-principal-components/) warns, a component's sign means nothing
+by itself. Our second and fourth components point the other way, which flips the sign of their rows and columns.
+With that, the two sets agree closely. The first row of $\hat\Lambda_1$, the price of level risk, is
+(−0.003, 0.014, −0.005, −0.011, 0.027) for us and (−0.003, −0.016, −0.005, 0.012, 0.030) for them. Its largest
+entry is on the fifth component, which barely moves yields. In our estimate, a rise of one standard deviation in
+the fifth component lowers the 10-year bond's expected excess return by 4.52 points a year. They read a fall in it
+as a rise of about 6% (pdf p. 21).
+
+### The term premium since 1985
+
+Now estimate the model on all 479 months, 1985-11 to 2026-09. The 10-year term premium is highest in the first
+month, 4.66%. It falls to 2.68% in 1994-12, 1.38% in 2008-12 and 0.32% in 2011-12. It is negative in 78 months
+between 2012-05 and 2023-07, with a low of −1.31% in 2020-07. In 2026-09 it is 1.16%. Its standard deviation, 1.36
+points, is as large as that of the risk-neutral yield, 1.22: the premium moves about as much as expected short rates.
+
+So, the Hook's answer: of the 4.73-point rise from 2020-07 to 2026-09, 2.26 points came from higher expected short
+rates and 2.47 from a higher term premium.
+
+The level of the premium depends on the sample. Over the paper's 292 months the two estimates have a correlation of
+0.98, but the one from all months is higher by 0.32 points on average, and by up to 1.22. With a level as
+persistent as 0.997 a month, a few decades hold few cycles, so the premium's average is the least precise part. Its
+ups and downs are robust.
+
+## <span class="section-tag">Playground</span> Split the yield month by month
+
+The widget draws the estimated model's fitted yield, its risk-neutral yield and the term premium for every month.
+Pick the sample, the maturity and a month; the readout gives that month's three values and the yield pricing error.
+
+<TermPremium client:visible preset="acm" />
+
+<p class="try-this"><strong>Try this:</strong> the widget opens on the paper's sample at 10 years in 2011-12: a
+fitted yield of 1.98%, a risk-neutral yield of 1.49%, a term premium of 0.49% and a pricing error of +0.8 basis
+points. Move to 2008-12: 2.89%, 1.49% and 1.40%. Switch to all months: the same month gives 2.89%, 1.51% and 1.38%.</p>
+
+<p class="try-this"><strong>Try this too:</strong> on all months, go to 2020-07 and then to 2026-09, and watch both
+lines climb. Then, in 2026-09, move the maturity to 1 year: the premium is 0.01%. At 2 years it is 0.12%. Short
+bonds carry almost no premium.</p>
+
+## <span class="section-tag">Check yourself</span> Three questions
+
+<Quiz
+  client:visible
+  question="In step 2, why regress each excess return on the shocks $\hat v_{t+1}$ and not only on the lagged state $x_t$?"
+  options={["The slope on the shocks is the bond's exposure $\\beta^{(n)}$, which step 3 needs", "The shocks make the $R^2$ larger, which is the goal", "The lagged state is not known at $t$", "Without the shocks OLS has no solution"]}
+  answer={0}
+  explanation="The return's surprise is $\beta^{(n)\prime}v_{t+1}$ plus a pricing error, so the slope on the shocks measures the exposure. The slope on $x_t$ is $\xi^{(n)\prime} = \beta^{(n)\prime}\Lambda_1$, and step 3 needs both to recover $\Lambda_1$."
+/>
+
+<Quiz
+  client:visible
+  question="Step 3 estimates column $j$ of $\Lambda_1$ by a regression across the 12 maturities. What is regressed on what?"
+  options={["The slopes $\\hat\\xi^{(n)}_j$ on the exposures $\\hat\\beta^{(n)}$, with no constant", "The mean excess returns on the exposures, with a constant", "The yields on the principal components", "The exposures on the slopes, with a constant"]}
+  answer={0}
+  explanation="Step 2 implies $\xi^{(n)}_j = \beta^{(n)\prime}(\text{column } j \text{ of } \Lambda_1)$ for every maturity, a regression through the origin. Regressing mean returns on betas with a constant is the two-pass test of Chapter 17."
+/>
+
+<Quiz
+  client:visible
+  question="The regressions never impose $\beta^{(n)} = B_{n-1}$, yet on our data the two differ by at most 0.00106. What does that show?"
+  options={["The affine model's restriction holds closely in the data, so the free estimates price bonds consistently", "The regressions imposed the restriction after all", "The standard errors are wrong", "The term premium must be zero"]}
+  answer={0}
+  explanation="The recursions are used only after the estimate. That the free exposures land almost on the recursion's loadings is a check of the model, as the paper notes (pdf p. 24). The gap is about 10 standard errors, but 0.6% of the exposure."
+/>
+
+## <span class="section-tag">Recap & next up</span> What to remember
+
+- The state is five principal components of yields, which describe the curve almost exactly. Its VAR is step 1.
+- A bond's expected excess return is $\beta^{(n)\prime}(\Lambda_0 + \Lambda_1x_t)$ less a convexity term. Step 2
+  regresses returns on the shocks and the lagged state; step 3 regresses the results on $\hat\beta$ across maturities
+  to get $\hat\Lambda_0$ and $\hat\Lambda_1$.
+- No recursion is imposed, yet $\hat\beta^{(n)}$ lands within 0.6% of $B_{n-1}$, and the fitted yields miss the data
+  by less than a basis point on average, as in the paper's Table 2.
+- On our data the 10-year term premium fell from 4.66% in 1985-11 to −1.31% in 2020-07 and stood at 1.16% in 2026-09.
+  Its level depends on the sample more than its ups and downs.
+
+**Next up:** "Spanned and unspanned factors" asks whether anything outside the yield curve, such as growth or
+inflation, forecasts bond returns beyond what the curve already holds.
+
+### Further reading
+
+- Adrian, Crump & Moench (2013), *Journal of Financial Economics*; pages cited are those of the working paper,
+  New York Fed Staff Report 340

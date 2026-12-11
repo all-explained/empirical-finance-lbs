@@ -1,10 +1,12 @@
-import { Line, useMovable, useTransformContext, vec } from 'mafs';
+import { Line, Point, useMovable, useTransformContext, vec } from 'mafs';
 import { useMemo, useRef, useState } from 'react';
+import { acmStepRegressions, type AcmStepChoice } from '../../lib/finance/acm';
 import { arithmeticMean } from '../../lib/finance/returns';
 import { ols } from '../../lib/stats/ols';
 import { Button, Segmented, Select } from '../ui/controls';
 import { RichText } from '../ui/Tex';
 import { WidgetFrame } from '../ui/WidgetFrame';
+import { ACM_STEPS, useAcmViews, type AcmPreset } from './acmSample';
 import { useTweened } from './animation';
 import { extent, niceTicks } from './format';
 import { PlotFrame } from './PlotFrame';
@@ -62,9 +64,12 @@ function GmmLab() {
  * lines at the slope ± 2 standard errors, classical or White. Every dot can be dragged.
  * Real data (ff25-size-bm-monthly with ff3-monthly) or a seeded simulation with even or fanning noise.
  * Chapter 26 ('gmm'): mean excess returns on covariances with the market, fitted through the origin.
+ * Chapter 44 ('acm-var', 'acm-returns', 'acm-cross-section'): one regression of each step of the Adrian–Crump–Moench
+ * estimator, see AcmLab.
  */
-export default function RegressionLab({ initialSource = 'data' }: { initialSource?: Source }) {
-  return initialSource === 'gmm' ? <GmmLab /> : <MarketLab initialSource={initialSource} />;
+export default function RegressionLab({ initialSource = 'data' }: { initialSource?: Source | AcmPreset }) {
+  if (initialSource in ACM_STEPS) return <AcmLab preset={initialSource as AcmPreset} />;
+  return initialSource === 'gmm' ? <GmmLab /> : <MarketLab initialSource={initialSource as Source} />;
 }
 
 function Lab({ initialSource, data, failed, view = null }: { initialSource: Source; data: RegressionSample | null; failed: boolean; view?: SdfView | null }) {
@@ -248,6 +253,166 @@ function Lab({ initialSource, data, failed, view = null }: { initialSource: Sour
           ? `Data: ff25-size-bm-monthly (portfolio ${PORTFOLIO}: the largest fifth of US stocks by size, highest fifth by book-to-market) and ff3-monthly (Mkt-RF, RF), Kenneth French Data Library, ${period}. Excess return = portfolio return − RF. Returns in percent per month. Drag a dot, or focus it and use the arrow keys.`
           : `Simulated (seeded): ${points.length} months of a market excess return with mean 0.5% and volatility 4.5% a month, and a stock with true $\\beta = 1.2$ and noise of 4% a month on average. ${source === 'fan' ? 'Here the noise is small in calm months and large when the market moves a lot.' : 'Here the noise has the same size every month.'} Both cases use the same random draws. Re-roll for a new seed.`
       }
+    />
+  );
+}
+
+const COMPONENTS = ['0', '1', '2', '3', '4'] as const;
+type Component = (typeof COMPONENTS)[number];
+const ACM_TITLES: Record<AcmPreset, string> = {
+  'acm-var': 'Step 1: how persistent is each component?',
+  'acm-returns': 'Step 2: how much does a bond move with each shock?',
+  'acm-cross-section': 'Step 3: prices of risk from a regression across maturities',
+};
+
+/** Digits that tell neighbouring ticks apart. */
+const tickDigits = (ticks: number[]) => (ticks.length > 1 ? Math.max(0, Math.ceil(-Math.log10(ticks[1] - ticks[0]) - 1e-9)) : 2);
+const maturityName = (n: number) => (n % 12 === 0 ? `${n / 12} ${n === 12 ? 'year' : 'years'}` : `${n} months`);
+
+/**
+ * Chapter 44: one regression of a step of the Adrian–Crump–Moench estimator on the paper's sample, from
+ * acmStepRegressions, with its fitted line (solid) and a line with the full estimate's slope (dashed). Step 1: a
+ * principal component on its own lag. Step 2: a bond's excess return on one state shock. Step 3: across the 12
+ * maturities, the slopes on one component against the exposures to its shock.
+ */
+function AcmLab({ preset }: { preset: AcmPreset }) {
+  const step = ACM_STEPS[preset];
+  const { views, failed } = useAcmViews();
+  const [component, setComponent] = useState<Component>('0');
+  const [maturity, setMaturity] = useState('120');
+  const k = Number(component);
+  const n = Number(maturity);
+  const view = views?.paper ?? null;
+
+  const regression = useMemo(() => {
+    if (!view) return null;
+    const choice: AcmStepChoice = step === 2 ? { step, maturity: n, component: k } : { step, component: k };
+    return acmStepRegressions(view.inputs, view.estimate, choice);
+  }, [view, step, n, k]);
+
+  const title = ACM_TITLES[preset];
+  if (!view || !regression) {
+    const note = failed ? 'The data did not load.' : 'Loading the data…';
+    return (
+      <WidgetFrame title={title} ariaLabel={`One regression of the Adrian–Crump–Moench estimator. ${note}`} plotHeight={HEIGHT}
+        plot={<p style={{ padding: '1rem', margin: 0, color: 'var(--text-muted)' }}>{note}</p>} readout={<p>{note}</p>} />
+    );
+  }
+
+  const { x, y, labels, intercept, slope, full } = regression;
+  const throughOrigin = step !== 2;
+  const [xLo, xHi] = extent(throughOrigin ? [0, ...x] : x);
+  const [yLo, yHi] = extent(throughOrigin ? [0, ...y] : y);
+  const [px, py] = [(xHi - xLo) * 0.08, (yHi - yLo) * 0.08];
+  const [x0, x1, y0, y1] = [xLo - px, xHi + px, yLo - py, yHi + py];
+  // Both lines pass through the point the fit pivots on: the origin, or the point of means when there is a constant.
+  const pivot: Vec = throughOrigin ? [0, 0] : [arithmeticMean(x), arithmeticMean(y)];
+  const ends = (b: number): [Vec, Vec] => {
+    const at = (u: number): Vec => [u, pivot[1] + b * (u - pivot[0])];
+    const xAt = (v: number) => pivot[0] + (v - pivot[1]) / b;
+    const clip = ([u, v]: Vec): Vec => (v < y0 ? [xAt(y0), y0] : v > y1 ? [xAt(y1), y1] : [u, v]);
+    return [clip(at(x0)), clip(at(x1))];
+  };
+  const xTicks = niceTicks(x0, x1, 5);
+  const yTicks = niceTicks(y0, y1, 6);
+  const formatX = (v: number) => num(v, tickDigits(xTicks));
+  const formatY = step === 2 ? (v: number) => pct(v, Math.max(0, tickDigits(yTicks) - 2)) : (v: number) => num(v, tickDigits(yTicks));
+  // Step 3's slopes need five decimals: widen the left margin to the longest tick label, about 7px a character at 12px.
+  const marginLeft = Math.max(48, 14 + 7 * Math.max(...yTicks.map((v) => formatY(v).length)));
+
+  const { inputs, estimate, fit } = view;
+  const pc = `PC${k + 1}`;
+  const first = month(labels[0]);
+  const last = month(labels.at(-1)!);
+  const exposure = fit.exposures.find((e) => e.n === n);
+  const axis = {
+    1: { x: `${pc} in month t`, y: `${pc} in month t + 1`, dots: 'months' },
+    2: { x: `shock to ${pc}, month t + 1`, y: `${maturityName(n)} excess return, a month`, dots: 'months' },
+    3: { x: `exposure to the ${pc} shock`, y: `slope on ${pc}`, dots: 'maturities' },
+  }[step];
+  const fullName = { 1: `the full VAR's coefficient`, 2: 'the full regression\'s exposure', 3: 'the full price of risk' }[step];
+  const pointLabel = (i: number) => (step === 3 ? `${maturityName(Number(labels[i]))}: exposure ${num(x[i], 4)}, slope ${num(y[i], 5)}` : '');
+
+  const plot = (
+    <PlotFrame x={[x0, x1]} y={[y0, y1]} height={HEIGHT} xTicks={xTicks} yTicks={yTicks} formatX={formatX} formatY={formatY}
+      xLabel={axis.x} yLabel={axis.y} baseline={y0 < 0 && y1 > 0 ? 0 : undefined} marginLeft={marginLeft}>
+      {x.map((u, i) => (
+        <Point key={i} x={u} y={y[i]} color="var(--c-data)" opacity={step === 3 ? 0.9 : 0.55} svgCircleProps={{ r: step === 3 ? 5 : 2.5 }} />
+      ))}
+      <Line.Segment point1={ends(full)[0]} point2={ends(full)[1]} color="var(--c-model)" weight={1.5} opacity={0.8} style="dashed" />
+      <Line.Segment point1={ends(slope)[0]} point2={ends(slope)[1]} color="var(--c-model)" weight={2.5} />
+    </PlotFrame>
+  );
+
+  const controls = (
+    <>
+      <Segmented label="Principal component" value={component} onChange={setComponent}
+        options={COMPONENTS.map((c) => ({ value: c, label: `PC${Number(c) + 1}` }))} />
+      {step === 2 && (
+        <Select label="Bond maturity" value={maturity} onChange={setMaturity}
+          options={inputs.returnMonths.map((m) => ({ value: String(m), label: maturityName(m) }))} />
+      )}
+    </>
+  );
+
+  const readout = (
+    <>
+      <p style={{ margin: '0 0 0.5rem' }}>
+        <span style={{ color: 'var(--c-data)', display: 'block' }}>● dots: {axis.dots}</span>
+        <span style={{ color: 'var(--c-model)', display: 'block' }}>— solid: {pc} alone</span>
+        <span style={{ color: 'var(--c-model)', display: 'block' }}>– – dashed: full estimate</span>
+      </p>
+      <dl className="readout-grid">
+        {step === 2 && (
+          <>
+            <dt><RichText>{'Intercept $\\hat a$'}</RichText></dt>
+            <dd>{pct(intercept, 2)} a month</dd>
+          </>
+        )}
+        <dt>Slope, {pc} alone</dt>
+        <dd style={{ color: 'var(--c-model)' }}>{num(slope, step === 3 ? 4 : 3)}</dd>
+        {step === 1 && <dt><RichText>{`Full VAR $\\hat\\Phi_{${k + 1}${k + 1}}$`}</RichText></dt>}
+        {step === 2 && <dt><RichText>{`Full $\\hat\\beta^{(${n})}_{${k + 1}}$`}</RichText></dt>}
+        {step === 3 && <dt><RichText>{`Full $(\\hat\\Lambda_1)_{${k + 1}${k + 1}}$`}</RichText></dt>}
+        <dd style={{ color: 'var(--c-model)' }}>{num(full, step === 3 ? 4 : 3)}</dd>
+        {step === 2 && exposure && (
+          <>
+            <dt>Standard error</dt>
+            <dd>{num(exposure.se[k], 5)}</dd>
+            <dt><RichText>{`Recursion $(B_{${n - 1}})_{${k + 1}}$`}</RichText></dt>
+            <dd>{num(exposure.B[k], 3)}</dd>
+          </>
+        )}
+        <dt>{step === 3 ? 'Maturities' : 'Months'}</dt>
+        <dd>{x.length}</dd>
+      </dl>
+    </>
+  );
+
+  const span = `${month(inputs.dates[0])} to ${month(inputs.dates.at(-1)!)}`;
+  const what = {
+    1: `${pc} in month t + 1 against ${pc} in month t, ${x.length} pairs of months from ${first} to ${last}.`,
+    2: `the ${maturityName(n)} bond's excess return in month t + 1 against the estimated shock to ${pc} in that month, ${x.length} months from ${first} to ${last}.`,
+    3: `the ${x.length} return maturities, 6 months to 10 years: each bond's slope on ${pc} in step 2 against its exposure to the ${pc} shock. ${x.map((_, i) => pointLabel(i)).join('; ')}.`,
+  }[step];
+  const caption = `Data: gsw-svensson-parameters (Federal Reserve; Gürkaynak, Sack and Wright, 2007), the paper's sample ${span}:`
+    + ` ${inputs.dates.length} months, ${estimate.pairs.length} of them followed by the next month. State: the first five principal components`
+    + ' of the yields at 3 to 120 months, each scaled to variance 1. '
+    + {
+      1: 'Fit: OLS of the component on its own lag with no constant, because the components have mean zero. The full VAR also uses the other four lags.',
+      2: 'Excess return: the log return of buying the bond and selling it a month later, less the one-month yield, in % a month. Shock: the residual of step 1. Fit: OLS with a constant. The full regression also uses the other four shocks and the five components in month t.',
+      3: 'Exposure: step 2\'s slope on the shock. Slope: step 2\'s slope on the component in month t. Fit: OLS through the origin, as in step 3. The full regression uses all five exposures at once.',
+    }[step];
+
+  return (
+    <WidgetFrame
+      title={title}
+      ariaLabel={`Scatter of ${what} The solid line, from ${pc} alone, has slope ${num(slope, 4)}; the dashed line has ${fullName}, ${num(full, 4)}.`}
+      plotHeight={HEIGHT}
+      plot={plot}
+      controls={controls}
+      readout={readout}
+      caption={caption}
     />
   );
 }
