@@ -125,10 +125,10 @@ variance is the quadratic form in the middle term without the $\tfrac12$. For a 
 $\log\mathbb{E}[e^z] = \mathbb{E}[z] + \tfrac12\operatorname{Var}(z)$, so
 $\log\mathbb{E}_t[\SDF{M_{t+1}}] = -\Rf{y^{(1)}_t}$: the one-month bond, which pays 1 for sure, is priced right.
 
-Many textbooks write the shock as $\Sigma_v^{1/2}\varepsilon_{t+1}$, with $\varepsilon_{t+1} \sim N(0, I)$, and
-quote prices of risk per unit of $\varepsilon$, which here are $(\Sigma_v^{1/2})^{-1}\Lambda_0$ and
-$(\Sigma_v^{1/2})^{-1}\Lambda_1$; so the $\Sigma\lambda_0$ and $\Sigma\lambda_1$ in their recursions are our
-$\Lambda_0$ and $\Lambda_1$, and the two forms give the same prices. The widget's sliders are these prices per unit
+Another common form writes the shock as $\Sigma_v^{1/2}\varepsilon_{t+1}$, with $\varepsilon_{t+1} \sim N(0, I)$,
+and quotes prices of risk per unit of $\varepsilon$, which here are $(\Sigma_v^{1/2})^{-1}\Lambda_0$ and
+$(\Sigma_v^{1/2})^{-1}\Lambda_1$; so the $\Sigma\lambda_0$ and $\Sigma\lambda_1$ in its recursions, with $\Sigma$
+for the root $\Sigma_v^{1/2}$, are our $\Lambda_0$ and $\Lambda_1$, and the two forms give the same prices. The widget's sliders are these prices per unit
 of shock, Sharpe ratios per month. At the defaults the constant is −0.38 and the shock's standard deviation 0.0025,
 so $\Lambda_0 = -0.00095$.
 
