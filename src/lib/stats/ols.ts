@@ -1,4 +1,4 @@
-export type CovarianceType = 'classical' | 'white' | 'newey-west' | 'hansen-hodrick';
+export type CovarianceType = 'classical' | 'white' | 'newey-west' | 'hansen-hodrick' | 'cluster';
 
 export interface OLSOptions {
   intercept?: boolean;
@@ -7,6 +7,8 @@ export interface OLSOptions {
   hc1?: boolean;
   /** Maximum lag for either serial-correlation estimator. Defaults to zero. */
   lags?: number;
+  /** For errors: 'cluster' only: one or two label arrays, one label per observation in each. */
+  clusters?: readonly (readonly (string | number)[])[];
 }
 
 export interface OLSResult {
@@ -128,14 +130,46 @@ export function serialCovariance(scores: number[][], lags: number, bartlett: boo
   return covariance;
 }
 
+/** Sum over clusters of S_g S_g', with S_g the sum of the scores d_t epsilon-hat_t of the observations in cluster g,
+ * times G/(G-1) * (T-1)/(T-K), where G counts the clusters.
+ */
+function oneWayCluster(scores: number[][], labels: readonly string[], K: number): number[][] {
+  const sums = new Map<string, number[]>();
+  scores.forEach((score, t) => {
+    const sum = sums.get(labels[t]) ?? Array(K).fill(0);
+    score.forEach((value, j) => { sum[j] += value; });
+    sums.set(labels[t], sum);
+  });
+  const G = sums.size;
+  if (G < 2) throw new Error('ols: clustering needs at least two clusters in each dimension');
+  const T = scores.length;
+  return white([...sums.values()], false).map((row) => row.map((value) => value * G / (G - 1) * (T - 1) / (T - K)));
+}
+
+/** Cluster-robust covariance (Cameron, Gelbach & Miller 2011). One dimension: oneWayCluster. Two dimensions:
+ * V_1 + V_2 - V_12, where V_12 clusters on the cells that share both labels. Each term takes its own small-sample
+ * factor G/(G-1) * (T-1)/(T-K), with G that term's number of clusters (Stata's convention). With one observation per
+ * cluster the factor is T/(T-K) and the estimate is White HC1. The two-way difference can make a diagonal variance
+ * negative; its standard error is then NaN, as for Hansen–Hodrick.
+ */
+function clusterCovariance(scores: number[][], clusters: readonly (readonly (string | number)[])[], K: number): number[][] {
+  const labels = clusters.map((dimension) => dimension.map(String));
+  if (labels.length === 1) return oneWayCluster(scores, labels[0], K);
+  // JSON keeps the two labels apart whatever characters they contain.
+  const cells = labels[0].map((label, t) => JSON.stringify([label, labels[1][t]]));
+  const [first, second, both] = [labels[0], labels[1], cells].map((dimension) => oneWayCluster(scores, dimension, K));
+  return first.map((row, i) => row.map((value, j) => value + second[i][j] - both[i][j]));
+}
+
 /** Ordinary least squares. X contains regressor columns, in time order.
  * Requires T > K, including the optional intercept, for residual degrees of freedom.
- * Robust estimators use no finite-sample correction except the explicit White HC1 option.
- * Hansen–Hodrick can have negative diagonal variances; their standard errors are NaN.
+ * Robust estimators use no finite-sample correction except the explicit White HC1 option and the stated factor of
+ * clustered errors. Hansen–Hodrick and two-way clustering can have negative diagonal variances; their standard
+ * errors are NaN.
  */
 export function ols(y: readonly number[], X: readonly (readonly number[])[], options: OLSOptions = {}): OLSResult {
-  const { intercept = true, errors = 'classical', hc1 = false, lags = 0 } = options;
-  if (!['classical', 'white', 'newey-west', 'hansen-hodrick'].includes(errors)) {
+  const { intercept = true, errors = 'classical', hc1 = false, lags = 0, clusters = [] } = options;
+  if (!['classical', 'white', 'newey-west', 'hansen-hodrick', 'cluster'].includes(errors)) {
     throw new Error('ols: unknown covariance estimator');
   }
   if (X.some((column) => column.length !== y.length)) throw new Error('ols: unequal lengths of y and X columns');
@@ -150,13 +184,17 @@ export function ols(y: readonly number[], X: readonly (readonly number[])[], opt
   if ((errors === 'newey-west' || errors === 'hansen-hodrick') && (!Number.isInteger(lags) || lags < 0 || lags >= T)) {
     throw new Error('ols: lags must be an integer from 0 to nobs - 1');
   }
+  if (errors === 'cluster' && (clusters.length < 1 || clusters.length > 2 || clusters.some((labels) => labels.length !== T))) {
+    throw new Error('ols: clustering needs one or two label arrays with one label per observation');
+  }
   const { coefficients, influence } = fitQR(y, columns);
   const fitted = y.map((_, t) => columns.reduce((sum, column, j) => sum + column[t] * coefficients[j], 0));
   const residuals = y.map((value, t) => value - fitted[t]);
   const scores = influence.map((d, t) => d.map((value) => value * residuals[t]));
   const covariance = errors === 'classical' ? classical(influence, residuals, K)
     : errors === 'white' ? white(scores, hc1)
-      : serialCovariance(scores, lags, errors === 'newey-west');
+      : errors === 'cluster' ? clusterCovariance(scores, clusters, K)
+        : serialCovariance(scores, lags, errors === 'newey-west');
   const standardErrors = covariance.map((row, j) => Math.sqrt(row[j]));
   const tStats = coefficients.map((value, j) => value / standardErrors[j]);
   const mean = intercept ? y.reduce((sum, value) => sum + value, 0) / T : 0;
