@@ -1,0 +1,333 @@
+---
+title: "Mutual funds in equilibrium"
+part: 15
+chapter: 55
+difficulty: 2
+prerequisites: [50]
+summary: "Skilled managers need not beat the market net of fees: investors learn skill from past returns and move money until the expected net return is zero, so flows chase performance while returns stay unpredictable and the manager keeps the rent."
+---
+
+import BerkGreen from '../../components/plots/BerkGreen';
+import Callout from '../../components/ui/Callout.astro';
+import { Quiz } from '../../components/ui/Quiz';
+
+<Callout type="note" title="What you need from Chapter 50">
+[Chapter 50](/empirical-finance-lbs/chapters/50-bayes-updating-and-priors/) updates a normal prior about a mean
+with normal data. Precisions add, the posterior mean is a weighted average of the prior mean and the data, and the
+weight on each new observation falls as the data pile up. This chapter puts that learner in front of a fund manager.
+</Callout>
+
+## <span class="section-tag">Hook</span> If the manager is skilled, why are her investors not rich?
+
+[Chapter 54](/empirical-finance-lbs/chapters/54-experience-expectations-and-overreaction/) closed Part XIV with
+people who learn from the returns they live through. Part XV turns to the people who are paid to manage other
+people's money, and to the investors who watch them.
+
+Two findings about actively managed mutual funds look hard to square. Berk & Green (2004, working paper pdf p. 3)
+sum up the literature they start from. First, studies since Jensen (1968) find little sign that the average active
+fund beats a passive benchmark once fees are paid, and good past performance barely predicts good future
+performance. Second, money pours into funds that did well last year and leaves funds that did badly.
+
+Read together, the two facts seem to say that investors are fools: they chase a past that does not repeat. Or else
+managers have no skill, and fees pay for nothing. Here is the question this chapter answers. Can managers be
+skilled, investors be rational, and the two facts still hold?
+
+Berk & Green say yes, and their model is short enough to build from scratch. Mutual fund data are licensed, and
+this site does not have them. So every number in this chapter comes from their model, run on fixed seeds.
+
+## <span class="section-tag">Intuition</span> Skill meets a crowd of investors
+
+Picture a manager with a real edge. On the first dollar she runs, her stock picks beat the benchmark by 10% a year
+on average. But her edge does not scale. The more money she runs actively, the more her trades move prices and the
+thinner her ideas get spread. Each extra dollar earns less than the one before.
+
+Now add investors who compete for good returns. If they expect her fund to beat the benchmark after fees, more
+money flows in. The new money pushes her into the costly region, and the expected return falls. Money stops
+flowing only when the next dollar expects to earn exactly what the benchmark pays. Her skill is still there, but
+it now shows up in the fund's size, not in its return.
+
+Nobody knows her skill for sure, though. Investors learn it from her returns, as the learner of Chapter 50 learns a
+mean. A good year raises their belief, so money flows in. A bad year lowers it, so money flows out. Flows chase
+performance because performance is news about skill.
+
+The widget follows one such fund for 30 years. The top panel shows her true skill (dashed) and investors' belief
+with its 95% band. The middle panel shows the fund's size, split into money run actively and money indexed. The
+bottom panel shows the net return investors get each year.
+
+<BerkGreen client:visible />
+
+<p class="try-this"><strong>Try this:</strong> the widget opens after 10 years. Investors believe the skill is
+8.2% a year, the fund holds \$37.5 million, it runs 37% of that actively, and the net return has averaged +1.1% a
+year. Press "▶ Play". By year 30 the belief is 10.8%, close to the true 10%, the fund has grown to \$65.0 million,
+and only 28% of it is run actively. The dashed line in the bottom panel starts at 1.6% in year 1 and ends near zero,
+at −0.2%.</p>
+
+That dashed line is the expected net return investors would get if the fund's size were frozen at that year's level
+and someone told them her true skill. It is positive at first because investors start out underrating her. As they
+learn, the fund grows, and the gap closes.
+
+<Callout type="key">Competition among investors pushes the expected net return of every fund to zero, given what
+investors know. A skilled manager is not rewarded with high returns but with a large fund.</Callout>
+
+## <span class="section-tag">Formalisation</span> Skill, size, learning and flows
+
+Time runs in years, as in the paper. Every return is an excess return over a passive benchmark (an index fund),
+so the benchmark itself earns $R^B_t = 0$. Sizes are in \$ millions.
+
+### The active return, the fee and the costs
+
+The manager's active strategy earns, on its first dollar and before any cost or fee,
+
+$$
+\begin{aligned}
+\Ret{R^{\mathrm{act}}_t} &= \Err{\alpha} + \Err{\varepsilon_t}, \\
+\varepsilon_t &\sim N(0, \sigma^2),
+\end{aligned}
+$$
+
+with the shocks independent over time (Berk & Green, pdf p. 10). Her skill $\alpha$ is an alpha in the sense of
+[Chapter 16](/empirical-finance-lbs/chapters/16-time-series-tests-and-grs/): a return beyond what the benchmark
+pays. Here it is measured on the first dollar, before costs and fees. Nobody knows $\alpha$, not even the manager.
+
+The fund holds $q_t$ dollars at the end of year $t$. In this chapter $q_t$ is always a size, dated, never the significance
+level $q$ of [Chapter 29](/empirical-finance-lbs/chapters/29-multiple-testing/). The manager runs $q^{\mathrm{act}}_t$ of them actively and puts the rest,
+$q^{\mathrm{idx}}_t = q_t - q^{\mathrm{act}}_t$, in the index fund. She charges a fee $f$ per dollar of assets each
+year. Here $f$ is a constant fee, never a factor $f_t$. Running money actively costs
+
+$$
+C(q^{\mathrm{act}}) = a_C\,(q^{\mathrm{act}})^2,
+$$
+
+so each extra dollar costs more than the one before. The paper also has a fixed cost $\mathit{FC}$ each year
+(pdf p. 10).
+
+Investors in year $t + 1$ earn the active return on the active dollars, pay the costs and the fee on all dollars,
+and divide by the fund's size:
+
+$$
+\begin{aligned}
+\Ret{R^n_{t+1}} &= \frac{q^{\mathrm{act}}_t R^{\mathrm{act}}_{t+1} - C(q^{\mathrm{act}}_t) - q_t f}{q_t} \\
+&= w^{\mathrm{act}}(q_t)\,R^{\mathrm{act}}_{t+1} - c(q_t),
+\end{aligned}
+$$
+
+where $w^{\mathrm{act}}(q) = q^{\mathrm{act}}/q$ is the share run actively and $c(q) = (C(q^{\mathrm{act}}) + qf)/q$
+is the cost per dollar (eqs. 1–2, pdf p. 11). $R^n$ is the **net return**, what investors actually see.
+
+### Competitive flows
+
+Investors' belief about $\alpha$ after $t$ years is normal with mean $\hat\alpha_t$. They put money in whenever the
+fund expects to beat the benchmark after fees, and take it out whenever it expects to lag. So money moves until
+
+$$
+\mathbb{E}_t[\Ret{R^n_{t+1}} - R^B_{t+1}] = 0
+$$
+
+(eq. 3, pdf p. 11). With $R^B = 0$ and $\mathbb{E}_t[R^{\mathrm{act}}_{t+1}] = \hat\alpha_t$, this reads
+$w^{\mathrm{act}}(q_t)\,\hat\alpha_t - c(q_t) = 0$, or
+
+$$
+\Model{\hat\alpha_t} = \frac{c(q_t)}{w^{\mathrm{act}}(q_t)}.
+$$
+
+A belief pins down a size. This is the core of the model: **the expected net return is zero at every date, given
+what investors know.**
+
+### The manager's choice and the closed form
+
+The manager earns $f q_t$ in fees, so she wants the largest fund investors will accept. The condition above, times
+$q_t$, says investors accept $q_t$ as long as $q^{\mathrm{act}}\hat\alpha_t - C(q^{\mathrm{act}}) - q_t f \ge 0$,
+that is,
+
+$$
+q_t \le \frac{q^{\mathrm{act}}\hat\alpha_t - a_C (q^{\mathrm{act}})^2}{f}.
+$$
+
+She picks $q^{\mathrm{act}}$ to make the right side as large as she can. Set its derivative to zero:
+$\hat\alpha_t - 2a_C q^{\mathrm{act}} = 0$. So she runs money actively until the marginal cost equals her expected
+skill, $C'(q^{\mathrm{act}}_t) = \hat\alpha_t$, which gives $q^{\mathrm{act}}_t = \hat\alpha_t/(2a_C)$
+(Proposition 1, pdf p. 15). Every dollar beyond that goes to the index fund, where it costs nothing to run. Put
+$q^{\mathrm{act}}_t$ back in:
+
+$$
+\begin{aligned}
+q_t &= \frac{1}{f}\Big(\frac{\hat\alpha_t^2}{2a_C} - \frac{\hat\alpha_t^2}{4a_C}\Big) \\
+&= \frac{\hat\alpha_t^2}{4a_C f}.
+\end{aligned}
+$$
+
+This is the quadratic-cost closed form (eq. 37, pdf p. 22). Size rises with the square of the belief. The share run
+actively is $w^{\mathrm{act}} = q^{\mathrm{act}}_t/q_t = 2f/\hat\alpha_t$: the better investors think she is, the
+larger the fund and the smaller the active slice. The formula needs $q^{\mathrm{act}}_t \le q_t$, which holds when
+$\hat\alpha_t \ge 2f$. Below that she runs everything actively, and $\hat\alpha_t = a_C q_t + f$.
+
+The fund closes when fees no longer cover the fixed cost, below $q^{\min} = \mathit{FC}/f$ (pdf p. 15). In terms of
+beliefs, it closes when $\hat\alpha_t$ falls below $\alpha^{\min}$, the belief at which the size is $q^{\min}$.
+
+**The calibration.** Berk & Green's Table 1 (pdf p. 28) sets the fee at $f = 1.5\%$, the return noise at
+$\sigma = 20\%$, the prior at $\alpha \sim N(6.5\%, (6\%)^2)$ and the exit belief at $\alpha^{\min} = 3\%$. With a
+minimum size of \$5 million (pdf p. 31), and costs set so that a fund that operates always indexes some money
+(pdf p. 27), the critical size $q^{\mathrm{c}} = f/a_C$ equals $q^{\min}$. So $a_C = 0.015/5 = 0.003$, and the fixed
+cost is $\mathit{FC} = f q^{\min} = 0.075$, that is \$75,000 a year, as in the paper. A new fund opens at
+$q_0 = 0.065^2/(4 \times 0.003 \times 0.015) = 23.5$, that is \$23.5 million, 4.7 times the minimum, which matches
+the paper's ratio. It runs 46% of that actively.
+
+### Learning about skill
+
+Investors see $R^n_t$ and know $q_{t-1}$, so they can back out the active return. Since
+$w^{\mathrm{act}}\hat\alpha_{t-1} = c$ before the year starts, the net return is the active surprise, scaled down:
+
+$$
+\Ret{R^n_t} = w^{\mathrm{act}}(q_{t-1})\,\big(R^{\mathrm{act}}_t - \hat\alpha_{t-1}\big).
+$$
+
+Then they update exactly as in Chapter 50, with prior $N(\alpha_0, \tau_0^2)$ and data noise $\sigma$. Precisions
+add, and each year's surprise moves the belief by a gain $\mathcal{K}_t$, the Kalman gain of Chapter 50's learner of a
+mean that never moves:
+
+$$
+\begin{aligned}
+\frac{1}{\tau_t^2} &= \frac{1}{\tau_0^2} + \frac{t}{\sigma^2}, \\
+\hat\alpha_t &= \hat\alpha_{t-1} + \mathcal{K}_t\,\frac{R^n_t}{w^{\mathrm{act}}(q_{t-1})}, \\
+\mathcal{K}_t &= \frac{1/\sigma^2}{1/\tau_0^2 + t/\sigma^2}.
+\end{aligned}
+$$
+
+These are the paper's eqs. (25) and (28) (pdf pp. 17–18). The prior counts as $\sigma^2/\tau_0^2 = 0.04/0.0036 = 11.1$
+years of returns. That is a confident prior: it takes 11 years before the data count as much as the prior.
+
+### The flow after a good or a bad year
+
+Above $q^{\mathrm{c}} = f/a_C$ (\$5 million here), size is $\hat\alpha^2/(4a_Cf)$, so
+$q_t/q_{t-1} = (\hat\alpha_t/\hat\alpha_{t-1})^2$. With $w^{\mathrm{act}}(q_{t-1}) = 2f/\hat\alpha_{t-1}$, the
+update gives $\hat\alpha_t/\hat\alpha_{t-1} = 1 + \mathcal{K}_t R^n_t/(2f)$. Square it:
+
+$$
+\begin{aligned}
+\frac{q_t - q_{t-1}}{q_{t-1}} &= \Big(1 + \frac{\mathcal{K}_t R^n_t}{2f}\Big)^2 - 1 \\
+&= \frac{\mathcal{K}_t R^n_t}{f} + \frac{(\mathcal{K}_t R^n_t)^2}{4f^2}
+\end{aligned}
+$$
+
+(eq. 43, pdf p. 23). Studies of flows measure **new money**, the change in assets beyond what the return itself
+adds: $\mathit{NM}_t = (q_t - q_{t-1}(1 + R^n_t))/q_{t-1}$, the line above minus $R^n_t$. When the fund closes,
+$\mathit{NM}_t = -1$ (pdf p. 24).
+
+Two things follow. The flow is convex, because of the square. And it is steeper for young funds, because the gain
+$\mathcal{K}_t$ falls with age. A fund aged 2, seeing its third return, has $\mathcal{K}_3 = 0.071$; a fund aged 10
+has $\mathcal{K}_{11} = 0.045$. After a year of +10%, a two-year-old fund gets new money worth 42.8% of its assets
+and a ten-year-old one 22.4%. After a year of −10%, the averages over all funds of each age are −36.4% and −19.6%.
+A fund that stays open would lose 31.7% at age 2. The rest of the average comes from the funds whose belief was
+already low and that close.
+
+### Why returns stay unpredictable
+
+The competitive condition holds for any information investors have, including every past return. So no past return
+predicts a future net return: $\mathbb{E}_t[R^n_{t+1}] = 0$ whatever happened before. The flows are not a puzzle
+next to this fact. They are the mechanism that produces it. A good year raises $\hat\alpha_t$, the new money pushes
+costs up, and the expected net return returns to zero.
+
+Now ask what an insider who knew $\alpha$ would expect. Use $c = w^{\mathrm{act}}\hat\alpha_t$:
+
+$$
+\begin{aligned}
+\mathbb{E}[R^n_{t+1} \mid \alpha] &= w^{\mathrm{act}}(q_t)\,\alpha - c(q_t) \\
+&= w^{\mathrm{act}}(q_t)\,(\Err{\alpha} - \Model{\hat\alpha_t}).
+\end{aligned}
+$$
+
+This is the dashed line of the widget's bottom panel. It is the active share times investors' error about skill.
+Both factors shrink for a skilled manager: learning closes the error, and growth lowers the share.
+
+**What does not shrink to zero.** It is tempting to say that a skilled fund's net alpha shrinks to zero as it grows.
+In the model that is not quite right. Investors' expected net return is zero at every date, from the first year on;
+there is nothing to shrink. What shrinks is the share of the fund run actively, and the gap above: what investors
+could earn at a frozen size if they knew $\alpha$, against the zero they expect.
+
+### Who earns the rent
+
+At the fund's competitive size, investors earn the benchmark and no more. The value the manager creates beyond her
+costs is $q^{\mathrm{act}}_t\hat\alpha_t - C(q^{\mathrm{act}}_t)$, and the competitive condition, times $q_t$, says it
+equals her fees, $f q_t$. All of it goes to her. Once investors know a 10% manager's skill, her fund settles near
+\$55.6 million, she runs 30% of it actively, and she collects \$0.83 million a year in fees against \$0.075 million of
+fixed cost.
+
+Berk & Green's reading (pdf pp. 5 and 16): skill is scarce, money is not. Investors compete to supply money, so the
+scarce input, the manager's ability, earns the rent. Moving money after news is not foolish either: an investor who
+stayed in a fund after a bad year would expect to lag the benchmark.
+
+### Survival and the share of skilled managers
+
+Funds die when beliefs fall below $\alpha^{\min}$. Skill makes that less likely but does not rule it out. Averaging
+over the prior, by Berk & Green's Propositions 3 and 4 (pdf pp. 18–20), 97.9% of new funds survive their first year
+and 79.4% survive five years. The paper's Figure 2 (pdf p. 29) puts the model's five-year survival near 80%, close
+to the survival rates of CRSP funds that it reports.
+
+This is how the paper reads skill from data (pdf pp. 27–31). High survival and steep flows need a prior with a high
+mean and a small spread. That prior gives 79.8% of managers a skill above the 1.5% fee: they beat their fee on the
+first dollar they run. The paper rounds this to "about 80%" (pdf pp. 30–31). Average net returns near zero are not
+evidence against skill. In this model they are what skill and competition produce together.
+
+## <span class="section-tag">Playground</span> Fees, priors and the flow curves
+
+This copy opens on the flows of all funds by age, as in the paper's Figure 1 (pdf p. 26). The dots are the seeded
+fund's own years. Switch to "One fund" at any time.
+
+<BerkGreen client:visible initialView="flows" initialYear={30} />
+
+<p class="try-this"><strong>Try this:</strong> drag the fee up to 3%. Every curve flattens: with the same costs,
+the two-year-old fund's new money after a +10% year falls from 42.8% to 19.9% of assets, because a
+higher fee makes each dollar of belief worth less size. Then drag the prior's standard deviation $\tau_0$ down to
+3%. Investors already know the skill, so returns barely move beliefs: that flow is 4.5%, and 99.99% of funds survive
+five years. At $\tau_0 = 12\%$ the flow is 138.7% and only 48.8% survive.</p>
+
+<p class="try-this"><strong>Try this too:</strong> go back to "One fund", reset the fee to 1.5% and $\tau_0$ to 6%,
+keep the true skill at 10%, and press "New seed" four times, to seed 5. The manager is as skilled as before, yet three bad years take the
+belief from 6.5% to 5.4%, 3.8% and 2.5%, and the fund closes in year 3. Closing is a verdict on beliefs, not on
+skill.</p>
+
+## <span class="section-tag">Check yourself</span> Three questions
+
+<Quiz
+  client:visible
+  question="In Berk & Green's model, a fund has a great year. What happens to its expected net return for next year, given what investors now know?"
+  options={["It is zero, as before", "It rises, because skill persists", "It falls below zero", "It rises for young funds only"]}
+  answer={0}
+  explanation="Investors raise $\hat\alpha_t$ and move money in until $\mathbb{E}_t[R^n_{t+1}] = 0$ again. The good year shows up in the fund's size, not in its expected return."
+/>
+
+<Quiz
+  client:visible
+  question="Two funds, aged 2 and 10, both beat the benchmark by 10% this year. Why does the younger one get more new money?"
+  options={["Its gain $\\mathcal{K}_t$ is larger, so one return moves the belief more", "It is smaller, so the same dollars are a larger percentage", "Its fee is lower", "Young funds run less money actively"]}
+  answer={0}
+  explanation="The gain $\mathcal{K}_t = (1/\sigma^2)/(1/\tau_0^2 + t/\sigma^2)$ falls with age: 0.071 at age 2 and 0.045 at age 10. The percentage flow above $q^{\mathrm{c}}$ depends on age, not on size."
+/>
+
+<Quiz
+  client:visible
+  question="Once investors know a manager's skill $\alpha$ exactly, who receives the value her active strategy creates beyond its costs?"
+  options={["The manager, as fees $f q_t$", "The investors, as a positive net alpha", "It is split equally", "Nobody, because costs absorb it all"]}
+  answer={0}
+  explanation="At the competitive size, $q^{\mathrm{act}}_t\hat\alpha_t - C(q^{\mathrm{act}}_t) = f q_t$, so the value added equals the fees, and investors earn the benchmark. Scarce skill earns the rent; plentiful money does not."
+/>
+
+## <span class="section-tag">Recap & next up</span> What to remember
+
+- The active return is $R^{\mathrm{act}}_t = \alpha + \varepsilon_t$; costs $C(q^{\mathrm{act}}) = a_C(q^{\mathrm{act}})^2$
+  rise faster than size, so the manager runs money actively until $C'(q^{\mathrm{act}}_t) = \hat\alpha_t$ and indexes
+  the rest.
+- Competitive flows set $\mathbb{E}_t[R^n_{t+1} - R^B_{t+1}] = 0$ at every date, so $q_t = \hat\alpha_t^2/(4a_Cf)$:
+  skill shows up in size, not in expected net returns.
+- Investors learn $\alpha$ as in Chapter 50. Flows chase returns, more for young funds, because returns are news
+  about skill: after a +10% year, 42.8% of assets at age 2 against 22.4% at age 10.
+- What shrinks is the active share and the gap $w^{\mathrm{act}}(q_t)(\alpha - \hat\alpha_t)$, not an expected net
+  alpha, which is always zero. The manager earns the rent.
+- On Berk & Green's calibration, 79.4% of new funds survive five years, and 79.8% of managers beat their fee.
+
+**Next up:** *Measuring skill* asks how to see skill in data when net alpha is zero by design, by measuring the
+dollars a manager adds.
+
+### Further reading
+
+- Berk & Green (2004)
