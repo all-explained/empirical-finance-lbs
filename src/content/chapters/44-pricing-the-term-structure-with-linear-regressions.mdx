@@ -25,17 +25,17 @@ model term premium $\mathit{tp}^{(n)}_t$.
 ## <span class="section-tag">Hook</span> Why did the 10-year yield rise?
 
 In July 2020 the 10-year Treasury zero-coupon yield was 0.55%. In September 2026 it was 5.28%, a rise of 4.73
-points. Did investors expect short rates to stay higher for the next ten years? Or did they ask for more pay to
-hold a long bond?
+points. Suppose you bought the bond then. Did you expect short rates to stay higher for the next ten years? Or did
+you ask for more pay to hold a long bond?
 
 [Chapter 43](/empirical-finance-lbs/chapters/43-affine-term-structure-models/) split a yield into those two parts,
-but with a model whose numbers we chose by hand. To split the real yield we need a model estimated on the real
+but with a model whose numbers we chose by hand. To split the real yield you need a model estimated on the real
 curve. The usual route is maximum likelihood: search over dozens of parameters for those that make the yields most
 likely. Prices depend on the parameters through the recursions, in a nonlinear way, so the search is slow and can
 stop at the wrong place.
 
 Adrian, Crump & Moench (2013) found a shortcut. The whole model comes from three rounds of ordinary least squares,
-and no search at all. In this chapter we run those regressions on our data, check the yields they price, and read
+and no search at all. In this chapter you run those regressions on our data, check the yields they price, and read
 the history of the 10-year term premium they imply.
 
 ## <span class="section-tag">Intuition</span> Exposure times price
@@ -61,8 +61,8 @@ shocks fixed: −0.169.
 bond barely reacts to the level. Then go back to 10 years and pick PC2, the slope of the curve: the slope of the line
 turns positive, +0.091.</p>
 
-Now recall Chapter 43. A bond's expected excess return is its exposure times the prices of risk, less a convexity
-term. Every bond faces the same prices. So if we know each bond's exposures and how its expected return moves, a
+Now recall what you saw in Chapter 43. A bond's expected excess return is its exposure times the prices of risk, less a convexity
+term. Every bond faces the same prices. So if you know each bond's exposures and how its expected return moves, a
 regression across bonds can find the prices. That gives three rounds of OLS:
 
 1. Fit the state's VAR. Its residuals are the shocks.

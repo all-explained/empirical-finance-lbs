@@ -317,6 +317,8 @@ function AcmLab({ preset }: { preset: AcmPreset }) {
   const yTicks = niceTicks(y0, y1, 6);
   const formatX = (v: number) => num(v, tickDigits(xTicks));
   const formatY = step === 2 ? (v: number) => pct(v, Math.max(0, tickDigits(yTicks) - 2)) : (v: number) => num(v, tickDigits(yTicks));
+  // Step 3's slopes need five decimals: widen the left margin to the longest tick label, about 7px a character at 12px.
+  const marginLeft = Math.max(48, 14 + 7 * Math.max(...yTicks.map((v) => formatY(v).length)));
 
   const { inputs, estimate, fit } = view;
   const pc = `PC${k + 1}`;
@@ -333,7 +335,7 @@ function AcmLab({ preset }: { preset: AcmPreset }) {
 
   const plot = (
     <PlotFrame x={[x0, x1]} y={[y0, y1]} height={HEIGHT} xTicks={xTicks} yTicks={yTicks} formatX={formatX} formatY={formatY}
-      xLabel={axis.x} yLabel={axis.y} baseline={y0 < 0 && y1 > 0 ? 0 : undefined}>
+      xLabel={axis.x} yLabel={axis.y} baseline={y0 < 0 && y1 > 0 ? 0 : undefined} marginLeft={marginLeft}>
       {x.map((u, i) => (
         <Point key={i} x={u} y={y[i]} color="var(--c-data)" opacity={step === 3 ? 0.9 : 0.55} svgCircleProps={{ r: step === 3 ? 5 : 2.5 }} />
       ))}
@@ -370,26 +372,28 @@ function AcmLab({ preset }: { preset: AcmPreset }) {
         <dt>Slope, {pc} alone</dt>
         <dd style={{ color: 'var(--c-model)' }}>{num(slope, step === 3 ? 4 : 3)}</dd>
         {step === 1 && <dt><RichText>{`Full VAR $\\hat\\Phi_{${k + 1}${k + 1}}$`}</RichText></dt>}
-        {step === 2 && <dt><RichText>{`Full $\\hat\\beta^{(${n})}$, entry ${k + 1}`}</RichText></dt>}
+        {step === 2 && <dt><RichText>{`Full $\\hat\\beta^{(${n})}_{${k + 1}}$`}</RichText></dt>}
         {step === 3 && <dt><RichText>{`Full $(\\hat\\Lambda_1)_{${k + 1}${k + 1}}$`}</RichText></dt>}
-        <dd style={{ color: 'var(--c-model)' }}>{num(full, step === 3 ? 4 : 3)}{step === 2 && exposure ? ` (se ${num(exposure.se[k], 4)})` : ''}</dd>
+        <dd style={{ color: 'var(--c-model)' }}>{num(full, step === 3 ? 4 : 3)}</dd>
         {step === 2 && exposure && (
           <>
-            <dt><RichText>{`Recursion $B_{${n - 1}}$, entry ${k + 1}`}</RichText></dt>
+            <dt>Standard error</dt>
+            <dd>{num(exposure.se[k], 5)}</dd>
+            <dt><RichText>{`Recursion $(B_{${n - 1}})_{${k + 1}}$`}</RichText></dt>
             <dd>{num(exposure.B[k], 3)}</dd>
           </>
         )}
         <dt>{step === 3 ? 'Maturities' : 'Months'}</dt>
-        <dd>{x.length}{step === 3 ? ', 6 months to 10 years' : `, ${first} to ${last}`}</dd>
+        <dd>{x.length}</dd>
       </dl>
     </>
   );
 
   const span = `${month(inputs.dates[0])} to ${month(inputs.dates.at(-1)!)}`;
   const what = {
-    1: `${pc} in month t + 1 against ${pc} in month t, ${x.length} pairs of months.`,
-    2: `the ${maturityName(n)} bond's excess return in month t + 1 against the estimated shock to ${pc} in that month, ${x.length} months.`,
-    3: `the ${x.length} return maturities: each bond's slope on ${pc} in step 2 against its exposure to the ${pc} shock. ${x.map((_, i) => pointLabel(i)).join('; ')}.`,
+    1: `${pc} in month t + 1 against ${pc} in month t, ${x.length} pairs of months from ${first} to ${last}.`,
+    2: `the ${maturityName(n)} bond's excess return in month t + 1 against the estimated shock to ${pc} in that month, ${x.length} months from ${first} to ${last}.`,
+    3: `the ${x.length} return maturities, 6 months to 10 years: each bond's slope on ${pc} in step 2 against its exposure to the ${pc} shock. ${x.map((_, i) => pointLabel(i)).join('; ')}.`,
   }[step];
   const caption = `Data: gsw-svensson-parameters (Federal Reserve; Gürkaynak, Sack and Wright, 2007), the paper's sample ${span}:`
     + ` ${inputs.dates.length} months, ${estimate.pairs.length} of them followed by the next month. State: the first five principal components`
