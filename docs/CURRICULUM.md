@@ -734,7 +734,7 @@ Each chapter entry lists:
   F_t x_{t+h} = a + b\,(F_t x_{t+h} - F_{t-1}x_{t+h}) + e$, with $b < 0$ for overreaction; diagnostic expectations.
 - **Widgets:** `ExperienceWeights`: weighting curves for different $\lambda$, applied to the stock market history
   of investors born in different years. `ForecastErrorRegression` on seeded forecasters.
-- **Data:** `shiller-monthly`, simulated (seeded).
+- **Data:** `shiller-monthly`, `spf-rates-quarterly`, simulated (seeded).
 - **Readings:** Malmendier & Nagel (2011); Bordalo et al. (2020); Adam & Nagel (2022).
 - **Prereqs:** 3, 50.
 
@@ -1032,7 +1032,7 @@ simulated (seeded) data or the nearest listed dataset.
 | Firm characteristics panel | Open Source Asset Pricing, or CRSP/Compustat (licensed) | 32, 33 |
 | Cross-country consumption disasters | Barro–Ursúa macroeconomic data | 39 |
 | Dividend futures or option-implied strip prices | Exchange data (licensed) or published series | 49 |
-| Survey expectations of returns and growth | Michigan, SPF, Graham–Harvey, Gallup/UBS | 54, 62 |
+| Survey expectations of returns and growth (the SPF part is built: `spf-rates-quarterly`) | Michigan, SPF, Graham–Harvey, Gallup/UBS | 54, 62 |
 | Long-term growth forecasts | I/B/E/S (licensed) | 63 |
 | Mutual fund returns and assets | CRSP Mutual Fund Database (licensed) | 56 |
 | Russell 1000/2000 membership | FTSE Russell (licensed) | 57 |

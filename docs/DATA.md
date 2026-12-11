@@ -1,6 +1,6 @@
 # Public data
 
-These twenty-two datasets are small teaching extracts of public source files. They keep source units.
+These twenty-three datasets are small teaching extracts of public source files. They keep source units.
 Public access does not imply an open licence. The site's code and content licences do not cover third-party data.
 
 1. Install Node dependencies: `npm ci`.
@@ -10,7 +10,7 @@ Public access does not imply an open licence. The site's code and content licenc
 5. Check the results: `npm test && npm run build`.
 
 The script also needs `curl`, included with macOS. It runs from the repository root.
-Raw files stay in the ignored `data-raw/` directory. A normal run reuses this cache and rewrites all twenty-two outputs.
+Raw files stay in the ignored `data-raw/` directory. A normal run reuses this cache and rewrites all twenty-three outputs.
 A fresh checkout downloads all sources without API keys. A failed download exits with an error.
 Remove its raw cache file, or use `--refresh`, to try a source again.
 The script validates all datasets and their sizes before replacing any JSON file.
@@ -23,6 +23,7 @@ The four French 2×3 and daily extracts were retrieved on 2026-10-24.
 The French 30-industry extract was retrieved on 2026-11-01.
 The annual consumption extract was retrieved on 2026-11-02.
 The macro and debt extracts (`fred-macro-monthly`, `fred-debt-gdp-annual`) were retrieved on 2026-11-20.
+The SPF extract (`spf-rates-quarterly`) was retrieved on 2026-12-11.
 Dates identify observation periods, not publication dates. Historical values can change after a source revision.
 The source links provide the files or their download pages. Terms links give the available source notices.
 
@@ -50,8 +51,9 @@ The source links provide the files or their download pages. Terms links give the
 | `fred-debt-gdp-annual` | [FRED public CSV](https://fred.stlouisfed.org/graph/fredgraph.csv?id=FYPUGDA188S) | Series labelled "Public Domain: Citation requested"; FRED allows use with attribution of the source and FRED. [FRED terms](https://fred.stlouisfed.org/legal/). | U.S. Office of Management and Budget and Federal Reserve Bank of St. Louis, Gross Federal Debt Held by the Public as Percent of Gross Domestic Product [FYPUGDA188S]; retrieved from FRED, Federal Reserve Bank of St. Louis. | 1939–2025, complete years only |
 | `osap-ls-monthly` | [OSAP October 2025 data](https://www.openassetpricing.com/data/), [PredictorLSretWide.csv](https://drive.google.com/file/d/10sOryk_ddjkXagaajTKUk1nwJs2ZLRiI/view) | Public academic download; no explicit data redistribution licence located on the data page or signal browser. Small derived teaching extract under the goal assumption below; cite OSAP. | Chen and Zimmermann (2022), *Open Source Cross-Sectional Asset Pricing*. | 1963-01–2024-12; 165 clear predictors; percent/month |
 | `osap-signals` | [October 2025 SignalDoc.csv](https://drive.google.com/file/d/1rdi0jTPSA6xtn6TpQAMT5WyEczQ1gK59/view), [signal browser](https://openassetpricing.com/SignalDoc-Browser.html) | Same OSAP terms and limited-extract assumption. Journal names retain OSAP abbreviations. | Chen and Zimmermann (2022). | 165 signal records; publication and original sample years |
+| `spf-rates-quarterly` | [SPF individual-forecast workbook (`SPFmicrodata.xlsx`)](https://www.philadelphiafed.org/-/media/FRBP/Assets/Surveys-And-Data/survey-of-professional-forecasters/historical-data/SPFmicrodata.xlsx), [Individual Forecasts page](https://www.philadelphiafed.org/surveys-and-data/real-time-data-research/individual-forecasts), [documentation PDF](https://www.philadelphiafed.org/-/media/FRBP/Assets/Surveys-And-Data/survey-of-professional-forecasters/spf-documentation.pdf) | Public download, no credentials. The Bank's [Online Terms of Use](https://www.philadelphiafed.org/about-us/privacy-notice) say some content may be copyrighted and that permission to use copyrighted material must come from the owner; the SPF pages state no redistribution ban, no licence and no required citation. Small derived teaching extract under the assumption below. Forecaster IDs follow the Bank's [caveats](https://www.philadelphiafed.org/-/media/FRBP/Assets/Surveys-And-Data/survey-of-professional-forecasters/spf-caveats.pdf). | Federal Reserve Bank of Philadelphia, Survey of Professional Forecasters, individual forecasts (`TBILL`, `TBOND`); Croushore (1993). | 1981-Q3–2026-Q4 (`TBILL`), 1992-Q1–2026-Q4 (`TBOND`) |
 
-The French, Shiller, Goyal and OSAP sources have no explicit redistribution licence located during this task.
+The French, Shiller, Goyal, OSAP and SPF sources have no explicit redistribution licence located during this task.
 These limited teaching extracts follow the goal's assumption that small derived public academic datasets may be included.
 They do not grant broader reuse rights. Preserve source attribution and notices when using them.
 
@@ -64,6 +66,7 @@ Full paper citations:
 - Shiller, R. J. (2015). *Irrational Exuberance*. Third edition. Princeton University Press.
 - Welch, I., and A. Goyal (2008). “A comprehensive look at the empirical performance of equity premium prediction.” *Review of Financial Studies* 21, 1455–1508.
 - Lettau, M., and S. Ludvigson (2001). “Consumption, aggregate wealth, and expected stock returns.” *Journal of Finance* 56, 815–849.
+- Croushore, D. (1993). “Introducing: The Survey of Professional Forecasters.” *Federal Reserve Bank of Philadelphia Business Review*, November/December, 3–15.
 - Gürkaynak, R. S., B. Sack, and J. H. Wright (2007). “The U.S. Treasury yield curve: 1961 to the present.” *Journal of Monetary Economics* 54, 2291–2304.
 
 ## File contract and transformations
@@ -230,6 +233,44 @@ const documentation = await loadOsapSignals();
 const paper = documentation.signals.find(({ acronym }) => acronym === 'BM');
 ```
 
+## SPF individual forecasts
+
+`spf-rates-quarterly.json` holds the Survey of Professional Forecasters' individual forecasts of the
+three-month Treasury bill rate (`TBILL`) and the ten-year Treasury bond rate (`TBOND`). It is not a dated
+series: a quarter repeats across forecasters, which `loadSeries` forbids. It has `id`, `title`, `source`, `url`,
+`citation`, `retrieved`, `frequency`, `columns` and `variables`. Each variable has a `description` and `rows`,
+sorted by (quarter, ID), with unique pairs. A row is `[quarter, id, industry, h0, h1, h2, h3, h4]`.
+Use its own typed loader:
+
+```ts
+import { loadSpfRates } from '../lib/data/spf';
+
+const { variables } = await loadSpfRates();
+const firstRow = variables.TBILL.rows[0];
+```
+
+Source sheets `TBILL` and `TBOND` of `SPFmicrodata.xlsx` have the columns `YEAR`, `QUARTER`, `ID`, `INDUSTRY` and
+`TBILL1`…`TBILL6` (`TBOND1`…`TBOND6`). The extract keeps columns 2 to 6 as `h0`…`h4`, unchanged, in **percent**.
+Column 1 is the previous quarter's value and is dropped. Variable choice follows Bordalo, Gennaioli, Ma and
+Shleifer (2020), Table 1 and its description of SPF forecasts and actuals (NBER working paper 24932, pp. 9–10).
+
+**Dating.** Survey quarter $t$ is the quarter in which the survey is taken. `h0` forecasts the quarterly
+average rate for quarter $t$ itself, `h1` for $t+1$, up to `h4` for $t+4$. The `quarter` field is the first day
+of quarter $t$ (1981-07-01 is 1981:Q3). A forecast made in $t$ for $t+3$ is `h3`.
+
+**Selection.** Drop rows where all five forecasts are missing. Source `#N/A` becomes `null` in a forecast and
+in `industry`; partial rows stay. The first survey quarters are 1981:Q3 for `TBILL` and 1992:Q1 for `TBOND`.
+`industry` is the Bank's code (1, 2 or 3) and is `null` where the file has none. `id` identifies a forecaster
+only approximately: the Bank's caveats say an ID can change hands, so do not treat it as a person.
+No consensus, revision or forecast error is computed here.
+
+**Actuals** come from `fred-treasury-monthly`: `TB3MS` for `TBILL` and `GS10` for `TBOND`. Take the monthly
+mean of each quarter's three months, then compare it with `h0`…`h4` of the matching quarter. The limit: the SPF
+forecasts the quarterly average of the daily rate, and a mean of monthly means weights days unequally, because
+months have different numbers of trading days.
+
+The extract is under the 600 KB limit, so all five horizons stay. The 1 MB output check of `fetch.py` covers it.
+
 ## Typed loaders and validation
 
 ```ts
@@ -253,3 +294,5 @@ Tests run offline against checked-in JSON. If a source revises a reference value
 
 `src/lib/data/osap-signals.test.ts` checks metadata fields, a raw documentation record,
 and agreement between the documented signals and the return columns.
+
+`src/lib/data/spf.test.ts` checks the schema, sorted unique (quarter, ID) pairs and three or more raw workbook cells per variable.
