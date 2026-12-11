@@ -2,8 +2,9 @@
 
 ## Acceptance
 
-Verified revision: `d7ae0d7` (the three chapter commits, rebased on `origin/main` `b6adbcb`). The outcome commit adds
-only this file. Every check ran on the MacBook: the chapter reads only the committed `ff3-monthly`,
+Verified revision: `bd66213`, the branch with `origin/main` `be2bd88` merged in (main changed only goal files since
+`b6adbcb`). I ran every Verify command again on it, with the same results as below. The outcome commits add only this
+file. Every check ran on the MacBook: the chapter reads only the committed `ff3-monthly`,
 `ff25-size-bm-monthly` and `gsw-svensson-parameters` files in `src/data/series/`, and each check took seconds to
 minutes.
 
