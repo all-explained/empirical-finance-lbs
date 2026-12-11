@@ -13,11 +13,12 @@ import { Quiz } from '../../components/ui/Quiz';
 
 <Callout type="note" title="What you need from earlier chapters">
 - The **entropy** of a positive random variable is $L(X) = \log\mathbb{E}[X] - \mathbb{E}[\log X]$, a measure of
-  spread ([Chapter 15](/empirical-finance-lbs/chapters/15-expected-returns-from-option-prices/)). For a lognormal
+  spread ([Chapter 47](/empirical-finance-lbs/chapters/47-entropy-bounds/), first met in
+  [Chapter 15](/empirical-finance-lbs/chapters/15-expected-returns-from-option-prices/)). For a lognormal
   $X$ it is half the variance of $\log X$ (Backus, Chernov & Zin, 2014, working paper, pdf p. 5).
 - The **entropy bound**: the mean entropy of the SDF one month ahead is at least the mean log excess return of any
-  asset (pdf p. 6). Chapter 47, *Entropy bounds*, derives it; here we use its value on our data.
-- A bond price is a log price $p^{(n)}_t$ and a log yield $y^{(n)}_t = -p^{(n)}_t/n$
+  asset (pdf p. 6). [Chapter 47](/empirical-finance-lbs/chapters/47-entropy-bounds/) derives it and measures it on our data: 0.0088 a month.
+- An $n$-month bond has log price $p^{(n)}_t$ and log yield $y^{(n)}_t = -p^{(n)}_t/n$
   ([Chapter 40](/empirical-finance-lbs/chapters/40-yields-forwards-and-bond-returns/)).
 - The models come from [Chapter 37](/empirical-finance-lbs/chapters/37-internal-and-external-habits/) (habits),
   [Chapter 38](/empirical-finance-lbs/chapters/38-long-run-risk/) (long-run risk) and
@@ -46,7 +47,7 @@ pile up, because a bad month tends to be followed by more bad months, the spread
 rises. If shocks are partly undone in later months, $I(n)$ falls. The change from one month, $H(n) = I(n) - I(1)$,
 is the **horizon dependence** of the SDF.
 
-Here is the useful part: $H(n)$ is minus the mean yield spread, so you can read it off the average yield curve.
+$H(n)$ is minus the mean yield spread, so you can read it off the average yield curve.
 Ours slopes up a little, so $\Data{H(n)}$ is a little below zero.
 
 <HorizonDependence client:visible />
@@ -272,7 +273,7 @@ $\phi_s = 0.9885$ a month. It passes both tests, but only because it rules out a
 
 ### Jumps
 
-Now add rare jumps to consumption growth: a Poisson number of jumps a month, with mean $\pi_{\mathrm{J}}$, each a
+Now add rare jumps to consumption growth, as in [Chapter 47](/empirical-finance-lbs/chapters/47-entropy-bounds/): a Poisson number of jumps a month, with mean $\pi_{\mathrm{J}}$, each a
 normal draw with mean $\mu_{\mathrm{J}}$ and standard deviation $\sigma_{\mathrm{J}}$. The log SDF is not normal, and
 entropy adds up its cumulants from the second on,
 $L(\SDF{M}) = \sum_{j \ge 2}\kappa_j(\SDF{m})/j!$. Under power utility,
@@ -313,8 +314,8 @@ jump gap comes from the normal term: 0.0051 is what you get with the total varia
 $\sigma_{\mathrm{N}}^2$.
 
 <Callout type="warning" title="What the evidence can and cannot show">
-The data side is a mean of 479 months of overlapping, slow-moving spreads, so even with 36 Newey–West lags its
-standard errors are rough. The band of ±0.001 is a judgement, not a test statistic. Our yields are nominal and the
+The data side averages 479 months of slow-moving spreads, so its standard errors are rough even with 36
+Newey–West lags. The band of ±0.001 is a judgement, not a test statistic. Our yields are nominal and the
 models' are real. Backus, Chernov & Zin show
 (Table 2, column 4, and pdf p. 17) that a smaller persistent part of growth, with stochastic volatility, which we do
 not model, brings long-run risk inside the band.
