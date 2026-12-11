@@ -2,12 +2,15 @@
 
 ## Acceptance
 
-Verified revision: `fae4d4b` (`origin/main`, with chapters 43 to 46 merged). The branch holds only this file on top of
-it. Every check ran on the MacBook: nothing reads CRSP, option or tick data, and the widgets read committed JSON.
+Verified revision: `b6adbcb` (`origin/main`, with chapters 43 to 46 merged). The branch holds only this file on top of
+it. Since `fae4d4b`, where I read the chapters, `main` gained two libraries (`dividendStrips.ts`,
+`horizonDependence.ts`) and style-guide rows; no chapter, widget or Part XII library changed (`git diff fae4d4b
+b6adbcb -- src/content src/components` is empty). Every check ran on the MacBook: nothing reads CRSP, option or tick
+data, and the widgets read committed JSON.
 
 - [x] `npm test` and `npm run build` pass; `astro check` reports 0 errors, 0 warnings.
-  Evidence: `npm ci` exit 0. `npm test` exit 0: `Test Files 100 passed (100)`, `Tests 1173 passed (1173)`.
-  `npm run build` exit 0: `Result (285 files): 0 errors, 0 warnings, 1 hint`, `47 page(s) built`. The hint is the
+  Evidence: `npm ci` exit 0. `npm test` exit 0: `Test Files  102 passed (102)`, `Tests  1213 passed (1213)`.
+  `npm run build` exit 0: `Result (289 files): 0 errors, 0 warnings, 1 hint`, `47 page(s) built`. The hint is the
   unused `Matrix` import in `src/lib/finance/news.ts`, already reported as #88.
 - [x] `npm run screenshots` and `npm run clickthrough` pass for chapters 43, 44, 45, 46, 3 and 26.
   Evidence: all twelve commands of the Verify list exit 0. Each screenshots run prints `✓` for `dark-desktop`,
@@ -172,7 +175,7 @@ themes, and checked each sentence about another chapter against that chapter.
 
 **Deviations.** None. I opened 8 of the 32 widget captures (listed above), not all.
 
-**Verified revision.** `fae4d4b`.
+**Verified revision.** `b6adbcb`.
 
 **Proposed follow-ups.** The five changes above, each one M-14 task routed to claude opus high. Chapter 47 should link
 from Chapter 46's "Next up" when TASK-175 merges (for TASK-178).
