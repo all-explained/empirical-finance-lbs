@@ -3,7 +3,7 @@ id: TASK-181
 title: 'Part XII fix: chapter 45 drops the reference to the curriculum'
 milestone: M-14
 state: approved
-depends_on: []
+depends_on: [TASK-179]
 delivery: pr
 route: {platform: claude, model: opus, effort: high}
 ---
