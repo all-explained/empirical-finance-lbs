@@ -27,16 +27,28 @@ export interface ConsumptionData {
   cay: Series<'fred-cay-quarterly'>;
 }
 
-const IDS = ['fred-consumption-annual', 'goyal-welch-annual', 'fred-cay-quarterly'] as const;
+/** ConsumptionData with the monthly returns that `quarterlySample` adds up to quarters (Chapter 52). */
+export interface QuarterlyConsumptionData extends ConsumptionData {
+  goyalWelchMonthly: Series<'goyal-welch-monthly'>;
+}
 
-/** Load the annual consumption, the annual returns and the quarterly consumption once. */
-export function useConsumptionData(): { data: ConsumptionData | null; failed: boolean } {
-  const { data, failed } = useSeriesData(IDS);
+const IDS = ['fred-consumption-annual', 'goyal-welch-annual', 'fred-cay-quarterly'] as const;
+const QUARTERLY_IDS = [...IDS, 'goyal-welch-monthly'] as const;
+
+/**
+ * Load the annual consumption, the annual returns and the quarterly consumption once; with `monthly`, also the
+ * monthly returns, which only the quarterly sample needs.
+ */
+export function useConsumptionData(options?: { monthly?: false }): { data: ConsumptionData | null; failed: boolean };
+export function useConsumptionData(options: { monthly: true }): { data: QuarterlyConsumptionData | null; failed: boolean };
+export function useConsumptionData({ monthly = false } = {}): { data: QuarterlyConsumptionData | ConsumptionData | null; failed: boolean } {
+  const { data, failed } = useSeriesData<(typeof QUARTERLY_IDS)[number]>(monthly ? QUARTERLY_IDS : IDS);
   return {
     data: data && {
       consumption: data['fred-consumption-annual'],
       goyalWelch: data['goyal-welch-annual'],
       cay: data['fred-cay-quarterly'],
+      ...(monthly && { goyalWelchMonthly: data['goyal-welch-monthly'] }),
     },
     failed,
   };
