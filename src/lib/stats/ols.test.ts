@@ -154,6 +154,82 @@ describe('OLS identities and numerical behavior', () => {
   });
 });
 
+describe('clustered standard errors', () => {
+  it('equal White HC1 errors when every cluster holds one observation, in one and in two dimensions', () => {
+    const hc1 = ols(y, [x, z], { errors: 'white', hc1: true }).covariance;
+    const ids = time.map((t) => `obs-${t}`);
+    for (const clusters of [[ids], [ids, time]]) {
+      const covariance = ols(y, [x, z], { errors: 'cluster', clusters }).covariance;
+      covariance.forEach((row, i) => row.forEach((value, j) => expect(value).toBeCloseTo(hc1[i][j], 14)));
+    }
+  });
+
+  /* Hand computation in exact rational arithmetic: b = (X'X)^(-1)X'y; each dimension's meat sum_g S_g S_g', with
+   * S_g = sum_{t in g} x_t e_t, times G/(G-1) * (T-1)/(T-K); V = V_firm + V_time - V_cells, each sandwiched by (X'X)^(-1).
+   * Cell (c, 2) holds two observations, so V_cells is not White. Python 3.15.2, standard library only:
+   * python3 - <<'PY'
+from fractions import Fraction as F
+x = [F(s) for s in ['0.5','-1.2','0.3','2.0','-0.7','1.1','0.0','-0.4']]
+y = [F(s) for s in ['1.0','-0.5','0.8','2.6','0.1','1.9','0.4','-0.2']]
+firm = ['a','a','a','b','b','c','c','c']
+time = [1,2,3,1,2,1,2,2]
+T, K = len(y), 2
+X = [[F(1), xi] for xi in x]
+xtx = [[sum(r[i]*r[j] for r in X) for j in range(2)] for i in range(2)]
+det = xtx[0][0]*xtx[1][1]-xtx[0][1]*xtx[1][0]
+inv = [[xtx[1][1]/det, -xtx[0][1]/det], [-xtx[1][0]/det, xtx[0][0]/det]]
+xty = [sum(r[i]*yi for r, yi in zip(X, y)) for i in range(2)]
+b = [sum(inv[i][j]*xty[j] for j in range(2)) for i in range(2)]
+e = [yi - (b[0] + b[1]*xi) for xi, yi in zip(x, y)]
+def meat(labels):
+    groups = {}
+    for r, ei, g in zip(X, e, labels):
+        s = groups.setdefault(g, [F(0), F(0)])
+        s[0] += r[0]*ei; s[1] += r[1]*ei
+    G = len(groups)
+    c = F(G, G-1) * F(T-1, T-K)
+    return [[c*sum(s[i]*s[j] for s in groups.values()) for j in range(2)] for i in range(2)]
+def sandwich(M):
+    A = [[sum(inv[i][k]*M[k][l] for k in range(2)) for l in range(2)] for i in range(2)]
+    return [[sum(A[i][l]*inv[l][j] for l in range(2)) for j in range(2)] for i in range(2)]
+V1, V2, V12 = sandwich(meat(firm)), sandwich(meat(time)), sandwich(meat(list(zip(firm, time))))
+V = [[V1[i][j] + V2[i][j] - V12[i][j] for j in range(2)] for i in range(2)]
+print('coef', [float(v) for v in b])
+print('firm', [[float(v) for v in r] for r in V1])
+print('twoway', [[float(v) for v in r] for r in V])
+PY
+   */
+  const panel = {
+    x: [0.5, -1.2, 0.3, 2.0, -0.7, 1.1, 0.0, -0.4],
+    y: [1.0, -0.5, 0.8, 2.6, 0.1, 1.9, 0.4, -0.2],
+    firm: ['a', 'a', 'a', 'b', 'b', 'c', 'c', 'c'],
+    time: [1, 2, 3, 1, 2, 1, 2, 2],
+  };
+
+  it('match a hand-computed one-way example', () => {
+    const fit = ols(panel.y, [panel.x], { errors: 'cluster', clusters: [panel.firm] });
+    expect(fit.coefficients[0]).toBeCloseTo(0.5597677595628415, 12);
+    expect(fit.coefficients[1]).toBeCloseTo(1.0136612021857923, 12);
+    const reference = [[0.006834736584192174, -0.007601153549230526], [-0.007601153549230526, 0.009829978805457646]];
+    fit.covariance.forEach((row, i) => row.forEach((value, j) => expect(Math.abs(value - reference[i][j])).toBeLessThan(1e-10)));
+  });
+
+  it('match a hand-computed two-way example, with NaN for a negative variance', () => {
+    const fit = ols(panel.y, [panel.x], { errors: 'cluster', clusters: [panel.firm, panel.time] });
+    const reference = [[-0.0030117075906368885, -0.0014932330396440806], [-0.0014932330396440806, 0.007424404421175143]];
+    fit.covariance.forEach((row, i) => row.forEach((value, j) => expect(Math.abs(value - reference[i][j])).toBeLessThan(1e-10)));
+    expect(fit.standardErrors[0]).toBeNaN();
+    expect(fit.standardErrors[1]).toBeCloseTo(Math.sqrt(reference[1][1]), 12);
+  });
+
+  it('rejects missing, extra, short or single-cluster label arrays', () => {
+    expect(() => ols(y, [x], { errors: 'cluster' })).toThrow(/one or two label arrays/);
+    expect(() => ols(y, [x], { errors: 'cluster', clusters: [time, time, time] })).toThrow(/one or two label arrays/);
+    expect(() => ols(y, [x], { errors: 'cluster', clusters: [time.slice(1)] })).toThrow(/one or two label arrays/);
+    expect(() => ols(y, [x], { errors: 'cluster', clusters: [time.map(() => 'one')] })).toThrow(/at least two clusters/);
+  });
+});
+
 describe('input errors', () => {
   it('rejects unequal lengths, including a later column', () => {
     expect(() => ols(y, [x.slice(1)])).toThrow(/unequal lengths/);
