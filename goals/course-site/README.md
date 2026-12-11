@@ -236,6 +236,7 @@ flowchart TD
     TASK_149["TASK-149 Orchestrator reads Part XI and signs it off"]
     TASK_168["TASK-168 Part XI fix: link the next chapter in chapters 40, 41 and 42"]
     TASK_169["TASK-169 Part XI fix: style guide k and tp rows"]
+    TASK_170["TASK-170 Part XI fix: wording in chapters 40 and 41"]
   end
   subgraph M_14["M-14 · Part XII: Term structure models"]
     TASK_040["TASK-040 Plan: decompose M-14"]
