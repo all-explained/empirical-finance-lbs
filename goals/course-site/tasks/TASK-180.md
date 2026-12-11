@@ -3,7 +3,7 @@ id: TASK-180
 title: 'Part XII fix: say why two rows match in chapter 46 table'
 milestone: M-14
 state: approved
-depends_on: []
+depends_on: [TASK-179]
 delivery: pr
 route: {platform: claude, model: opus, effort: high}
 ---

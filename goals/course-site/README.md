@@ -492,6 +492,7 @@ flowchart TD
   TASK_175 --> TASK_178
   TASK_176 --> TASK_178
   TASK_177 --> TASK_178
+  TASK_179 --> TASK_180
   classDef draft stroke-dasharray: 4 3
   classDef cancelled opacity:0.45
   classDef decision fill:#f3e8ff,stroke:#7c3aed
