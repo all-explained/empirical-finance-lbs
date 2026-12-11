@@ -5,20 +5,26 @@ milestone: M-14
 state: approved
 depends_on: []
 delivery: pr
+route: {platform: claude, model: opus, effort: high}
 ---
 
 ## Why
 
-<the success criterion or milestone this serves>
+Chapter 45 uses n for months in one paragraph and years two paragraphs later. Source: TASK-167 outcome, Sign-off. SC-7, M-14.
 
 ## Scope
 
-<included work, touched areas and interfaces, explicitly out of scope>
+In `45-spanned-and-unspanned-factors.mdx`: at the stacked-yield paragraph (about line 69) say that $n$ counts months there, as in Chapter 43; at about line 90 say that the returns switch to Chapter 42's years. Add no other text. This task follows the previous Chapter 45 task, which edits the same file.
 
 ## Acceptance
 
-- <observable criterion, provable by command output>
+- Both places state the unit.
+- `npm test` and `npm run build` pass; screenshots and clickthrough pass for chapter 45.
 
 ## Verify
 
-<commands that prove the acceptance criteria>
+npm ci
+npm test
+npm run build
+npm run screenshots -- 45-spanned-and-unspanned-factors
+npm run clickthrough -- 45-spanned-and-unspanned-factors
