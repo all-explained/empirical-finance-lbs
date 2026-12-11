@@ -1,0 +1,388 @@
+---
+title: "Dividend strips and the equity term structure"
+part: 13
+chapter: 49
+difficulty: 3
+prerequisites: [10, 40, 47]
+summary: "The stock index is a bundle of claims to single dividends; options price the near ones, near claims earned more than the index, and the slope between long and short claims turns with the cycle, which takes two priced risks to explain."
+---
+
+import DividendStrips from '../../components/plots/DividendStrips';
+import Callout from '../../components/ui/Callout.astro';
+import { Quiz } from '../../components/ui/Quiz';
+
+<Callout type="note" title="What you need from Chapters 10 and 40">
+[Chapter 10](/empirical-finance-lbs/chapters/10-campbell-shiller-decomposition/) iterates a return identity
+forward, so the log dividend–price ratio $\Signal{dp_t} = d_t - p_t$ holds future returns, dividend growth and a
+bubble term. [Chapter 40](/empirical-finance-lbs/chapters/40-yields-forwards-and-bond-returns/) prices
+zero-coupon bonds one maturity at a time. This chapter does the same for the dividends of the stock market.
+</Callout>
+
+## <span class="section-tag">Hook</span> The near dividends earned more than the whole market
+
+A share of the S&P 500 pays every dividend its firms will ever pay. With options you can buy just the dividends
+of the next year or two. That looks like the safe end of the stock market: firms smooth dividends, so the coming
+months' dividends are almost known today.
+
+van Binsbergen, Brandt & Koijen (2012) built such a claim from S&P 500 options and held it from February 1996 to
+October 2009. Their numbers, not ours (Table 1, Panel A, working paper, pdf p. 29): it returned 1.16% a month on
+average, against 0.56% for the index. It was more volatile, 7.80% a month against 4.69%, but its Sharpe ratio
+was still about twice the index's, 0.112 against 0.059. That is only 165 months, so the gap is noisy. Still, the
+habit and long-run-risk models of Part X say it should go the other way.
+
+So here is the question. If the near dividends are the predictable part of the stock market, why would they earn
+*more* than the whole?
+
+## <span class="section-tag">Intuition</span> The index as a stack of claims
+
+A coupon bond is a bundle of zero-coupon bonds, one for each payment. In the same way, the index is a bundle of
+**dividend strips**: one claim to the dividend of month 1, one to month 2, and so on, for ever. Each strip has its
+own price, and the prices add up to the index.
+
+The widget stacks those prices. Each bar is a maturity in months, and its height is the price of all the dividends
+up to that month, as a share of the index.
+
+<DividendStrips client:visible />
+
+<p class="try-this"><strong>Try this:</strong> the widget opens on Gormsen's model with two priced risks, at the
+average price of discount-rate risk. The first 120 months of dividends are worth only 10.3% of the index; the
+other 89.7% lies more than ten years away. Now pick "Lucas (one risk, i.i.d. growth)": there the first ten years
+are worth 33.9%.</p>
+
+Now switch to "Premia". Each strip has its own expected return, and the index earns a value-weighted average of
+them. In the Lucas model the line is flat. In Gormsen's model it starts at 3.46% a year for the 1-month strip, dips,
+and ends at 2.47% for the 120-month strip. A line that ends lower than it starts is a **downward-sloping equity
+term structure**: near claims earn more than far ones.
+
+<Callout type="key">The index is the sum of its dividend strips, so its expected return is a weighted average of
+the strips' expected returns. Comparing near and far strips tells you *which* dividends carry the equity
+premium.</Callout>
+
+## <span class="section-tag">Formalisation</span> Price the strips, then their premia
+
+### The index is the sum of its strips
+
+Start from $P_t = \mathbb{E}_t[\SDF{M_{t+1}}(P_{t+1} + D_{t+1})]$. Replace $P_{t+1}$ by the same equation a month
+later, then $P_{t+2}$, and so on. After $N$ steps,
+
+$$
+\begin{aligned}
+P_t &= \sum_{n=1}^{N}\mathbb{E}_t\big[\SDF{M_{t+1}}\cdots\SDF{M_{t+n}}\,D_{t+n}\big] \\
+&\quad + \mathbb{E}_t\big[\SDF{M_{t+1}}\cdots\SDF{M_{t+N}}\,P_{t+N}\big].
+\end{aligned}
+$$
+
+The product $\SDF{M_{t,t+n}} = \SDF{M_{t+1}}\cdots\SDF{M_{t+n}}$ discounts a payoff $n$ months away. The last term is a bubble, the
+level version of the bubble term in Chapter 10; rule it out, so it vanishes as $N$ grows. Each term of the sum is
+the price of one dividend:
+
+$$
+\begin{aligned}
+P^{D,(n)}_t &= \mathbb{E}_t\big[\SDF{M_{t,t+n}}\,D_{t+n}\big], \\
+P_t &= \sum_{n \ge 1} P^{D,(n)}_t .
+\end{aligned}
+$$
+
+$P^{D,(n)}_t$ is the price of the $n$-month **dividend strip**; the $D$ keeps it apart from the zero-coupon bond
+$P^{(n)}_t$. A month later it is an $(n-1)$-month strip, so its return is
+
+$$
+1 + \Ret{R^{D,(n)}_{t+1}} = \frac{P^{D,(n-1)}_{t+1}}{P^{D,(n)}_t},
+$$
+
+with $P^{D,(0)}_{t+1} = D_{t+1}$, and its log return is $\Ret{r^{D,(n)}_{t+1}} = \log(1 + \Ret{R^{D,(n)}_{t+1}})$.
+
+### The first strips from options
+
+Dividend swaps trade over the counter, and exchanges listed dividend futures only from 2008 (van Binsbergen,
+Brandt & Koijen, pdf pp. 7–8). Their option data start in 1996 (pdf p. 9). Write $S_t$ for the level of
+the index, its price $P_t$; $\mathrm{put}_t(K)$ and $\mathrm{call}_t(K)$ for European options with strike $K$
+that expire in $n$ months; and $r$ for the riskless log rate per month until then.
+
+The key fact is that index options pay on the **ex-dividend** index: the level $S_{t+n}$ at expiry has already
+paid out the dividends of months 1 to $n$, and the option holder gets none of them. Compare two ways to hold the
+index at $t + n$:
+
+1. Buy the index for $S_t$. You get $S_{t+n}$ and the dividends $D_{t+1}, \dots, D_{t+n}$ on the way.
+2. Buy a call, sell a put and lend $Ke^{-rn}$. The options pay $S_{t+n} - K$ in every state and the loan pays $K$,
+   so you get $S_{t+n}$ and nothing else.
+
+They differ only by the first $n$ months of dividends, so the price gap is the price of those dividends:
+
+$$
+\begin{aligned}
+P^{D,(1:n)}_t &= \sum_{j \le n} P^{D,(j)}_t \\
+&= S_t + \mathrm{put}_t(K) \\
+&\quad - \mathrm{call}_t(K) - Ke^{-rn}.
+\end{aligned}
+$$
+
+This is put–call parity, as in
+[Chapter 15](/empirical-finance-lbs/chapters/15-expected-returns-from-option-prices/), now with dividends (eq. 3,
+pdf p. 7). $P^{D,(1:n)}_t$ is the **short-term asset**. A future with price $F$ gives a second route: it pays
+$S_{t+n} - F$, so $S_{t+n}$ costs $Fe^{-rn}$ today, and the **cost-of-carry** formula is
+$P^{D,(1:n)}_t = S_t - Fe^{-rn}$ (eq. 4). Both work because the derivative pays on the ex-dividend index.
+
+A single strip is a difference, $P^{D,(n)}_t = P^{D,(1:n)}_t - P^{D,(1:n-1)}_t$. Each matched put and call gives
+one noisy price, so van Binsbergen, Brandt & Koijen take the median across matched quotes (pdf p. 10).
+
+<DividendStrips client:visible initialView="options" />
+
+<p class="try-this"><strong>Try this:</strong> the chain plants Gormsen's strips on an index at 1,000 and adds
+quote noise of 0.5 index points to every price. At 12 months the median across 13 strikes is 11.08 points against
+11.20 in the model, while single strikes range from 9.60 to 13.04. Press "New quote noise": the median moves to
+11.47. Each strike combines two noisy quotes, so its error, about 0.71 points, is close to a whole month's
+dividend, 0.93 points.</p>
+
+### The Lucas benchmark: one shock, one premium
+
+In the Lucas economy the dividend is consumption, $D_t = C_t$; log consumption growth is i.i.d.,
+$\Delta c_{t+1} \sim N(\mu_c, \sigma_c^2)$; and $\SDF{M_{t+1}} = \delta(C_{t+1}/C_t)^{-\gamma}$, so
+$\SDF{m_{t+1}} = \log\delta - \gamma\Delta c_{t+1}$ (eqs. 5–8, pdf p. 8). Then
+
+$$
+\begin{aligned}
+\frac{P^{D,(n)}_t}{D_t}
+&= \mathbb{E}_t\Big[\delta^n\Big(\frac{C_{t+n}}{C_t}\Big)^{-\gamma}\frac{C_{t+n}}{C_t}\Big] \\
+&= \Big(\delta\,\mathbb{E}\big[e^{(1-\gamma)\Delta c}\big]\Big)^n = G^n, \\
+\log G &= \log\delta + (1-\gamma)\mu_c \\
+&\quad + \tfrac12(1-\gamma)^2\sigma_c^2 .
+\end{aligned}
+$$
+
+The second line writes $C_{t+n}/C_t = e^{\Delta c_{t+1} + \dots + \Delta c_{t+n}}$, uses independence across
+months, and uses $\mathbb{E}[e^X] = e^{\mathbb{E}X + \frac12\mathrm{Var}X}$ for a normal $X$. Each strip is worth
+$G$ times the one before, so the index is a geometric sum, $P_t/D_t = G/(1-G)$, finite when $G < 1$. The strip's
+log return is
+
+$$
+\begin{aligned}
+\Ret{r^{D,(n)}_{t+1}} &= \log\frac{G^{n-1}D_{t+1}}{G^n D_t} \\
+&= \Delta c_{t+1} - \log G,
+\end{aligned}
+$$
+
+the same at every maturity. Every strip carries the same shock, so every strip earns the same premium:
+
+$$
+\begin{aligned}
+&\mathbb{E}_t[\Ret{r^{D,(n)}_{t+1}}] - \Rf{r^f} + \tfrac12\mathrm{Var}_t(\Ret{r^{D,(n)}_{t+1}}) \\
+&\quad = -\mathrm{Cov}_t(\SDF{m_{t+1}}, \Ret{r^{D,(n)}_{t+1}}) = \gamma\sigma_c^2 .
+\end{aligned}
+$$
+
+<details>
+<summary>The step from the Euler equation to the covariance</summary>
+
+$\mathbb{E}_t[\SDF{M_{t+1}}(1 + R_{t+1})] = 1$ says $\mathbb{E}_t[e^{m_{t+1} + r_{t+1}}] = 1$. With $m$ and $r$
+jointly normal, take logs:
+$\mathbb{E}_t m + \mathbb{E}_t r + \tfrac12\mathrm{Var}_t m + \tfrac12\mathrm{Var}_t r + \mathrm{Cov}_t(m, r) = 0$. The riskless rate has no variance of its own, so $r^f = -\mathbb{E}_t m -
+\tfrac12\mathrm{Var}_t m$. Subtract: $\mathbb{E}_t r - r^f + \tfrac12\mathrm{Var}_t r = -\mathrm{Cov}_t(m, r)$.
+Here $\mathrm{Cov}_t(\log\delta - \gamma\Delta c_{t+1}, \Delta c_{t+1} - \log G) = -\gamma\sigma_c^2$.
+
+</details>
+
+The widget's Lucas economy has $\gamma = 2$, $\delta = 0.998$, $\mu_c = 0.15\%$ and $\sigma_c = 1\%$ a month.
+Then $G = 0.99655$: the index is worth 289.2 months of dividends, a dividend yield of 4.15% a year. The riskless
+rate is 5.76% a year and every strip earns $\gamma\sigma_c^2 = 0.24\%$ a year, the puzzle of
+[Chapter 35](/empirical-finance-lbs/chapters/35-equity-premium-and-risk-free-rate-puzzles/) in miniature. The
+level is wrong, but the shape is the point: **i.i.d. growth brings no news about later dividends, so a far strip
+is no riskier per month than a near one, and the term structure is flat.**
+
+### Yields and the slope
+
+The **equity yield** of the $n$-month strip, annualised, is
+
+$$
+\mathit{ey}^{(n)}_t = -\frac1n\log\frac{P^{D,(n)}_t}{D_t} - \Rf{r^f},
+$$
+
+like the bond yield $y^{(n)}_t = -p^{(n)}_t/n$ of Chapter 40. Held to maturity, it is roughly the average premium
+over the strip's life minus the average dividend growth. The **equity yield spread** is $\mathit{ys}^{(n,m)}_t =
+\mathit{ey}^{(n)}_t - \mathit{ey}^{(m)}_t$. In Gormsen's model at the average, the 1-, 12-, 60- and 120-month
+yields are −0.28%, −0.95%, −2.29% and −2.74% a year: below zero because expected dividend growth, 3.24% a year,
+exceeds the premia.
+
+A yield mixes premia and growth over the claim's life. The **slope** of the equity term structure fixes the
+holding period instead: the one-month premium of the long claim minus the short claim's, here the 120-month and
+the 1-month strip.
+
+### What the models said
+
+van Binsbergen, Brandt & Koijen's Table 1 says the slope was negative on average. They also computed strip
+premia in models of Part X (pdf pp. 19–21). In the external habit
+model of [Chapter 37](/empirical-finance-lbs/chapters/37-internal-and-external-habits/), a good consumption shock
+lowers effective risk aversion; discount rates fall, and the far strips, most sensitive to discount rates, gain the
+most. So the term structure slopes up. In the long-run-risk model of
+[Chapter 38](/empirical-finance-lbs/chapters/38-long-run-risk/), news about slow growth and about volatility moves
+far dividends more than near ones, and the term structure slopes up as well. In a model of variable disasters a
+disaster hits all strips alike, and the term structure is flat. Only the model of Lettau & Wachter (2007), which
+writes the SDF down directly, slopes down (pdf p. 21).
+
+### A slope that turns with the cycle
+
+Gormsen (2021) asks how the slope moves. With S&P 500 data from 1996 to 2019, he compares the market, the
+longest claim, with strips of one to seven years; bad times are months when the market's dividend–price ratio is
+in its top fifth (Figure 1, p. 1961). His numbers (p. 1960): in good times the
+long claim's expected annual return was about 4% below the short claims', and in bad times about 5% above. The
+term premium is **countercyclical**: negative on average, positive in bad times.
+
+That pair is hard for any model with one priced risk (p. 1961). Suppose one shock is priced, at a price that is
+higher in bad times, and each strip has a fixed exposure to it. Every premium is the price times the exposure, and
+so is the slope:
+
+$$
+\begin{aligned}
+\text{slope}_t = \text{price}_t \times \big(&\text{exposure}_{\text{long}} \\
+&- \text{exposure}_{\text{short}}\big).
+\end{aligned}
+$$
+
+The price is positive, so the bracket fixes the sign of the slope at every date. A negative average needs near
+claims to be more exposed, and then a higher price in bad times makes the slope *more* negative: procyclical. A
+countercyclical slope needs far claims to be more exposed, and then the average is positive. One risk gives the
+average or the cycle, not both.
+
+### Two priced risks
+
+Gormsen's model (pp. 1986–1989) prices two shocks separately. Dividend growth has a slow-moving mean, and a second
+state moves the price of risk:
+
+$$
+\begin{aligned}
+\Delta d_{t+1} &= \mu_d + \Signal{z^D_t} + \boldsymbol\sigma_d\Err{\boldsymbol\varepsilon_{t+1}}, \\
+z^D_{t+1} &= \phi^D_z z^D_t + \boldsymbol\sigma_z\Err{\boldsymbol\varepsilon_{t+1}}, \\
+x^D_{t+1} &= (1 - \phi^D_x)\bar x^D + \phi^D_x x^D_t \\
+&\quad + \boldsymbol\sigma_x\Err{\boldsymbol\varepsilon_{t+1}}, \\
+\SDF{m_{t+1}} &= -\Rf{r^f} - \tfrac12\big((x^D_d)^2 + (\Signal{x^D_t})^2\big) \\
+&\quad - x^D_d\frac{\boldsymbol\sigma_d\Err{\boldsymbol\varepsilon_{t+1}}}{\lVert\boldsymbol\sigma_d\rVert} \\
+&\quad + \Signal{x^D_t}\frac{\boldsymbol\sigma_x\Err{\boldsymbol\varepsilon_{t+1}}}{\lVert\boldsymbol\sigma_x\rVert}.
+\end{aligned}
+$$
+
+$\Err{\boldsymbol\varepsilon_{t+1}}$ holds three independent normal shocks, and the row vectors
+$\boldsymbol\sigma_d$, $\boldsymbol\sigma_z$, $\boldsymbol\sigma_x$ load on them, with
+$\boldsymbol\sigma_d\boldsymbol\sigma_x' = 0$. The **dividend shock** $\boldsymbol\sigma_d\boldsymbol\varepsilon$
+has a fixed price $x^D_d$. The **discount-rate shock** $\boldsymbol\sigma_x\boldsymbol\varepsilon$ has the price
+$\Signal{x^D_t}$, high in bad times; a rise in $x^D_t$ is bad news, so it enters $\SDF{m}$ with a plus.
+
+Guess that $\log(P^{D,(n)}_t/D_t) = A^D_n + B^{D,z}_n z^D_t + B^{D,x}_n x^D_t$ and match coefficients month by
+month, as for the bonds of [Chapter 43](/empirical-finance-lbs/chapters/43-affine-term-structure-models/). The
+$n$-month strip's one-month log return then loads $\boldsymbol\sigma^{D,(n)} = \boldsymbol\sigma_d +
+B^{D,z}_{n-1}\boldsymbol\sigma_z + B^{D,x}_{n-1}\boldsymbol\sigma_x$ on the shocks, and the covariance rule above
+splits its premium in two:
+
+$$
+\begin{aligned}
+\lambda^{D,(n)}_d &= x^D_d\,\frac{\boldsymbol\sigma^{D,(n)}\boldsymbol\sigma_d'}{\lVert\boldsymbol\sigma_d\rVert},
+\\
+\lambda^{D,(n)}_{x,t} &= -\Signal{x^D_t}\,\frac{\boldsymbol\sigma^{D,(n)}\boldsymbol\sigma_x'}{\lVert\boldsymbol\sigma_x\rVert}.
+\end{aligned}
+$$
+
+- **Dividend risk falls with maturity.** In the estimates a dividend shock moves expected growth the other way
+  ($\boldsymbol\sigma_z\boldsymbol\sigma_d' < 0$): a bad dividend month is partly made up later. So
+  $\lambda^{D,(n)}_d$ falls from 3.46% a year at 1 month to 1.69% at 12 months and −0.13% at 120. Gormsen keeps
+  it above zero (p. 1989); his rounded published estimates cross that bound, so it dips slightly below.
+- **Discount-rate risk rises with maturity.** A rise in $x^D_t$ lowers every strip's price, far ones most
+  ($B^{D,x}_n < 0$ and falling). At the average $\bar x^D = 0.04$ this premium is 0 at 1 month, 0.34% at 12
+  months and 2.61% at 120, and it is proportional to $x^D_t$.
+
+So the slope is a fixed negative part plus a part that rises with $x^D_t$. At $\bar x^D$ the first wins: the
+120-month strip earns 2.47% against 3.46%, a slope of −0.99 points. Each 0.1 added to $x^D_t$ adds 6.52 points,
+and the slope turns positive above $x^D_t = 0.055$. One standard deviation of $x^D_t$ below the mean the slope is
+−16.95 points; one above, +14.97. These swings exceed Gormsen's 9 points because the long claim here is one
+month's dividend ten years out, not the market.
+
+Test it as Gormsen tests the data. Simulate 1,200 months (seed 1) and regress the one-year return of the 120-month strip minus the 12-month strip on the model's own $\Signal{dp_t}$, with Newey–West
+standard errors for the overlapping years. A positive slope $b_{\Delta R}$ is countercyclical.
+
+| Priced risks | Mean term premium, a year | Slope on the cycle (s.e.) |
+|---|---|---|
+| Both (Gormsen) | −0.66% | 0.156 (0.066) |
+| Dividend risk only | −2.18% | −0.063 (0.058) |
+| Discount-rate risk only | +2.11% | 0.156 (0.066) |
+
+Dividend risk alone gives the negative average and no cycle; discount-rate risk alone, the cycle with a positive
+average. Together they give both: the two-factor term premium averages −1.70% in good times and +3.48% in
+bad times, the top fifth of $\Signal{dp_t}$. The fixed dividend-risk premium shifts the level and leaves the slope
+on $\Signal{dp_t}$ almost unchanged.
+
+### Where the cycle slider sits in Shiller's history
+
+The slider spans three standard deviations of $x^D_t$ each side of $\bar x^D$, and the readout ranks the
+model's index $\Signal{d_t - p_t}$ in Shiller's monthly history since 1881. One limit: at $\bar x^D$ the model's
+index yields only 1.14% ($\Signal{d_t - p_t} = -4.47$), while Shiller's $\Signal{d_t - p_t}$ averages $-3.28$, a
+yield of 3.76%. So it ranks distances from the centre: the 42nd percentile at $\bar x^D$, and the 35th and 50th one
+standard deviation each side.
+
+## <span class="section-tag">Playground</span> Turn the cycle
+
+This copy opens on the premia: dividend risk in the lower band, discount-rate risk above it. The dashed grey line
+keeps the curve at $\bar x^D$.
+
+<DividendStrips client:visible initialView="premia" />
+
+<p class="try-this"><strong>Try this:</strong> drag the price of discount-rate risk $\Signal{x^D_t}$ to the right.
+The upper band swells at long maturities, the slope turns positive, and the Shiller rank climbs. Pick "Dividend
+risk only": the slider moves nothing, and the slope stays at −3.60 points. Pick "Discount-rate risk only": the curve
+tilts with the cycle, but slopes up at the average.</p>
+
+<p class="try-this"><strong>Try this too:</strong> in "Prices", drag the slider to the right. The first ten years
+take 11.8% of the index at the right end, against 10.3% at the mean, because far dividends lose the most when
+discount rates rise. What should the bars do when you drag it to the left?</p>
+
+## <span class="section-tag">Check yourself</span> Three questions
+
+<Quiz
+  client:visible
+  question="An index stands at 1,000. Its 12-month put and call at strike $K = 1{,}000$ cost 50 and 60, and $Ke^{-12r} = 960$. What are the next 12 months of dividends worth today?"
+  options={["10", "30", "40", "90"]}
+  answer={1}
+  explanation="$P^{D,(1:12)}_t = S_t + \mathrm{put}_t(K) - \mathrm{call}_t(K) - Ke^{-12r} = 1{,}000 + 50 - 60 - 960 = 30$. The options pay on the ex-dividend index, so the gap to the index itself is the dividends."
+/>
+
+<Quiz
+  client:visible
+  question="In a model with one priced shock, near strips earn more than far ones on average. The price of the shock rises in bad times. What does the slope do in bad times?"
+  options={["It turns positive", "It becomes more negative", "It stays the same", "It depends on the riskless rate"]}
+  answer={1}
+  explanation="Each premium is the price times a fixed exposure, so the slope is the price times the gap in exposures. A negative average means the gap is negative, and a higher price makes the slope more negative: procyclical."
+/>
+
+<Quiz
+  client:visible
+  question="In the Lucas economy with i.i.d. consumption growth, why does every dividend strip earn the same premium $\gamma\sigma_c^2$?"
+  options={["Because the riskless rate is constant", "Because every strip's log return is $\\Delta c_{t+1} - \\log G$", "Because far strips are cheaper", "Because the index is finite"]}
+  answer={1}
+  explanation="The $n$-month strip is worth $G^n D_t$, so its log return is $\Delta c_{t+1} - \log G$ whatever $n$ is. The same return has the same covariance with $m_{t+1}$, $-\gamma\sigma_c^2$, so the same premium."
+/>
+
+## <span class="section-tag">Recap & next up</span> What to remember
+
+- The index is the sum of its dividend strips, $P_t = \sum_{n \ge 1} P^{D,(n)}_t$.
+- Options and futures pay on the ex-dividend index, so put–call parity and the cost-of-carry formula price the
+  short-term asset $P^{D,(1:n)}_t$.
+- In the Lucas economy every strip earns $\gamma\sigma_c^2$, so the term structure is flat; habit and long-run
+  risk make it slope up.
+- In the data near dividends earned more than the index, and the slope is negative on average but positive in
+  bad times.
+- One priced risk gives the average or the cycle, not both. Gormsen's fixed price of dividend risk sets the
+  negative level, and his moving price of discount-rate risk sets the cycle.
+
+Part XIII in three lines:
+
+- **Entropy** ([Chapter 47](/empirical-finance-lbs/chapters/47-entropy-bounds/)): mean log excess returns put a
+  floor under the SDF's entropy, most of it in the SDF's permanent part.
+- **Horizons** (*Horizon dependence*): entropy per period across horizons ties the SDF's persistence to average
+  yield spreads.
+- **Dividend strips** (this chapter): splitting the index by maturity shows which dividends carry the equity
+  premium, and its cycle needs two priced risks.
+
+**Next up:** Part XIV asks what investors learn from the data they watch, starting with *Bayes updating and
+priors*.
+
+### Further reading
+
+- van Binsbergen, Brandt & Koijen (2012)
+- Gormsen (2021)
