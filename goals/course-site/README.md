@@ -270,6 +270,18 @@ flowchart TD
   end
   subgraph M_16["M-16 · Part XIV: Learning"]
     TASK_042["TASK-042 Plan: decompose M-16"]
+    TASK_184["TASK-184 Library: normal–normal updating, conjugate Bayesian regression, the Student t predictive distribution and the Kalman filter"]
+    TASK_185["TASK-185 Library: portfolio choice under the predictive distribution, estimation risk across horizons, and a real-time Bayesian investor"]
+    TASK_186["TASK-186 Library: learning the mean and persistence of consumption growth, a regime benchmark, and Epstein–Zin prices under learned beliefs"]
+    TASK_187["TASK-187 Library: Bayesian pricing with many predictors, in-sample and out-of-sample predictability as J/N rises, and the ridge panel on portfolios"]
+    TASK_188["TASK-188 Data: Survey of Professional Forecasters, individual forecasts of the 3-month bill and 10-year Treasury rates"]
+    TASK_189["TASK-189 Library: experience-weighted returns, forecast-error regressions on survey data, and rational and diagnostic forecasters"]
+    TASK_190["TASK-190 Chapter 50: Bayes updating and priors"]
+    TASK_191["TASK-191 Chapter 51: Learning and portfolio choice"]
+    TASK_192["TASK-192 Chapter 52: Learning about consumption dynamics"]
+    TASK_193["TASK-193 Chapter 53: Learning in high dimensions"]
+    TASK_194["TASK-194 Chapter 54: Experience, expectations and overreaction"]
+    TASK_195["TASK-195 Orchestrator reads Part XIV and signs it off"]
   end
   subgraph M_17["M-17 · Part XV: Asset management"]
     TASK_043["TASK-043 Plan: decompose M-17"]
@@ -339,6 +351,7 @@ flowchart TD
   TASK_041 --> TASK_042
   TASK_175 --> TASK_042
   TASK_042 --> TASK_043
+  TASK_190 --> TASK_043
   TASK_043 --> TASK_044
   TASK_044 --> TASK_045
   TASK_025 --> TASK_047
@@ -501,6 +514,21 @@ flowchart TD
   TASK_179 --> TASK_181
   TASK_181 --> TASK_182
   TASK_182 --> TASK_183
+  TASK_184 --> TASK_185
+  TASK_184 --> TASK_186
+  TASK_184 --> TASK_187
+  TASK_184 --> TASK_189
+  TASK_188 --> TASK_189
+  TASK_184 --> TASK_190
+  TASK_185 --> TASK_191
+  TASK_186 --> TASK_192
+  TASK_187 --> TASK_193
+  TASK_189 --> TASK_194
+  TASK_190 --> TASK_195
+  TASK_191 --> TASK_195
+  TASK_192 --> TASK_195
+  TASK_193 --> TASK_195
+  TASK_194 --> TASK_195
   classDef draft stroke-dasharray: 4 3
   classDef cancelled opacity:0.45
   classDef decision fill:#f3e8ff,stroke:#7c3aed
