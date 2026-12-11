@@ -14,7 +14,7 @@ import {
 type View = 'funds' | 'persistence';
 
 const VALUE_HEIGHT = 230;
-const ALPHA_HEIGHT = 140;
+const ALPHA_HEIGHT = 160;
 const HEIGHT = VALUE_HEIGHT + ALPHA_HEIGHT;
 const MONTHS = TWO_FUNDS.months;
 const X: [number, number] = [0, MONTHS];
@@ -70,8 +70,9 @@ export default function ValueAdded({ initialView = 'funds' }: { initialView?: Vi
   const vRange: [number, number] = [vLo - pad, vHi + pad];
   const vTicks = niceTicks(vRange[0], vRange[1], 4);
   const alphas = [small.gross.alpha, small.net.alpha, large.gross.alpha, large.net.alpha].map((a) => annualiseMean(a));
-  const aTop = Math.max(0.005, ...alphas.map(Math.abs)) * 1.6;
-  const aRange: [number, number] = [-aTop, aTop];
+  const aTop = Math.max(0.005, ...alphas.map(Math.abs)) * 2.2;
+  // Extra room above, so the bar labels stay clear of the axis title on a phone.
+  const aRange: [number, number] = [-aTop, 1.6 * aTop];
   const runningLine = (fund: FundView) => fund.runningMean.map((v, t) => [t + 1, clamp(v, ...vRange)] as [number, number]);
 
   const fundsPlot = (
@@ -88,12 +89,11 @@ export default function ValueAdded({ initialView = 'funds' }: { initialView?: Vi
         baseline={0}
         marginLeft={52}
       >
-        {large.valueAdded.map((v, t) => {
-          const inside = v >= vRange[0] && v <= vRange[1];
-          return <Point key={t} x={t + 1} y={clamp(v, ...vRange)} color="var(--text)" opacity={inside ? 0.28 : 0.12} svgCircleProps={{ r: 2 }} />;
-        })}
+        {large.valueAdded.map((v, t) => (
+          <Line.Segment key={t} point1={[t + 1, 0]} point2={[t + 1, clamp(v, ...vRange)]} color="var(--text)" weight={1.5} opacity={0.22} />
+        ))}
         <Line.Segment point1={[0, large.feeIncome]} point2={[MONTHS, large.feeIncome]} color="var(--text-muted)" weight={1} style="dashed" />
-        <Label x={MONTHS} y={large.feeIncome} attach="nw" attachDistance={3} size={11} color="var(--text-muted)">large fund's fees</Label>
+        <Label x={MONTHS / 2} y={large.feeIncome} attach="s" attachDistance={3} size={11} color="var(--text-muted)">large fund's fees</Label>
         <Polyline points={runningLine(small)} color="var(--text)" weight={2} strokeStyle="dashed" fillOpacity={0} />
         <Polyline points={runningLine(large)} color="var(--text)" weight={3} fillOpacity={0} />
         <Label x={MONTHS} y={clamp(large.runningMean[MONTHS - 1], ...vRange)} attach="sw" attachDistance={6} size={12}>large</Label>
@@ -104,7 +104,7 @@ export default function ValueAdded({ initialView = 'funds' }: { initialView?: Vi
         y={aRange}
         height={ALPHA_HEIGHT}
         xTicks={[2.5, 7.5]}
-        yTicks={niceTicks(aRange[0], aRange[1], 4)}
+        yTicks={niceTicks(-aTop, aTop, 4)}
         formatX={(v) => (v < 5 ? 'small fund' : 'large fund')}
         formatY={(v) => signedPct(v, 1)}
         yLabel={<tspan style={{ fill: 'var(--c-error)' }}>alpha, % a year</tspan>}
@@ -112,12 +112,12 @@ export default function ValueAdded({ initialView = 'funds' }: { initialView?: Vi
         marginLeft={52}
       >
         {alphas.map((a, k) => {
-          const x = [1.2, 2.8, 6.2, 7.8][k];
+          const x = [1.9, 3.3, 6.7, 8.1][k];
           const gross = k % 2 === 0;
           return (
             <g key={k}>
               <Polygon
-                points={[[x - 0.6, 0], [x + 0.6, 0], [x + 0.6, a], [x - 0.6, a]]}
+                points={[[x - 0.55, 0], [x + 0.55, 0], [x + 0.55, a], [x - 0.55, a]]}
                 color="var(--c-error)"
                 fillOpacity={gross ? 0.7 : 0.08}
                 strokeOpacity={gross ? 0 : 1}
@@ -169,7 +169,7 @@ export default function ValueAdded({ initialView = 'funds' }: { initialView?: Vi
   const topBeats = sort ? `${(sort.topBeatsBottom * 100).toFixed(1)}%` : '';
   const topText = top ? measure.format(measure.scale(top.mean)) : '';
   const topSE = top ? (sortOn === 'valueAdded' ? `$${top.standardError.toFixed(3)}M` : `${(annualiseMean(top.standardError) * 100).toFixed(2)}%`) : '';
-  const fundsLabel = `Two simulated funds (seed ${seed}) that earn the same returns for ${MONTHS} months, one of $${count(large.size)} million and one of $${count(small.size)} million. Top: the large fund's monthly value added as dots and the running mean of each fund's value added, solid for the large fund and dashed for the small one; the large fund's fee income is dashed. The large fund's mean is ${signedMillions(large.skill)} a month, the small fund's ${signedMillions(small.skill, 3)}. Bottom: gross alpha, filled, and net alpha, outlined, for each fund, in percent a year: ${signedPct(alphas[0])} and ${signedPct(alphas[1])}, the same for both.`;
+  const fundsLabel = `Two simulated funds (seed ${seed}) that earn the same returns for ${MONTHS} months, one of $${count(large.size)} million and one of $${count(small.size)} million. Top: the large fund's monthly value added as thin bars and the running mean of each fund's value added, solid for the large fund and dashed for the small one; the large fund's fee income is dashed. The large fund's mean is ${signedMillions(large.skill)} a month, the small fund's ${signedMillions(small.skill, 3)}. Bottom: gross alpha, filled, and net alpha, outlined, for each fund, in percent a year: ${signedPct(alphas[0])} and ${signedPct(alphas[1])}, the same for both.`;
   const persistenceLabel = sort && top
     ? `Out-of-sample ${sortOn === 'valueAdded' ? 'value added, in $ millions a month' : 'net alpha, in percent a year'} of ten deciles of simulated funds sorted on ${sortOn === 'valueAdded' ? 'the skill ratio' : 'net alpha'}, measured over the next ${years} years, with two-standard-error bars. The top decile has ${topText} and beats the bottom decile in ${topBeats} of months.`
     : 'Deciles of simulated funds. The sort is running.';
@@ -211,7 +211,8 @@ export default function ValueAdded({ initialView = 'funds' }: { initialView?: Vi
       readout={view === 'funds' ? (
         <>
           <p style={{ margin: '0 0 0.5rem', display: 'flex', flexWrap: 'wrap', gap: '0 1rem' }}>
-            <span>— large · – – small</span>
+            <span>— large · – – small mean</span>
+            <span>│ large, each month</span>
             <span style={{ color: 'var(--c-error)' }}>▮ gross · ▯ net alpha</span>
           </p>
           {[large, small].map((fund) => (
@@ -247,7 +248,7 @@ export default function ValueAdded({ initialView = 'funds' }: { initialView?: Vi
         )
       )}
       caption={view === 'funds'
-        ? `Simulated (seeded, seed ${seed}): ${MONTHS} months. The benchmark has mean 0.5% and volatility 4.5% a month. Both funds earn it plus a gross alpha equal to the 1% fee a year, plus the same residual with volatility 1% a month, so their net alpha is zero in expectation. Sizes stay fixed. Value added $V_{i,t} = q_{i,t-1}(R^g_{i,t} - R^B_{i,t})$, in \\$ millions a month; the alphas are monthly means ×12. Mutual fund data are licensed and not supplied here.`
+        ? `Simulated (seeded, seed ${seed}): ${MONTHS} months. The benchmark has mean 0.5% and volatility 4.5% a month. Both funds earn it plus a gross alpha equal to the 1% fee a year, plus the same residual with volatility 1% a month, so their net alpha is zero in expectation. Sizes stay fixed. Bars that leave the top panel are cut at its edge. Value added $V_{i,t} = q_{i,t-1}(R^g_{i,t} - R^B_{i,t})$, in \\$ millions a month; the alphas are monthly means ×12. Mutual fund data are licensed and not supplied here.`
         : `Simulated (seeded, seed 1): 2,000 funds of Berk & Green's (2004) economy over 35 years, with index funds that open in different years. At each sort date, funds with 2 years of history are sorted into deciles on the skill ratio (the $t$-statistic of value added) or on the $t$-statistic of net alpha; each decile is measured over the next ${years} years against a benchmark estimated on those months only, dropping each fund's first 18 months. Bars: ±2 standard errors, treating months as independent.`}
     />
   );
