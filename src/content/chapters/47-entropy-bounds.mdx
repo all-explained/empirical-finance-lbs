@@ -1,0 +1,356 @@
+---
+title: "Entropy bounds"
+part: 13
+chapter: 47
+difficulty: 3
+prerequisites: [8, 40]
+summary: "The entropy of the SDF is at least the largest mean log excess return, a bound that sits next to the Hansen–Jagannathan bound without containing it, and long bonds show that most of that entropy must come from a permanent part of the SDF."
+---
+
+import EntropyBound from '../../components/plots/EntropyBound';
+import HJBound from '../../components/plots/HJBound';
+import Callout from '../../components/ui/Callout.astro';
+import { Quiz } from '../../components/ui/Quiz';
+
+<Callout type="note" title="What you need from Chapters 8 and 40">
+[Chapter 8](/empirical-finance-lbs/chapters/08-euler-equation-and-sdf/) prices every return with the SDF,
+$\mathbb{E}_t[\SDF{M_{t+1}}(1 + \Ret{R_{t+1}})] = 1$, and turns that into the Hansen–Jagannathan bound
+$\sigma(\SDF{M})/\mathbb{E}[\SDF{M}] \ge |SR|$.
+[Chapter 40](/empirical-finance-lbs/chapters/40-yields-forwards-and-bond-returns/) defines the log holding return of
+an $n$-period bond, $\Ret{r^{(n)}_{t+1}} = p^{(n-1)}_{t+1} - p^{(n)}_t$. This chapter uses both.
+</Callout>
+
+## <span class="section-tag">Hook</span> How far must marginal utility move?
+
+From July 1926 to August 2026, the US stock market beat one-month Treasury bills by 0.55% a month in logs, on
+average (standard error 0.16%). Small stocks with high book-to-market did better: the portfolio ME1-BM5 of the 25
+size–B/M portfolios beat bills by 0.97% a month (standard error 0.26%). The data are ff3-monthly and
+ff25-size-bm-monthly, 1,202 months. Backus, Chernov & Zin (2014, working paper pdf p. 4) round such numbers to a
+benchmark: some assets earn at least 1% a month more than bills, in logs.
+
+[Chapter 8](/empirical-finance-lbs/chapters/08-euler-equation-and-sdf/) turned a high Sharpe ratio into a large
+standard deviation of the SDF. This chapter measures the spread of the SDF with a different ruler, **entropy**, whose
+bound comes in the units of a mean log return.
+
+So here is the question. If the best equity portfolios earn about 1% a month over bills, how much must marginal
+utility move from one month to the next? And how much of that movement must be permanent, never undone later?
+
+## <span class="section-tag">Intuition</span> A ruler for spread
+
+Take any positive random quantity $X$. The log is a concave function, so the log of an average is at least the
+average of the logs: $\log\mathbb{E}[X] \ge \mathbb{E}[\log X]$. The two are equal only when $X$ never moves. The
+gap between them is the entropy,
+
+$$
+L(X) = \log\mathbb{E}[X] - \mathbb{E}[\log X] \;\ge\; 0.
+$$
+
+Like a variance, it is zero for a constant and grows as $X$ spreads out.
+[Chapter 15](/empirical-finance-lbs/chapters/15-expected-returns-from-option-prices/) met it with risk-neutral
+probabilities, inside the VIX. Here it measures the SDF itself, with real probabilities.
+
+Entropy has one property a variance lacks: it ignores the scale of $X$. Double $X$ and both logs rise by $\log 2$,
+so the gap does not change. That suits an SDF, whose mean only sets the risk-free rate. What prices risk is its spread.
+
+The first widget draws the entropy of a model SDF against the standard deviation of its log. If $\log\SDF{M}$ is
+normal, the curve is a parabola, $L(\SDF{M}) = \tfrac12\sigma^2(\log\SDF{M})$. The solid line is the bound from the
+data: the mean monthly log excess return of the market, or of the portfolio with the largest mean. An SDF can price
+that return only if its dot lies on or above the line. The second widget draws the same lognormal SDF against
+Chapter 8's bound: its ratio $\sigma(\SDF{M})/\mathbb{E}[\SDF{M}]$ against the asset's monthly Sharpe ratio.
+
+<EntropyBound client:visible />
+
+<HJBound client:visible preset="lognormal" />
+
+<p class="try-this"><strong>Try this:</strong> both widgets open at $\sigma(\log\SDF{M}) = 0.10$ a month and the
+market over 1926–2026. The entropy is 0.0050, just short of the market's bound of 0.0055. Move both sliders to
+0.11. The entropy, 0.0060, now clears the bound, but the ratio, 0.110, is still below the market's Sharpe ratio of
+0.131. For the market, the Hansen–Jagannathan bound asks more of a lognormal SDF than the entropy bound does.</p>
+
+The two bounds give different answers for the same SDF and the same asset. The entropy bound compares the SDF with a *mean log return*; the Hansen–Jagannathan bound compares it with a *Sharpe ratio*. The
+next section shows why neither one contains the other.
+
+## <span class="section-tag">Formalisation</span> Entropy, its bound and its two parts
+
+### Entropy is a sum of cumulants
+
+Write $\SDF{m_{t+1}} = \log\SDF{M_{t+1}}$. If $\SDF{m}$ is normal, the mean of its exponential is
+$\log\mathbb{E}[\SDF{M}] = \mathbb{E}[\SDF{m}] + \tfrac12\sigma^2(\SDF{m})$. Subtract $\mathbb{E}[\SDF{m}]$:
+
+$$
+L(\SDF{M}) = \tfrac12\sigma^2(\SDF{m}) \quad \text{when } \SDF{m} \text{ is normal.}
+$$
+
+When $\SDF{m}$ is not normal, use its cumulants. The cumulant-generating function is
+$k(s) = \log\mathbb{E}[e^{s\SDF{m}}] = \sum_{j \ge 1}\kappa_j(\SDF{m})\,s^j/j!$: $\kappa_1$ is the mean, $\kappa_2$ the
+variance, and $\kappa_3$ and $\kappa_4$ measure skewness and fat tails. At $s = 1$ it gives
+$\log\mathbb{E}[\SDF{M}] = k(1)$. Subtract the mean, $\kappa_1$, and only the higher terms remain (Backus, Chernov &
+Zin, eq. 3, pdf p. 6):
+
+$$
+\begin{aligned}
+L(\SDF{M}) &= k(1) - \kappa_1(\SDF{m}) \\
+&= \frac{\kappa_2(\SDF{m})}{2!} + \frac{\kappa_3(\SDF{m})}{3!} + \frac{\kappa_4(\SDF{m})}{4!} + \cdots
+\end{aligned}
+$$
+
+A normal $\SDF{m}$ keeps only the first term. Every term after it is entropy that a variance does not see. Jumps
+and disasters, like those of [Chapter 39](/empirical-finance-lbs/chapters/39-rare-disasters-and-jump-risk/), live
+there.
+
+Here is how big that can be. Under power utility, as in
+[Chapter 35](/empirical-finance-lbs/chapters/35-equity-premium-and-risk-free-rate-puzzles/),
+$\SDF{m_{t+1}} = \log\delta - \gamma\Delta c_{t+1}$, so each
+cumulant of $\SDF{m}$ is $(-\gamma)^j$ times the same cumulant of consumption growth (pdf p. 22). Let
+$\Delta c_{t+1}$ be a normal part with standard deviation $\sigma_{\mathrm{N}}$ plus a Poisson number of jumps, on
+average $\pi_{\mathrm{J}}$ a month, each a normal draw with mean $\mu_{\mathrm{J}}$ and standard deviation
+$\sigma_{\mathrm{J}}$. Then
+
+$$
+\begin{aligned}
+L(\SDF{M}) = {}& \tfrac12\gamma^2\sigma_{\mathrm{N}}^2 \\
+&+ \pi_{\mathrm{J}}\big(e^{-\gamma\mu_{\mathrm{J}} + \frac12\gamma^2\sigma_{\mathrm{J}}^2} - 1 + \gamma\mu_{\mathrm{J}}\big).
+\end{aligned}
+$$
+
+<details>
+<summary>Every step of the jump formula</summary>
+
+1. The normal part of $\SDF{m}$ is $-\gamma$ times a normal with standard deviation $\sigma_{\mathrm{N}}$. Its
+   variance is $\gamma^2\sigma_{\mathrm{N}}^2$, so its entropy is half that.
+2. Let $\Delta c^{\mathrm{J}}_{t+1}$ be the jump part of $\Delta c_{t+1}$. Given $j$ jumps, it is normal with mean
+   $j\mu_{\mathrm{J}}$ and variance $j\sigma_{\mathrm{J}}^2$, so
+   $\mathbb{E}[e^{s\Delta c^{\mathrm{J}}_{t+1}} \mid j] = e^{j(s\mu_{\mathrm{J}} + s^2\sigma_{\mathrm{J}}^2/2)}$.
+3. Average over the Poisson probabilities $e^{-\pi_{\mathrm{J}}}\pi_{\mathrm{J}}^j/j!$. The sum is an exponential
+   series: $\mathbb{E}[e^{s\Delta c^{\mathrm{J}}_{t+1}}] = \exp\{\pi_{\mathrm{J}}(e^{s\mu_{\mathrm{J}} + s^2\sigma_{\mathrm{J}}^2/2} - 1)\}$.
+4. The jump part of $\SDF{m}$ is $-\gamma\Delta c^{\mathrm{J}}_{t+1}$. Its cumulant-generating function at 1 is the
+   log of step 3 at $s = -\gamma$, and its mean is $-\gamma\pi_{\mathrm{J}}\mu_{\mathrm{J}}$. Entropy is the first
+   minus the second.
+5. The two parts are independent, so their cumulant-generating functions add, and so do their entropies.
+
+</details>
+
+The widget's "With jumps" setting uses the jump parameters of Backus, Chernov & Zin's Table 4, column 2 (pdf p. 47):
+$\gamma = 5$, one jump a century on average ($\pi_{\mathrm{J}} = 0.01/12$), $\mu_{\mathrm{J}} = -0.3$ and
+$\sigma_{\mathrm{J}} = 0.15$. The jump term is 0.0029 a month, more than half the market's bound, from an event that
+happens once a century. With their $\sigma_{\mathrm{N}} = 0.0094$, the normal term adds 0.0011, for 0.0040 in all.
+Their table prints 0.0051: the jump term plus their column 1's normal term, 0.0023, which uses the total standard
+deviation of consumption growth, 0.0135. We report 0.0040.
+
+### The entropy bound, step by step
+
+Start from the pricing equation for any positive return, $\mathbb{E}_t[\SDF{M_{t+1}}(1 + \Ret{R_{t+1}})] = 1$.
+
+1. The log is concave. By Jensen's inequality, the mean of a log is at most the log of the mean:
+   $\mathbb{E}_t[\SDF{m_{t+1}}] + \mathbb{E}_t[\Ret{r_{t+1}}] \le \log 1 = 0$.
+2. The one-period riskless bond costs $\mathbb{E}_t[\SDF{M_{t+1}}] = 1/(1 + \Rf{R^f_t})$, so
+   $\Rf{r^f_t} = -\log\mathbb{E}_t[\SDF{M_{t+1}}]$.
+3. By the definition of entropy, $\log\mathbb{E}_t[\SDF{M_{t+1}}] = L_t(\SDF{M_{t+1}}) + \mathbb{E}_t[\SDF{m_{t+1}}]$.
+   So $\Rf{r^f_t} = -L_t(\SDF{M_{t+1}}) - \mathbb{E}_t[\SDF{m_{t+1}}]$.
+4. Subtract step 3 from step 1. The $\mathbb{E}_t[\SDF{m_{t+1}}]$ terms cancel:
+   $\mathbb{E}_t[\Ret{r_{t+1}}] - \Rf{r^f_t} \le L_t(\SDF{M_{t+1}})$.
+5. Take the unconditional mean of both sides (Backus, Chernov & Zin, eq. 4, pdf p. 6):
+
+$$
+\mathbb{E}\big[L_t(\SDF{M_{t+1}})\big] \;\ge\; \mathbb{E}\big[\Ret{r_{t+1}} - \Rf{r^f_t}\big].
+$$
+
+Every mean log excess return is a lower bound on the SDF's mean conditional entropy, so the largest one is the
+tightest. Step 1 holds with equality only when $\SDF{M_{t+1}}(1 + \Ret{R_{t+1}})$ is constant. The return that
+attains the bound is therefore $1 + \Ret{R_{t+1}} = 1/\SDF{M_{t+1}}$, a return because its price is
+$\mathbb{E}_t[\SDF{M_{t+1}}/\SDF{M_{t+1}}] = 1$. It has the highest mean log return of any asset.
+
+The bound also limits the unconditional entropy, which Alvarez & Jermann use below. Add and subtract
+$\mathbb{E}[\log\mathbb{E}_t\SDF{M_{t+1}}]$, and use $\mathbb{E}[\SDF{M}] = \mathbb{E}[\mathbb{E}_t\SDF{M_{t+1}}]$ and
+$\mathbb{E}_t[\SDF{M_{t+1}}] = 1/(1 + \Rf{R^f_t})$:
+
+$$
+\begin{aligned}
+L(\SDF{M_{t+1}}) &= \big(\log\mathbb{E}[\mathbb{E}_t\SDF{M_{t+1}}] - \mathbb{E}[\log\mathbb{E}_t\SDF{M_{t+1}}]\big) \\
+&\quad + \mathbb{E}\big[\log\mathbb{E}_t\SDF{M_{t+1}} - \mathbb{E}_t\SDF{m_{t+1}}\big] \\
+&= L\big(1/(1 + \Rf{R^f_t})\big) + \mathbb{E}[L_t(\SDF{M_{t+1}})].
+\end{aligned}
+$$
+
+The first term is the spread of the riskless bond's price, which is tiny in monthly data.
+
+### Why neither bound contains the other
+
+The Hansen–Jagannathan bound of Chapter 8 holds with equality only when the excess return has a correlation of
+$\pm 1$ with $\SDF{M}$, that is, when it is a *linear* function of the SDF. The entropy bound is attained by $1/\SDF{M}$, a
+*log-linear* one. They solve two different problems, so neither is a special case of the other (Backus, Chernov &
+Zin, Appendix A.2, pdf p. 28).
+
+Cumulants make the gap concrete. The squared Hansen–Jagannathan ratio is
+$\sigma^2(\SDF{M})/\mathbb{E}[\SDF{M}]^2 = e^{k(2) - 2k(1)} - 1$, and
+$k(2) - 2k(1) = \sum_{j \ge 2}\kappa_j(\SDF{m})\,(2^j - 2)/j!$. Entropy weights the $j$-th cumulant by $1/j!$; the
+Hansen–Jagannathan ratio weights it by $(2^j - 2)/j!$. For a lognormal SDF both depend on $\sigma(\SDF{m})$ alone:
+the ratio is $\sqrt{e^{\sigma^2(\SDF{m})} - 1} \approx \sigma(\SDF{m})$, and the entropy is $\tfrac12\sigma^2(\SDF{m})$.
+
+What differs is the asset side. Take a lognormal return whose log has standard deviation $\sigma(r)$. Its mean log
+excess return is about its mean simple excess return minus $\tfrac12\sigma^2(r)$, and its Sharpe ratio is about the
+mean simple excess return over $\sigma(r)$. So, approximately,
+
+$$
+\begin{aligned}
+\mathbb{E}[\Ret{r_{t+1}} - \Rf{r^f_t}] &\approx SR\,\sigma(r) - \tfrac12\sigma^2(r) \\
+&= \tfrac12\big[SR^2 - (SR - \sigma(r))^2\big] \;\le\; \tfrac12 SR^2.
+\end{aligned}
+$$
+
+The entropy bound asks for $\tfrac12\sigma^2(\SDF{m})$ above the left side; the Hansen–Jagannathan bound asks for
+about $\tfrac12 SR^2$. With lognormal returns the entropy bound is the looser one, and the two meet only for an asset
+whose $\sigma(r)$ equals its Sharpe ratio, as for $1/\SDF{M}$. In logs, the market's volatility takes away part of
+its premium. The entropy bound is most useful for returns far from lognormal, where higher cumulants matter.
+
+### The bound on our data
+
+| Sample | Months | Market | Largest mean (ME1-BM5) |
+|---|---|---|---|
+| 1926-07 to 2026-08 | 1,202 | 0.0055 (0.0016) | 0.0097 (0.0026) |
+| 1985-11 to 2026-08 | 490 | 0.0067 (0.0020) | 0.0088 (0.0031) |
+
+Each entry is a mean monthly log excess return with its Newey–West standard error in brackets (6 and 5 lags). The
+market sits clearly below the 1% benchmark: over all months, 1% is 2.8 standard errors above its mean. The best of
+the 25 portfolios, small value stocks in both samples, comes close. Three cautions. The largest of 26 sample means is
+biased up, because the maximum picks the portfolio whose sampling error happened to be most positive. Its standard
+error is that of one portfolio and ignores the search. And if bills carry the convenience yield of
+[Chapter 46](/empirical-finance-lbs/chapters/46-the-convenience-yield-of-treasuries/), their rate sits below the
+SDF's riskless rate, and every excess return over bills overstates the bound.
+
+<Callout type="key">The entropy bound says the SDF's mean conditional entropy is at least the largest mean log
+excess return, roughly 0.01 a month. It bounds entropy from below. It does not identify the SDF: many SDFs, with
+very different shapes, clear the same bound.</Callout>
+
+### Permanent and transitory parts
+
+Long bonds add a second fact. Alvarez & Jermann (2005, Proposition 1, p. 1983) split the level of marginal utility
+into a martingale, the permanent part, and a transitory part, which is the price of a very long zero-coupon bond
+scaled by the discount factor. Over one period, the growth of the transitory part is one over that bond's return,
+so the SDF splits into two parts,
+
+$$
+\SDF{M_{t+1}} = \SDF{M^{\mathrm{P}}_{t+1}}\,\SDF{M^{\mathrm{T}}_{t+1}}, \qquad
+\SDF{M^{\mathrm{T}}_{t+1}} = \frac{1}{1 + \Ret{R^{(\infty)}_{t+1}}},
+$$
+
+with $\mathbb{E}_t[\SDF{M^{\mathrm{P}}_{t+1}}] = 1$. Here $\Ret{R^{(\infty)}_{t+1}}$ is the one-period return on a
+zero-coupon bond of infinite maturity. The permanent part is expected to stay where it is, so its
+moves are never expected to reverse.
+
+Now repeat the entropy argument with each part.
+
+1. Take logs: $\SDF{m_{t+1}} = \SDF{m^{\mathrm{P}}_{t+1}} - \Ret{r^{(\infty)}_{t+1}}$.
+2. $\mathbb{E}[\SDF{M^{\mathrm{P}}}] = 1$, so $L(\SDF{M^{\mathrm{P}}}) = -\mathbb{E}[\SDF{m^{\mathrm{P}}}]$.
+3. $\mathbb{E}[\SDF{M}] = \mathbb{E}[e^{-\Rf{r^f_t}}]$ and $\log\mathbb{E}[e^{-\Rf{r^f_t}}] = L\big(1/(1 + \Rf{R^f_t})\big) - \mathbb{E}[\Rf{r^f_t}]$.
+   Put steps 1 and 2 into $L(\SDF{M}) = \log\mathbb{E}[\SDF{M}] - \mathbb{E}[\SDF{m}]$:
+   $L(\SDF{M}) = L(\SDF{M^{\mathrm{P}}}) + L\big(1/(1 + \Rf{R^f_t})\big) + \mathbb{E}[\Ret{r^{(\infty)}_{t+1}} - \Rf{r^f_t}]$.
+4. Any return satisfies $\mathbb{E}_t[\SDF{M^{\mathrm{P}}_{t+1}}(1 + \Ret{R_{t+1}})/(1 + \Ret{R^{(\infty)}_{t+1}})] = 1$.
+   Jensen's inequality, as in step 1 of the entropy bound, and an unconditional mean give
+   $L(\SDF{M^{\mathrm{P}}}) \ge \mathbb{E}[\Ret{r_{t+1}} - \Ret{r^{(\infty)}_{t+1}}]$.
+5. By step 3, $L(\SDF{M})$ is $L(\SDF{M^{\mathrm{P}}})$ plus two terms that do not involve it. When those two terms
+   sum to a positive number, the ratio $L(\SDF{M^{\mathrm{P}}})/L(\SDF{M})$ rises with $L(\SDF{M^{\mathrm{P}}})$, so
+   step 4's lower bound on $L(\SDF{M^{\mathrm{P}}})$ gives a lower bound on the ratio.
+
+The result is Alvarez & Jermann's Proposition 2, eq. (5) (p. 1984); their eq. (7) (p. 1989) is its sample version:
+
+$$
+\frac{L(\SDF{M^{\mathrm{P}}})}{L(\SDF{M})} \;\ge\;
+\frac{\mathbb{E}[\Ret{r_{t+1}} - \Rf{r^f_t}] - \mathbb{E}[\Ret{r^{(\infty)}_{t+1}} - \Rf{r^f_t}]}
+{\mathbb{E}[\Ret{r_{t+1}} - \Rf{r^f_t}] + L\big(1/(1 + \Rf{R^f_t})\big)}.
+$$
+
+When the two terms sum to zero or less, the ratio is at least 1. Read the bound in words. The numerator is the equity premium minus the
+long bond's term premium. If long bonds earn little over bills while stocks earn a lot, the bound is close to 1, and
+almost all of the SDF's entropy must be permanent. A model in which the level of marginal utility is a stationary
+function of the state always drifts back, has no permanent part, and fails.
+
+### The permanent part on our data
+
+We use the market from ff3-monthly, its one-month bill rate, and 25- and 29-year zero-coupon bonds rebuilt from the
+GSW curve (gsw-svensson-parameters). The common sample runs from December 1985 to August 2026, 466 months; twelve
+missing months of the curve cost 23 month pairs. As Alvarez & Jermann do, we use 36 Newey–West lags (p. 1992). The
+rows marked **AJ** are **their numbers** (Table I, p. 1989), for 1946:12 to 1999:12 (p. 1992), not ours.
+
+| Source, term premium from | 25 years | 29 years |
+|---|---|---|
+| Ours, yields, 1 month | 0.74 (0.08) | 0.74 (0.08) |
+| **AJ**, yields, 1 month (Panel D) | 0.7673 (0.0717) | 0.7755 (0.0795) |
+| Ours, holding returns, 1 month | 0.42 (0.35) | 0.39 (0.40) |
+| **AJ**, holding returns, 1 year (Panel B) | 1.1164 (0.5186) | 1.2899 (0.7417) |
+
+Alvarez & Jermann show that, when bond returns are stationary, the mean yield, forward rate and holding return of
+the longest bond share one limit (Proposition 5, p. 1988). The yield is far less volatile than the holding return,
+so it is measured more precisely. With yields, our bound is close to theirs: about three quarters of the SDF's
+entropy must be permanent, and the chance that the numerator is negative is 0.5%. With holding returns the bound
+falls to about 0.4 and is not significant: the numerator is negative with probability 0.16 at 25 years. Over our
+sample long bonds earned 0.40% a month over bills as long rates fell, against 0.18% a month from yields, so the
+term premium offsets much of the equity premium.
+
+Three limits. A 25- or 29-year bond stands in for the bond of infinite maturity. The GSW curve is extrapolated past
+the longest bonds it is fitted to. And a ratio of sample means is biased in small samples.
+
+## <span class="section-tag">Playground</span> Two rulers, one SDF
+
+Go back to the two widgets. Each slider sets the spread of the SDF; each line is a fact from the data.
+
+<p class="try-this"><strong>Try this:</strong> switch both widgets to 1985–2026. The market's bound rises to 0.0067
+and its Sharpe ratio to 0.173 a month. At $\sigma(\log\SDF{M}) = 0.12$ the entropy, 0.0072, clears the entropy
+bound, while the ratio, 0.120, falls far short. You need about 0.175 (ratio 0.176) before the Hansen–Jagannathan
+bound is met. Then go back to 1926–2026 and pick "Largest mean" in both. The entropy bound, 0.0097, needs 0.14
+(entropy 0.0098); the Sharpe ratio, 0.148, needs 0.15 (ratio 0.151). For small value stocks the two rulers nearly
+agree.</p>
+
+<p class="try-this"><strong>Try this too:</strong> in the entropy widget, choose "Largest mean" over 1926–2026, set
+the slider to 0.10, and switch the SDF to "With jumps". The entropy jumps from 0.0050 to 0.0079, still short of
+0.0097. Slide up to 0.12: the entropy is 0.0101 and the SDF passes, with a normal part that alone would fail. What
+would the Hansen–Jagannathan widget need to show the same effect?</p>
+
+## <span class="section-tag">Check yourself</span> Three questions
+
+<Quiz
+  client:visible
+  question="A lognormal SDF has $\sigma(\log M) = 0.12$ a month. What is its entropy $L(M)$?"
+  options={["$0.12$", "$0.0144$", "$0.0072$", "$0.06$"]}
+  answer={2}
+  explanation="For a normal $\log M$, $L(M) = \tfrac12\sigma^2(\log M) = 0.5 \times 0.0144 = 0.0072$ a month."
+/>
+
+<Quiz
+  client:visible
+  question="Which return attains the entropy bound $\mathbb{E}_t[r_{t+1}] - r^f_t \le L_t(M_{t+1})$?"
+  options={["The return $1 + R_{t+1} = 1/M_{t+1}$", "The excess return that moves one for one with $M_{t+1}$", "The market return", "The return on the longest bond"]}
+  answer={0}
+  explanation="Jensen's inequality holds with equality only when $M_{t+1}(1 + R_{t+1})$ is constant, so $1 + R_{t+1} = 1/M_{t+1}$, which is log-linear in the SDF. The Hansen–Jagannathan bound is attained by a return linear in $M_{t+1}$, a different return, so neither bound is a special case of the other."
+/>
+
+<Quiz
+  client:visible
+  question="Suppose long bonds earned exactly as much as stocks in logs, so $\mathbb{E}[r_{t+1} - r^{(\infty)}_{t+1}] = 0$. What does the Alvarez–Jermann bound say about $L(M^{\mathrm{P}})/L(M)$?"
+  options={["It must be 1", "It must be 0", "Only that it is at least 0: the bound says nothing", "It must be negative"]}
+  answer={2}
+  explanation="The numerator of eq. (7) is zero, so the bound is 0, which entropy, never negative, satisfies anyway. The bound says something only when stocks beat the longest bond: the larger that gap, the more of the SDF's entropy must be permanent."
+/>
+
+## <span class="section-tag">Recap & next up</span> What to remember
+
+- Entropy, $L(\SDF{M}) = \log\mathbb{E}[\SDF{M}] - \mathbb{E}[\log\SDF{M}]$, measures the spread of the SDF. It is
+  $\tfrac12\sigma^2(\log\SDF{M})$ for a lognormal SDF and adds every higher cumulant otherwise, which is where jumps
+  and disasters enter.
+- Jensen's inequality and the pricing equation give $\mathbb{E}[L_t(\SDF{M_{t+1}})] \ge \mathbb{E}[\Ret{r_{t+1}} -
+  \Rf{r^f_t}]$: 0.0055 a month for the market and 0.0097 for small value stocks over 1926–2026, against a benchmark
+  of 0.01.
+- The return $1/\SDF{M}$ attains the entropy bound and a return linear in $\SDF{M}$ attains the Hansen–Jagannathan
+  bound, so neither bound contains the other.
+- Splitting $\SDF{M} = \SDF{M^{\mathrm{P}}}\SDF{M^{\mathrm{T}}}$ with $\SDF{M^{\mathrm{T}}} = 1/(1 + \Ret{R^{(\infty)}})$
+  shows that the equity premium minus the long bond's premium bounds the permanent part: about 0.74 of the entropy
+  on our data with yields, close to Alvarez & Jermann's 0.77.
+
+**Next up:** entropy per month need not be the same at every horizon. *Horizon dependence* reads how it changes with
+the horizon from the average slope of the yield curve, and uses it to test models of the SDF.
+
+### Further reading
+
+- Backus, Chernov & Zin (2014)
+- Alvarez & Jermann (2005)
+- Hansen and Jagannathan (1991)
