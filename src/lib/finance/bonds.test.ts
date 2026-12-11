@@ -1,13 +1,16 @@
 import { describe, expect, test } from 'vitest';
 import fred from '../../data/series/fred-treasury-monthly.json';
+import svensson from '../../data/series/gsw-svensson-parameters.json';
 import gsw from '../../data/series/gsw-zero-coupon.json';
 import { betweenDates, type Series } from '../data/series';
 import {
-  billBondEquivalent, discountFactor, forwardRates, gswCurve, holdingReturns, logPrices, parYields,
-  perfectForesightYield, returnDecomposition, treasuryCurve, type YieldCurve,
+  billBondEquivalent, discountFactor, forwardRates, gswCurve, gswMonthlyCurve, holdingReturns, logPrices, monthNumber,
+  parYields, perfectForesightYield, returnDecomposition, svenssonYield, treasuryCurve, type SvenssonParams,
+  type YieldCurve,
 } from './bonds';
 
 const GSW = gsw as unknown as Series<'gsw-zero-coupon'>;
+const SVENSSON = svensson as unknown as Series<'gsw-svensson-parameters'>;
 const FRED = fred as unknown as Series<'fred-treasury-monthly'>;
 const curve = gswCurve(GSW);
 const END_2000 = curve.dates.indexOf('2000-12-29');
@@ -255,5 +258,49 @@ describe('Treasury constant-maturity yields', () => {
     expect(tr.bill[t]).toBeCloseTo((365 * 0.0577) / (360 - 0.0577 * 91), 14); // TB3MS = 5.77
     const gap = tr.dates.indexOf('1986-12-01');
     expect([tr.dates.length, tr.dates[gap + 1]]).toEqual([515, '1993-10-01']);
+  });
+});
+
+describe('svenssonYield, gswMonthlyCurve and monthNumber', () => {
+  const params: SvenssonParams = { BETA0: 5, BETA1: -1, BETA2: 2, BETA3: 1, TAU1: 2, TAU2: 10 };
+
+  test('svenssonYield: the formula at 4 years, and BETA0 + BETA1 at the short end', () => {
+    // x_1 = 2, x_2 = 0.4: [5 − (1 − e^{−2})/2 + 2((1 − e^{−2})/2 − e^{−2}) + (1 − e^{−0.4})/0.4 − e^{−0.4}]/100,
+    // computed in Python.
+    expect(svenssonYield(params, 4)).toBeCloseTo(0.05315541630783731, 15);
+    expect(svenssonYield(params, 1e-9)).toBeCloseTo((5 - 1) / 100, 10);
+    expect(() => svenssonYield(params, 0)).toThrow(RangeError);
+    expect(() => svenssonYield({ ...params, TAU2: 0 }, 1)).toThrow(RangeError);
+  });
+
+  test('svenssonYield reproduces every committed SVENY01–SVENY30 within their rounding to 0.0001 percent', () => {
+    // The published yields are rounded to four decimals of a percent, so a gap up to 5e-7 is rounding. The largest
+    // gap is 4.99994e-7, on 2020-11-30 at 2 years (SVENY02 = 1.5435, rebuilt 1.54345000058): no revision.
+    const rebuilt = gswMonthlyCurve(SVENSSON, curve.maturities.map((n) => 12 * n));
+    expect(rebuilt.dates).toEqual(curve.dates);
+    const gaps = curve.y.flatMap((row, t) => row.map((y, j) => Math.abs(y - rebuilt.y[t][j])));
+    expect(gaps).toHaveLength(479 * 30);
+    expect(Math.max(...gaps)).toBeCloseTo(4.99994e-7, 11);
+  });
+
+  test('gswMonthlyCurve: maturities in months, in the order asked, on the dates of the parameters', () => {
+    const monthly = gswMonthlyCurve(SVENSSON, [120, 1, 18]);
+    expect([monthly.dates.length, monthly.months]).toEqual([479, [120, 1, 18]]);
+    const t = monthly.dates.indexOf('2000-12-29');
+    // The committed parameters on 2000-12-29.
+    const row: SvenssonParams = {
+      BETA0: 3.44038631523806, BETA1: 2.67753812884249, BETA2: -0.00599896396207377, BETA3: 6.92223496429032,
+      TAU1: 1.09876370034753, TAU2: 13.1958553441907,
+    };
+    expect(monthly.y[t]).toEqual([svenssonYield(row, 10), svenssonYield(row, 1 / 12), svenssonYield(row, 1.5)]);
+    expect(monthly.y[t][0]).toBeCloseTo(0.053428, 6); // SVENY10 on 2000-12-29: 5.3428 percent
+    expect(() => gswMonthlyCurve(SVENSSON, [])).toThrow(RangeError);
+    expect(() => gswMonthlyCurve(SVENSSON, [1.5])).toThrow(RangeError);
+  });
+
+  test('monthNumber: days of one month share a number, and January follows December', () => {
+    expect(monthNumber('2000-12-29')).toBe(2000 * 12 + 11);
+    expect(monthNumber('2000-12-01')).toBe(monthNumber('2000-12-29'));
+    expect(monthNumber('2001-01-02')).toBe(monthNumber('2000-12-29') + 1);
   });
 });

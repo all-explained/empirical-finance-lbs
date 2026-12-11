@@ -1,6 +1,7 @@
 /**
  * Bond arithmetic for Part XI: zero-coupon prices and yields, forward rates, par yields, one-year holding-period
- * returns and the perfect-foresight yield of the expectations hypothesis.
+ * returns and the perfect-foresight yield of the expectations hypothesis. For Part XII, the GSW curve rebuilt from its
+ * Svensson parameters at any maturity, such as the monthly maturities of Adrian, Crump and Moench (2013).
  *
  * Units: decimal log rates per year. One period is one year; the data are observed every month, so "t + 1" is the
  * month twelve months after t. Rows are matched by calendar month, never by row offset: `gsw-zero-coupon` skips
@@ -11,7 +12,7 @@
  * n-year bond at t and selling it as an (n-1)-year bond at t + 1, and the log excess return
  * rx^(n)_{t+1} = r^(n)_{t+1} - y^(1)_t.
  */
-import { getColumn, type ColumnName, type Series } from '../data/series';
+import { getColumn, seriesColumns, type ColumnName, type Series } from '../data/series';
 import { gswYields } from '../stats/pca';
 
 /** A zero-coupon curve on the integer maturities 1, …, N years. */
@@ -38,7 +39,7 @@ function checkMaturity(curve: YieldCurve, n: number, min: number): void {
 }
 
 /** Months since year 0 of an ISO date: 2000-12-29 and 2000-12-01 are the same month. */
-function monthNumber(date: string): number {
+export function monthNumber(date: string): number {
   return Number(date.slice(0, 4)) * 12 + Number(date.slice(5, 7)) - 1;
 }
 
@@ -52,6 +53,59 @@ function rowsLater(dates: readonly string[], months: number): (number | undefine
 export function gswCurve(series: Series<'gsw-zero-coupon'>): YieldCurve {
   const { dates, X } = gswYields(series);
   return { dates, maturities: X[0]?.map((_, i) => i + 1) ?? [], y: X };
+}
+
+/** One date's row of `gsw-svensson-parameters`: BETA0–BETA3 in percent per year, TAU1 and TAU2 in years. */
+export type SvenssonParams = Record<ColumnName<'gsw-svensson-parameters'>, number>;
+
+/**
+ * Continuously compounded zero-coupon yield at maturity m years, decimal per year, from the Svensson parameters of
+ * the GSW curve (Gürkaynak, Sack and Wright, 2007). With x_1 = m/TAU1 and x_2 = m/TAU2,
+ *   y(m) = [BETA0 + BETA1 (1 − e^{−x_1})/x_1 + BETA2 ((1 − e^{−x_1})/x_1 − e^{−x_1})
+ *           + BETA3 ((1 − e^{−x_2})/x_2 − e^{−x_2})] / 100,
+ * where the division by 100 turns the percent of the parameters into a decimal. It reproduces the published
+ * SVENY01–SVENY30 of `gsw-zero-coupon` at m = 1, …, 30 to their rounding (bonds.test.ts states the largest gap).
+ */
+export function svenssonYield(params: SvenssonParams, m: number): number {
+  if (!(m > 0 && Number.isFinite(m))) throw new RangeError('svenssonYield: maturity must be positive');
+  const { BETA0, BETA1, BETA2, BETA3, TAU1, TAU2 } = params;
+  if (![BETA0, BETA1, BETA2, BETA3].every(Number.isFinite) || !(TAU1 > 0) || !(TAU2 > 0)) {
+    throw new RangeError('svenssonYield: needs finite betas and positive taus');
+  }
+  const hump = (x: number) => -Math.expm1(-x) / x; // (1 − e^{−x})/x
+  const [x1, x2] = [m / TAU1, m / TAU2];
+  return (BETA0 + BETA1 * hump(x1) + BETA2 * (hump(x1) - Math.exp(-x1)) + BETA3 * (hump(x2) - Math.exp(-x2))) / 100;
+}
+
+/** Zero-coupon log yields at maturities in months, on the dates of `gsw-svensson-parameters`. */
+export interface MonthlyCurve {
+  dates: string[];
+  /** Maturities in months, in the order asked. */
+  months: number[];
+  /** T × M: y[t][j] is the log yield at months[j] / 12 years, decimal per year. */
+  y: number[][];
+}
+
+/**
+ * The GSW curve rebuilt from its Svensson parameters at the chosen maturities in months, on every date of the series:
+ * y[t][j] = svenssonYield(parameters at t, months[j] / 12). Adrian, Crump and Moench (2013) build their yields at
+ * 3 to 120 months and their one-month risk-free rate this way (working-paper pdf p. 16).
+ * Limit: GSW fit the curve to coupon bonds, so it is least reliable at the shortest maturities. The one-month yield
+ * is an extrapolation of that fit, which Adrian, Crump and Moench use anyway as the risk-free rate.
+ */
+export function gswMonthlyCurve(params: Series<'gsw-svensson-parameters'>, monthsList: readonly number[]): MonthlyCurve {
+  if (monthsList.length === 0 || !monthsList.every((n) => Number.isSafeInteger(n) && n >= 1)) {
+    throw new RangeError('gswMonthlyCurve: maturities must be positive integers of months');
+  }
+  const names = seriesColumns['gsw-svensson-parameters'];
+  const columns = names.map((name) => getColumn(params, name));
+  const y = params.rows.map(([date], t) => {
+    const values = columns.map((column) => column[t]);
+    if (!values.every((v) => v != null && Number.isFinite(v))) throw new RangeError(`Missing Svensson parameter at ${date}`);
+    const row = Object.fromEntries(names.map((name, i) => [name, values[i]])) as SvenssonParams;
+    return monthsList.map((n) => svenssonYield(row, n / 12));
+  });
+  return { dates: params.rows.map(([date]) => date), months: monthsList.slice(), y };
 }
 
 /** Log prices p^(n)_t = -n y^(n)_t, T × N. */
