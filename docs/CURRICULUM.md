@@ -653,11 +653,11 @@ Each chapter entry lists:
 ### 48. Horizon dependence
 - **Goals:** Measure how entropy per period changes with the horizon. Link it to average yield spreads. Use it to
   reject models whose SDF is too persistent or not persistent enough.
-- **Key math:** $I(n) = n^{-1}L_t(M_{t,t+n})$; horizon dependence $H(n) = I(n) - I(1) = \mathbb{E}[y^{(1)} - y^{(n)}]$
+- **Key math:** $I(n) = n^{-1}\mathbb{E}[L_t(M_{t,t+n})]$; horizon dependence $H(n) = I(n) - I(1) = \mathbb{E}[y^{(1)} - y^{(n)}]$
   under the paper's assumptions; $H(n)$ for AR(1) log SDFs.
-- **Widgets:** `HorizonDependence`: $H(n)$ for the data and for habit, long-run-risk and disaster models, with
+- **Widgets:** `HorizonDependence`: $H(n)$ for the data and for habit, long-run-risk and jump models, with
   sliders for each model's persistence.
-- **Data:** `gsw-zero-coupon`, simulated (seeded).
+- **Data:** `gsw-svensson-parameters`, `ff3-monthly`, `ff25-size-bm-monthly`.
 - **Readings:** Backus, Chernov & Zin (2014).
 - **Prereqs:** 37, 38, 47.
 
