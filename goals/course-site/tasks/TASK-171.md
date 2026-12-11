@@ -3,7 +3,7 @@ id: TASK-171
 title: 'Part XI fix: Hansen-Hodrick note, scree label and quiz math in chapter 42'
 milestone: M-13
 state: approved
-depends_on: []
+depends_on: [TASK-170]
 delivery: pr
 route: {platform: claude, model: opus, effort: high}
 ---
