@@ -252,6 +252,11 @@ flowchart TD
     TASK_165["TASK-165 Chapter 45: Spanned and unspanned factors"]
     TASK_166["TASK-166 Chapter 46: The convenience yield of Treasuries"]
     TASK_167["TASK-167 Orchestrator reads Part XII and signs it off"]
+    TASK_179["TASK-179 Part XII fix: link the chain of chapters 42 to 46"]
+    TASK_180["TASK-180 Part XII fix: say why two rows match in chapter 46 table"]
+    TASK_181["TASK-181 Part XII fix: chapter 45 drops the reference to the curriculum"]
+    TASK_182["TASK-182 Part XII fix: chapter 45 states the unit of n"]
+    TASK_183["TASK-183 Part XII fix: SpanningBootstrap readout labels"]
   end
   subgraph M_15["M-15 · Part XIII: Horizons, entropy and the equity term structure"]
     TASK_041["TASK-041 Plan: decompose M-15"]
@@ -478,6 +483,11 @@ flowchart TD
   TASK_164 --> TASK_167
   TASK_165 --> TASK_167
   TASK_166 --> TASK_167
+  TASK_179 --> TASK_167
+  TASK_180 --> TASK_167
+  TASK_181 --> TASK_167
+  TASK_182 --> TASK_167
+  TASK_183 --> TASK_167
   TASK_168 --> TASK_170
   TASK_170 --> TASK_171
   TASK_172 --> TASK_173
@@ -487,6 +497,10 @@ flowchart TD
   TASK_175 --> TASK_178
   TASK_176 --> TASK_178
   TASK_177 --> TASK_178
+  TASK_179 --> TASK_180
+  TASK_179 --> TASK_181
+  TASK_181 --> TASK_182
+  TASK_182 --> TASK_183
   classDef draft stroke-dasharray: 4 3
   classDef cancelled opacity:0.45
   classDef decision fill:#f3e8ff,stroke:#7c3aed
