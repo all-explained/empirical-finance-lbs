@@ -154,8 +154,10 @@ export default function SpanningBootstrap() {
               <dd style={{ color: 'var(--c-model)' }}>{shown && !pending ? num(shown.critical) : '…'}</dd>
               <dt>Asymptotic p (Wald)</dt>
               <dd>{pValue(fit.waldPValue)}</dd>
-              <dt>Samples, seed</dt>
-              <dd>{(view === 'world' ? WORLD_SAMPLES : DEFAULT_BOOTSTRAP_SAMPLES).toLocaleString('en-US')}, {seed}</dd>
+              <dt>Null samples</dt>
+              <dd>{(view === 'world' ? WORLD_SAMPLES : DEFAULT_BOOTSTRAP_SAMPLES).toLocaleString('en-US')}</dd>
+              <dt>Seed</dt>
+              <dd>{seed}</dd>
             </dl>
           ) : (
             <p>{message}</p>
