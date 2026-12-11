@@ -78,7 +78,7 @@ describe('speculatorDemand', () => {
     expect(at.high).toBeCloseTo(750 / (z * 8), 12);
   });
 
-  it('marks the old position to market, W_1 = W_0 + (P_1 − p_0)x_0 + η_1 (eq. (5)), and holds nothing when bankrupt', () => {
+  it('marks the old position to market, W_1 = W_0 + (P_1 − P_0)x_0 + η_1 (eq. (5)), and holds nothing when bankrupt', () => {
     // x_0 = 10 at P_1 = 100 loses 300: W_1 = 450.
     expect(speculatorDemand(100, { ...spiralExample, x0: 10 }).low).toBeCloseTo(450 / (z * 14), 12);
     // x_0 = 30 loses 900 > 750.
@@ -113,7 +113,7 @@ describe('equilibria', () => {
     expect(found[0].price).toBeCloseTo(78.605067, 5);
   });
 
-  it('the other reading, v_0 = p_0 = 130 (σ_2 = 8), gives 116.480 and 118.186 instead, so it is not Figure 2', () => {
+  it('the other reading, v_0 = P_0 = 130 (σ_2 = 8), gives 116.480 and 118.186 instead, so it is not Figure 2', () => {
     const found = equilibria({ ...spiralExample, v0: 130, dv1: -10 });
     expect(found.map((e) => e.stable)).toEqual([true, false, true]);
     expect(found[0].price).toBeCloseTo(116.480224, 5);
