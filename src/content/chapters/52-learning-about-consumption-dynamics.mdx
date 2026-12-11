@@ -1,0 +1,357 @@
+---
+title: "Learning about consumption dynamics"
+part: 14
+chapter: 52
+difficulty: 3
+prerequisites: [38, 50]
+summary: "Investors who learn the parameters of consumption growth keep revising their beliefs; with Epstein–Zin preferences each revision moves prices like long-run risk and opens a gap between realised and expected returns."
+---
+
+import BeliefRevision from '../../components/plots/BeliefRevision';
+import Callout from '../../components/ui/Callout.astro';
+import { Quiz } from '../../components/ui/Quiz';
+
+<Callout type="note" title="What you need from Chapters 38 and 50">
+[Chapter 38](/empirical-finance-lbs/chapters/38-long-run-risk/) priced a persistent state $\Signal{x_t}$ of expected
+consumption growth with Epstein–Zin preferences.
+[Chapter 50](/empirical-finance-lbs/chapters/50-bayes-updating-and-priors/) updated a belief about a mean with Bayes'
+rule: precisions add, and the posterior mean is a weighted average. Here the same rule learns a regression, one
+quarter at a time.
+</Callout>
+
+## <span class="section-tag">Hook</span> What you could not know in 1952
+
+Picture yourself in 1952. All you know about consumption comes from 1930 to 1946: the Depression and the war.
+Trained on those years, your beliefs say that real consumption per person grows 0.71% a quarter, with shocks of
+0.87% and a persistence of 0.56. Over the next 57 years, to 2009, growth in fred-cay-quarterly averaged only 0.53% a
+quarter, with shocks about half as large.
+
+You learn this one quarter at a time, and your beliefs move each quarter. Meanwhile the stock market paid a log
+excess return of 4.73% a year over 1952–2009. An Epstein–Zin investor who *knows* the parameters expects far less:
+about 0.62% a year in our model, for 1962–2008.
+
+So here is the question. When investors revise what they believe about growth itself, do prices move? And could
+revisions that nobody expected explain why stocks earned more than anyone required?
+
+## <span class="section-tag">Intuition</span> Watching beliefs move
+
+The widget runs the learning. Each quarter Bayes' rule updates the belief about the mean growth $\mu_c$, its
+persistence $\phi_c$ and its shock size $\sigma_\varepsilon$. The top two panels show the posterior means of $\mu_c$
+and $\phi_c$ with 90% bands. The bottom panel adds up the realised return of a levered claim on consumption minus
+the return expected that quarter.
+
+<BeliefRevision client:visible />
+
+It opens on a seeded economy of 228 quarters, whose true process is the one fitted to our growth of 1952 to 2009:
+mean 0.518% a quarter and persistence 0.39. You start from the historical prior. After 228 quarters you believe
+$\mu_c$ is 0.61% (band 0.52% to 0.69%). The truth sits just below the band: a 90% band misses one time in ten.
+
+The bottom panel climbs to +65.9%: the claim earned 2.28% a year against an expected 1.12%. Most of it comes early.
+The prior's shocks are 0.87% a quarter, the economy's 0.42%. As you learn that growth is calmer, the premium you
+require falls from 4.81% a year to 0.83%, and the claim's price rises. Nobody expected that rise, so it shows up as
+extra return.
+
+Choose "Fixed parameters" and the sum ends at 0.0%: an investor who already knows the estimates has nothing to
+revise.
+
+<Callout type="key">When investors learn the parameters of growth, beliefs move for good, prices move with them,
+and the realised premium can drift far from the premium investors required.</Callout>
+
+## <span class="section-tag">Formalisation</span> Learning, prices and the gap
+
+### Two models of growth
+
+Johannes, Lochstoer & Mou (2016), JLM below, let growth switch between regimes (working paper, pdf p. 8):
+
+$$
+\begin{aligned}
+\Delta c_{t} &= \mu_{c,s_{t}} + \sigma_{c,s_{t}}\varepsilon_{t}, \\
+P(s_t = j \mid s_{t-1} = i) &= \Prob{\pi_{ij}}.
+\end{aligned}
+$$
+
+Here $s_t$ is the hidden regime, 1 for an expansion and 2 for a recession. It is not the log surplus ratio $s_t$ of
+Chapter 37. Fitted by maximum likelihood to our growth of 1952 to 2009, expansions grow 0.69% a quarter and last
+about 15.9 quarters ($\Prob{\pi_{11}} = 0.937$); recessions grow 0.11% ($\Prob{\pi_{22}} = 0.843$). JLM also let the
+investor doubt the number of regimes, and they learn by particle filter (pdf pp. 9–12).
+
+The widget learns a simpler model, an AR(1) in quarterly growth:
+
+$$
+\begin{aligned}
+\Delta c_{t+1} &= a + \phi_c\Delta c_t + \sigma_\varepsilon\varepsilon_{t+1}, \\
+\mu_c &= a/(1 - \phi_c).
+\end{aligned}
+$$
+
+Its posterior is conjugate, so every step can be written out. Every number below from our data or a seed comes
+from this AR(1), unless it says "regime". Part of $\phi_c$ is not economics:
+[Chapter 36](/empirical-finance-lbs/chapters/36-measuring-consumption/) showed that averaging over the quarter alone
+pushes the autocorrelation of growth toward 1/4.
+
+### Parameters against states
+
+**States** change over time: the regime in force, or how far today's growth sits from its mean. **Parameters**
+are fixed: $a$, $\phi_c$, $\sigma_\varepsilon$ or the regime means. State learning never ends, because the state
+keeps moving. Parameter learning ends: with enough data the posterior collapses.
+
+JLM separate the two with a **fixed-parameter** benchmark: an investor who knows the end-of-sample estimates and
+learns only the state (pdf p. 12). In our AR(1) the state is $\Delta c_t$ itself, which she sees, so the fixed
+benchmark learns nothing at all. Our state-only benchmark is therefore the regime filter at its fitted parameters.
+
+### One quarter of updating
+
+Stack $\boldsymbol{b} = (a, \phi_c)'$. The posterior after quarter $t - 1$ is normal–inverse-gamma:
+$\boldsymbol{b} \mid \sigma_\varepsilon^2 \sim N(\boldsymbol{b}_{t-1}, \sigma_\varepsilon^2V_{t-1})$ and
+$\sigma_\varepsilon^2 \sim \mathrm{IG}(\nu_{t-1}/2, \nu_{t-1}s_{t-1}^2/2)$. Quarter $t$ brings one pair: the regressor
+row $(1, \Delta c_{t-1})$ and the target $\Delta c_t$. Bayes' rule adds it as one more regression observation:
+
+$$
+\begin{aligned}
+V_t^{-1} &= V_{t-1}^{-1} + (1, \Delta c_{t-1})'(1, \Delta c_{t-1}), \\
+\boldsymbol{b}_t &= V_t\big[V_{t-1}^{-1}\boldsymbol{b}_{t-1} \\
+&\qquad + (1, \Delta c_{t-1})'\Delta c_t\big], \\
+\nu_t &= \nu_{t-1} + 1.
+\end{aligned}
+$$
+
+The scale adds the squared forecast error, shrunk by how uncertain the forecast was:
+
+$$
+\begin{aligned}
+\nu_ts_t^2 = {} & \nu_{t-1}s_{t-1}^2 \\
+& + \big(\Delta c_t - (1, \Delta c_{t-1})\boldsymbol{b}_{t-1}\big)^2 \\
+& \;\big/ \big[1 + (1, \Delta c_{t-1}) \\
+& \qquad\quad V_{t-1}(1, \Delta c_{t-1})'\big].
+\end{aligned}
+$$
+
+For mean growth we report the plug-in $\hat\mu_{c,t} = \hat a_t/(1 - \hat\phi_{c,t})$, from the two entries of
+$\boldsymbol{b}_t$: the exact posterior of the ratio puts weight near $\phi_c = 1$ and has no finite mean. Its band
+uses the delta method.
+
+The three priors are JLM's three starting points (pdf pp. 11–12). The **historical** prior is trained on annual
+growth of 1930 to 1946 and converted to quarters; JLM train on Shiller's data from 1889, which the public series do
+not reach. The **look-ahead** prior is centred on the full-sample estimates but is only as sure as 20 quarters of data.
+The **fixed-parameter** prior is a point mass at those estimates.
+
+On our data from 1952 under the historical prior, the posterior at 2009-Q1 has $\hat\mu_{c,t} = 0.53\%$ (band 0.44%
+to 0.61%) and $\hat\phi_{c,t} = 0.43$ (0.34 to 0.53). Then 2020 arrives: growth of −10.08% and +7.35% in two
+quarters. By 2025-Q4 persistence is −0.02 and the shock size has risen from 0.456% to 0.891%. One episode can
+undo decades of learning about persistence.
+
+### The revision
+
+JLM's key regressor is the **revision**: how much expected growth changes when one more quarter arrives. In the
+widget's timing it is $\mathbb{E}_t[\Delta c_{t+1}] - \mathbb{E}_{t-1}[\Delta c_{t+1}]$. Under quarter $t - 1$'s
+posterior, the two-step forecast is
+$\mathbb{E}_{t-1}[a + \phi_ca + \phi_c^2\Delta c_{t-1}]$. It equals
+$\hat a_{t-1} + \hat\phi_{c,t-1}\mathbb{E}_{t-1}[\Delta c_t]$ plus a term $\operatorname{Cov}_{t-1}(a, \phi_c) +
+\operatorname{Var}_{t-1}(\phi_c)\Delta c_{t-1}$ from parameter uncertainty. Subtract it from
+$\mathbb{E}_t[\Delta c_{t+1}] = \hat a_t + \hat\phi_{c,t}\Delta c_t$:
+
+$$
+\begin{aligned}
+&\mathbb{E}_t[\Delta c_{t+1}] - \mathbb{E}_{t-1}[\Delta c_{t+1}] \\
+&\quad = (\hat a_t - \hat a_{t-1}) \\
+&\qquad + (\hat\phi_{c,t} - \hat\phi_{c,t-1})\Delta c_t \\
+&\qquad + \hat\phi_{c,t-1}\big(\Delta c_t - \mathbb{E}_{t-1}[\Delta c_t]\big) \\
+&\qquad - \operatorname{Cov}_{t-1}(a, \phi_c) \\
+&\qquad - \operatorname{Var}_{t-1}(\phi_c)\Delta c_{t-1}.
+\end{aligned}
+$$
+
+The first two lines are parameter learning. The third is the state: the growth surprise times persistence. With
+known parameters only the state term is left, a fixed multiple of the growth surprise.
+
+### Why a revision moves prices
+
+JLM price with **anticipated utility** (pdf pp. 6 and 39–40): each quarter the investor takes the posterior means
+$\hat a_t$, $\hat\phi_{c,t}$ and $\hat\sigma_\varepsilon^2$ of $a$, $\phi_c$ and $\sigma_\varepsilon^2$ as the truth
+forever. Under those beliefs the economy is like Chapter 38's, except that one shock moves both growth and its state
+$\Signal{x_t} = \mathbb{E}_t[\Delta c_{t+1}] - \hat\mu_{c,t}$, with persistence $\hat\phi_{c,t}$. Guess
+$\Signal{pc_t} = A_0 + A_1\Signal{x_t}$ and repeat Chapter 38's steps: the $\Signal{x_t}$ terms cancel when
+$A_1 = (1 - 1/\psi)/(1 - \rho_c\hat\phi_{c,t})$, and the constant term gives
+
+$$
+\begin{aligned}
+A_0 = \frac{1}{1 - \rho_c}\Big[&\log\delta + \kappa_c \\
+&+ (1 - 1/\psi)\hat\mu_{c,t} \\
+&+ \tfrac12\theta_{\text{EZ}}A_1^2\hat\sigma_\varepsilon^2\Big].
+\end{aligned}
+$$
+
+Read the $\hat\mu_{c,t}$ term. A revision up in mean growth raises $\Signal{pc_t}$ by $(1 - 1/\psi)/(1 - \rho_c)$
+times the revision. With $\psi = 1.5$ that is positive, and $1/(1 - \rho_c)$ is in the hundreds, because the claim
+lasts for decades. A change in $\hat\mu_{c,t}$ is a change in growth for every future quarter: an $\Signal{x_t}$ shock
+with persistence 1. That is why revisions act like long-run risk. At the 2009-Q1 beliefs, with JLM's $\gamma = 10$,
+$\psi = 1.5$ and $\delta = 0.998^3$, raising $\hat\mu_{c,t}$ by 0.1 percentage point a quarter lifts
+$\Signal{pc_t}$ by 0.080 and the levered claim's $\Signal{pd_t}$ by 0.057 log points. With $\psi < 1$ the sign flips:
+the rise in interest rates wins.
+
+### Revisions and stock returns
+
+If revisions move prices, the stock market should rise in quarters when expected growth is revised up. JLM regress
+the quarter's excess market return on the revision, with Newey–West standard errors (3 lags) after a 40-quarter
+burn-in (pdf pp. 26–28). Specification 2 adds realised growth $\Delta c_{t+1}$ and $\Delta c_t$; specification 3
+also adds the fixed-parameter benchmark's revision. Ours uses the AR(1) learner on our data, 1962-Q2 to 2008-Q4,
+187 quarters. JLM's use their regime learner on 1957 to 2009.
+
+| Prior, specification | Ours: slope (s.e.), $\bar R^2$ | **Theirs** (JLM Table 1, pdf p. 30) |
+|---|---|---|
+| Historical, 1 | 11.13 (3.52), 4.8% | **33.34 (8.60), 8.6%** |
+| Historical, 2 | 95.01 (50.04), 9.0% | **22.79 (11.27), 10.9%** |
+| Historical, 3 | 111.19 (51.51), 11.7% | **44.26 (20.18), 8.3%** |
+| Look-ahead, 1 | 14.44 (4.22), 5.8% | **54.41 (11.51), 8.4%** |
+
+All slopes are positive: up-revisions come with high returns. Ours has $t = 3.16$ without controls and 1.90 with
+them. In an AR(1) the state part of the revision is linear in $\Delta c_{t+1}$ and $\Delta c_t$, so the controls
+absorb it and only the small parameter-learning part identifies the slope. JLM's regime revisions are nonlinear in
+growth and survive. In their specification 3 the state-only revision is insignificant; in ours the regime revision
+has a slope of 32.68 (12.44). On our full sample to 2025 the 2020 quarters dominate: 3.80 ($t = 6.92$) without
+controls, −1.76 (2.19) with them.
+
+### Anticipated utility and the gap
+
+Under anticipated utility, the only priced shock is next quarter's growth surprise. The log SDF has
+$\SDF{m_{t+1}} - \mathbb{E}_t\SDF{m_{t+1}} = -\lambda_\varepsilon\hat\sigma_\varepsilon\varepsilon_{t+1}$ with
+$\lambda_\varepsilon = 1/\psi + (1 - \theta_{\text{EZ}})A_1$, and the claim's ex-ante log premium is
+
+$$
+\begin{aligned}
+&\mathbb{E}_t[\Ret{r_{m,t+1}} - \Rf{r^f_t}] \\
+&\quad = \beta_{m,\varepsilon}\lambda_\varepsilon\hat\sigma_\varepsilon^2 - \tfrac12\beta_{m,\varepsilon}^2\hat\sigma_\varepsilon^2,
+\end{aligned}
+$$
+
+with $\beta_{m,\varepsilon} = \beta_{d,c} + \rho_mA_{1,m}\hat\phi_{c,t}$ and leverage $\beta_{d,c} = 4.5$ on deviations
+of growth from $\hat\mu_{c,t}$. Uncertainty about the parameters appears nowhere (JLM, pdf p. 40; Adam & Nagel,
+working paper, pdf p. 30). Yet next quarter the beliefs move, and $\Signal{pd_{t+1}}$ is set at the new ones. The
+realised return then holds an unexpected revaluation, roughly $\rho_m$ times the change in $\Signal{pd_{t+1}}$
+that the revision causes. Its mean is zero only if beliefs were right on average.
+
+| Prior | Ours: realised, ex ante, $\Rf{r^f}$ | **Theirs** (JLM Table 3, pdf p. 42) |
+|---|---|---|
+| Historical | 0.60%, 1.00%, 3.73% | **3.8%, 1.9%, 3.7%** |
+| Look-ahead | 0.06%, 0.63%, 3.76% | **3.5%, 1.5%, 3.7%** |
+| Fixed parameters | 0.80%, 0.62%, 3.70% | **1.5%, 1.5%, 3.7%** (2 regimes) |
+
+Ours are annual log rates for 1962-Q2 to 2008-Q4, after the same burn-in. JLM's realised premium is about twice
+their ex-ante one: their investor starts in 1947 with low mean growth and high volatility, and revises the mean up
+and the volatility down (pdf p. 41). Ours goes the other way. Over 1962–2008 our investor's mean belief averaged
+0.58% a quarter while growth averaged 0.53%, so levered dividends kept disappointing. Learning that shocks are
+smaller (0.63% to 0.46% a quarter) lifted $\Signal{pd_t}$ from 4.93 to 5.09, which pays back only part. The early
+years, which the burn-in drops, differ: from 1952 the summed surprise reaches +29.8% by 2009-Q1.
+
+### If learning were priced
+
+Anticipated utility ignores the fact that today's estimate will change. Suppose instead the investor prices it. Take
+i.i.d. growth $\Delta c_{t+1} = \mu_c + \sigma_c\varepsilon_{t+1}$ with known $\sigma_c$ and the posterior
+$\mu_c \sim N(\hat\mu_{c,t}, \tau_t^2)$ of Chapter 50. This derivation is ours; Adam & Nagel make the qualitative point (pdf p. 30).
+
+<details>
+<summary>The priced-learning premium, step by step</summary>
+
+1. The forecast error $\Delta c_{t+1} - \hat\mu_{c,t}$ is $N(0, \sigma_c^2 + \tau_t^2)$ under the investor's
+   beliefs. Bayes' rule moves the mean by the gain $\mathcal{K}_t = \tau_t^2/(\tau_t^2 + \sigma_c^2)$ times that
+   error: $\hat\mu_{c,t+1} = \hat\mu_{c,t} + \mathcal{K}_t(\Delta c_{t+1} - \hat\mu_{c,t})$. So $\hat\mu_{c,t}$ is a
+   state with persistence 1.
+2. Guess $\Signal{pc_t} = A_{0,t} + A_1\hat\mu_{c,t}$. In $\SDF{m_{t+1}} + \Ret{r_{c,t+1}}$ the terms in
+   $\hat\mu_{c,t}$ are $\theta_{\text{EZ}}[(1 - 1/\psi) + \rho_cA_1 - A_1]\hat\mu_{c,t}$. They cancel when
+   $A_1 = (1 - 1/\psi)/(1 - \rho_c)$.
+3. The return loads on the error through growth and through the next ratio:
+   $\beta_{c,\varepsilon} = 1 + \rho_cA_1\mathcal{K}_t$.
+4. $-\SDF{m_{t+1}}$ loads $\theta_{\text{EZ}}/\psi - (\theta_{\text{EZ}} - 1)\beta_{c,\varepsilon}$. Since
+   $\theta_{\text{EZ}}(1 - 1/\psi) = 1 - \gamma$ and $(1 - \theta_{\text{EZ}})(1 - 1/\psi) = \gamma - 1/\psi$, this is
+   $\lambda_\varepsilon = \gamma + (\gamma - 1/\psi)\rho_c\mathcal{K}_t/(1 - \rho_c)$.
+5. The premium is the covariance of the return with $-\SDF{m_{t+1}}$.
+
+</details>
+
+$$
+\begin{aligned}
+&\mathbb{E}_t[\Ret{r_{c,t+1}} - \Rf{r^f_t}] + \tfrac12\operatorname{Var}_t(\Ret{r_{c,t+1}}) \\
+&\quad = \beta_{c,\varepsilon}\lambda_\varepsilon(\sigma_c^2 + \tau_t^2).
+\end{aligned}
+$$
+
+With $\psi > 1$ and $\gamma > 1/\psi$ both loadings exceed their i.i.d. values 1 and $\gamma$. Take our growth
+of 1952 to 2009, $\sigma_c = 0.461\%$ a quarter, and a posterior worth 40 quarters of data, $\tau_t^2 = \sigma_c^2/40$.
+Then $\lambda_\varepsilon = 60.4$ instead of 10, and the premium on wealth is 1.47% a year instead of 0.08%: 17.3
+times as large. After 228 quarters it is 0.22%, 2.6 times. As data accumulate, $\mathcal{K}_t \to 0$ and the
+premium falls back to $\gamma\sigma_c^2$ (Adam & Nagel, pdf p. 30).
+
+<Callout type="warning" title="What learning explains, and what it does not">
+On our data an up-revision comes with a high quarterly return ($t = 3.16$), but with growth controls the evidence
+is weak ($t = 1.90$). Learning can move the realised premium away from the required one by points a year, and the
+sign depends on the path: in JLM's sample it raised the realised premium, in ours after 1962 it lowered it. Under
+anticipated utility the *required* premium stays near 1% a year, so learning alone does not solve the equity premium
+puzzle of [Chapter 35](/empirical-finance-lbs/chapters/35-equity-premium-and-risk-free-rate-puzzles/). Priced
+learning raises it only while the posterior is wide. All estimates come from one sample, with Newey–West standard
+errors, and the AR(1) is simpler than JLM's model.
+</Callout>
+
+<Callout type="note" title="The symbols">
+The curriculum writes $\Delta c_{t+1} = \mu_{s_{t+1}} + \sigma\varepsilon_{t+1}$. Here it is
+$\mu_{c,s_{t+1}}$ and $\sigma_{c,s_{t+1}}$, because $\mu$ and $\sigma$ alone are moments of returns. The
+posterior of mean growth is $\hat\mu_{c,t}$. JLM's leverage $\lambda$ is $\beta_{d,c}$, and their $PC_t$ is
+$e^{\Signal{pc_t}}$. Every rate here is a quarterly log rate; annual figures are 4 times quarterly ones.
+</Callout>
+
+## <span class="section-tag">Playground</span> Revise for yourself
+
+Go back to the widget. "Our data" learns from quarterly growth of 1952-Q2 to 2025-Q4; Play runs the path forward.
+
+<p class="try-this"><strong>Try this:</strong> choose "Our data" with the historical prior and step to 2009-Q1. The
+summed surprise is +29.8%, and the shock size has fallen from 0.871% to 0.456% a quarter. Now play on. In 2020-Q2,
+growth of −10.08% makes persistence jump to 0.71, so one bad quarter looks like a lasting fall: $\Signal{pd_t}$ drops
+from 5.01 to 2.92 and the sum plunges to −279.7%. A quarter later the rebound turns persistence negative and prices
+recover. By 2025-Q4 the shock size has doubled and the sum ends at −7.4%.</p>
+
+<p class="try-this"><strong>Try this too:</strong> on the seeded economy with the historical prior, press "New seed"
+several times. In 17 of the seeds 1 to 20 the sum ends above zero: the prior's large shocks make the investor too
+fearful at first. Seed 2 ends at −35.6%. Then switch to "Fixed parameters": with no revisions, the surprises cancel
+over the whole path, because they are least-squares residuals.</p>
+
+## <span class="section-tag">Check yourself</span> Three questions
+
+<Quiz
+  client:visible
+  question="With Epstein–Zin preferences and $\psi > 1$, why does an upward revision of mean growth $\hat\mu_{c,t}$ raise the price of wealth?"
+  options={["It lowers risk aversion $\\gamma$", "It raises expected growth in every future quarter, and with $\\psi > 1$ that outweighs the rise in interest rates", "It lowers the volatility $\\sigma_\\varepsilon$", "It makes the regime $s_t$ more persistent"]}
+  answer={1}
+  explanation="$\Signal{pc_t}$ loads $(1 - 1/\psi)/(1 - \rho_c)$ on $\hat\mu_{c,t}$. A revision is a permanent shift in expected growth, a long-run shock, and the loading is positive when $\psi > 1$."
+/>
+
+<Quiz
+  client:visible
+  question="Under anticipated utility, which uncertainty enters the ex-ante premium?"
+  options={["Uncertainty about $a$ and $\\phi_c$", "Only next quarter's growth shock, $\\sigma_\\varepsilon\\varepsilon_{t+1}$, at the current estimates", "Both the shock and the parameters", "None: the premium is zero"]}
+  answer={1}
+  explanation="The investor prices as if the posterior means were the truth forever. Parameter uncertainty is not priced, which is why the ex-ante premium stays near 1% a year here."
+/>
+
+<Quiz
+  client:visible
+  question="With the fixed-parameter prior at the full-sample estimates, why does the summed surprise end near zero?"
+  options={["Because $\\psi > 1$", "Beliefs never change, so there is no revaluation, and the growth surprises are least-squares residuals that sum to zero", "Because the regime filter removes them", "Because the premium is zero"]}
+  answer={1}
+  explanation="Without revisions, the only surprise is the levered growth surprise. Under the full-sample OLS estimates these residuals sum to zero over the sample, so realised and expected returns agree on average."
+/>
+
+## <span class="section-tag">Recap & next up</span> What to remember
+
+- Investors who learn parameters revise beliefs for good, while state learning only tracks a moving state.
+- With Epstein–Zin preferences and $\psi > 1$, a revision of mean growth is a permanent $\Signal{x_t}$ shock: it
+  moves prices like long-run risk.
+- On our data, revisions line up with stock returns ($t = 3.16$), but the evidence weakens with growth controls.
+- Under anticipated utility the required premium stays small; unexpected revisions open a gap between realised and
+  expected returns whose sign depends on the sample.
+- Pricing parameter uncertainty raises the premium many times over, but only while beliefs are imprecise.
+
+**Next up:** *Learning in high dimensions* asks what happens when investors learn from many predictors at once.
+
+### Further reading
+
+- Johannes, Lochstoer & Mou (2016)
+- Adam & Nagel (2023)
