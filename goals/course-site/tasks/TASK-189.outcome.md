@@ -12,8 +12,8 @@
   `diagnosticForecasters` (θ = 0 and the Table 8 presets against `cgCoefficients`). `src/lib/stats/ols.test.ts`
   adds 4 tests for the new `errors: 'cluster'` option: it equals White HC1 when every cluster holds one observation,
   and it matches a one-way and a two-way example computed by hand in exact rational arithmetic to 1e-10. The old
-  `ols` tests are unchanged and pass. `npm test`: 108 files, 1330 tests passed, `tests/notation.test.ts` included.
-- [x] `npm run build` passes. Evidence: `astro check` reports `Result (304 files): 0 errors`, and the build
+  `ols` tests are unchanged and pass. `npm test`: 109 files, 1360 tests passed (after merging origin/main with TASK-185), `tests/notation.test.ts` included.
+- [x] `npm run build` passes. Evidence: `astro check` reports `Result (306 files): 0 errors`, and the build
   completes.
 - [x] The outcome sets our consensus and individual CG coefficients for both rates next to Bordalo et al.'s
   Table 3 (pdf p. 15) and says why they may differ. Evidence: the section "CG coefficients next to Table 3" below.
@@ -153,11 +153,11 @@ clash it avoids:
 | $\bar R^\omega_{it}$ | $A_{it}(\lambda)$ | $A_n$ is a bond-price intercept |
 | $y_t$; $\hat y_{t+h\mid t}$, $\hat y^i_{t+h\mid t}$ | Bordalo et al.'s $x_t$, $x_{t+h\mid t}$; curriculum $F_t x_{t+h}$ | $x_t$ is a predictor and $F_t$ the forward price of Part III |
 | $\mathit{FR}_{t,h}$, $\mathit{FR}^i_{t,h}$ | $FR_{t,h}$ | In italic letters, so it never reads as a forward price $F$ times a return $R$ |
-| $a$, $b$; $a^p$, $b^p$; $e_{t,t+h}$ | $\beta_0$, $\beta_1$, $\beta_1^p$, $\epsilon_{t,t+h}$; curriculum $a$, $b$, $e$ | $\beta$ is only an exposure |
+| $a^p$, $b^p$; $e_{t,t+h}$ (with $a$, $b$ of the row added by TASK-185) | $\beta_0$, $\beta_1$, $\beta_1^p$, $\epsilon_{t,t+h}$; curriculum $a$, $b$, $e$ | $\beta$ is only an exposure; $e_{t,t+h}$ carries both dates, so it never reads as the residual vector $e$ |
 | $\theta_{\text{DE}}$ | $\theta$ | $\theta$ is the GMM parameter vector |
 | $\phi$, $u_t$, $\sigma_u$; $\tilde y^i_t$, $\varepsilon^i_t$, $\sigma_\varepsilon$ | $\rho$, $u_t$, $\sigma_u$; $s^i_t$, $\epsilon^i_t$, $\sigma_\epsilon$; $\Sigma$ for $\bar V$ | $\rho$ is the Campbell–Shiller constant; $s$ is a state of the world; $\Sigma$ is the return covariance; $\sigma$ alone is a return volatility |
 
-The existing hidden-mean row now says that Chapter 54 calls its state $y_t$. Every row from TASK-184 is kept.
+The existing hidden-mean row now says that Chapter 54 calls its state $y_t$. Every row from TASK-184 and TASK-185 is kept. TASK-185 added a row for the intercept $a$ and slope $b$ of Chapter 51's predictive regression; the CG regression uses the same $a$ and $b$, so its row names only $a^p$, $b^p$ and $e_{t,t+h}$. TASK-185's $k$ is an investment horizon in months; Malmendier and Nagel's lag $k$ counts years back and always appears inside $\omega_{it}(k)$.
 
 ### Where the jobs ran
 
@@ -168,7 +168,7 @@ were needed.
 
 ### Verified revision
 
-`npm test` and `npm run build` pass at commit `ae8161e` on top of `origin/main` (`6d09df0`). This file is
+`npm test` and `npm run build` pass after merging `origin/main` (`a6e5277`, with TASK-185) into the branch. This file is
 committed after it.
 
 ### Proposed follow-ups
