@@ -117,6 +117,9 @@ from Brennan (1993), Basak & Pavlova (2013) or Lee & Lemieux (2010). Further rea
 it by title (*Measuring skill*) and says only what Chapter 55's own "Next up" says about it. Chapter 58 is named by
 title only.
 
+**Verified revision.** `6a4585a` (branch `goal/course-site/task-201`, rebased onto `origin/main` at `116d94e`). Every
+Verify command ran on it, after a fresh `npm ci`. The only later change is this paragraph.
+
 **Where jobs ran.** All on this MacBook: `npm ci`, `npm test`, `npm run build`, screenshots, click-through and the
 Playwright checks. They use seeded simulations only; nothing reads CRSP, option or tick data, so nothing went to the
 cluster or the CEMFI PC.
