@@ -3,7 +3,7 @@ id: TASK-182
 title: 'Part XII fix: chapter 45 states the unit of n'
 milestone: M-14
 state: approved
-depends_on: []
+depends_on: [TASK-181]
 delivery: pr
 route: {platform: claude, model: opus, effort: high}
 ---
