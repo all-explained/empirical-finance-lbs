@@ -54,6 +54,7 @@ describe('chapter 41 prose numbers', () => {
     const constant = yieldChangeRegression(simulatedCurve(curve, DEFAULT_SEED, 'constant'), 10, SPREAD_OPTIONS);
     const moving = yieldChangeRegression(simulatedCurve(curve, DEFAULT_SEED, 'moving'), 10, SPREAD_OPTIONS);
     expect([fixed(constant.slope, 2), fixed(moving.slope, 2)]).toEqual(['2.45', '-0.18']);
+    expect([curve.dates.length, constant.nobs]).toEqual([479, 467]);
     expect(populationSlope(world, 10)).toBeCloseTo(1, 12);
     expect(fixed(populationSlope(expectationsWorld(curve, 'moving'), 10), 2)).toBe('-0.68');
   });
