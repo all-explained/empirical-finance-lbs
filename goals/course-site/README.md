@@ -255,6 +255,13 @@ flowchart TD
   end
   subgraph M_15["M-15 · Part XIII: Horizons, entropy and the equity term structure"]
     TASK_041["TASK-041 Plan: decompose M-15"]
+    TASK_172["TASK-172 Library: SDF entropy, the entropy bound from mean log excess returns and the Alvarez–Jermann permanent-component bound"]
+    TASK_173["TASK-173 Library: entropy across horizons for loglinear SDFs, horizon dependence in the data, and the habit, long-run-risk and jump models"]
+    TASK_174["TASK-174 Library: dividend strip prices and returns, put–call parity, the Lucas benchmark and Gormsen's two-factor equity term structure"]
+    TASK_175["TASK-175 Chapter 47: Entropy bounds"]
+    TASK_176["TASK-176 Chapter 48: Horizon dependence"]
+    TASK_177["TASK-177 Chapter 49: Dividend strips and the equity term structure"]
+    TASK_178["TASK-178 Orchestrator reads Part XIII and signs it off"]
   end
   subgraph M_16["M-16 · Part XIV: Learning"]
     TASK_042["TASK-042 Plan: decompose M-16"]
@@ -325,6 +332,7 @@ flowchart TD
   TASK_040 --> TASK_041
   TASK_163 --> TASK_041
   TASK_041 --> TASK_042
+  TASK_175 --> TASK_042
   TASK_042 --> TASK_043
   TASK_043 --> TASK_044
   TASK_044 --> TASK_045
@@ -472,6 +480,13 @@ flowchart TD
   TASK_166 --> TASK_167
   TASK_168 --> TASK_170
   TASK_170 --> TASK_171
+  TASK_172 --> TASK_173
+  TASK_172 --> TASK_175
+  TASK_173 --> TASK_176
+  TASK_174 --> TASK_177
+  TASK_175 --> TASK_178
+  TASK_176 --> TASK_178
+  TASK_177 --> TASK_178
   classDef draft stroke-dasharray: 4 3
   classDef cancelled opacity:0.45
   classDef decision fill:#f3e8ff,stroke:#7c3aed
