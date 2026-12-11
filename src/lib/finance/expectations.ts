@@ -127,7 +127,7 @@ const actualColumn = { TBILL: 'TB3MS', TBOND: 'GS10' } as const;
 /**
  * Actual rates in percent, by the first day of each quarter: the mean of the quarter's three monthly averages of
  * `TB3MS` (for `TBILL`) or `GS10` (for `TBOND`), as docs/DATA.md prescribes. A quarter with a missing month is left
- * out, so 1987:Q1 to 1993:Q3 have no actual (`fred-treasury-monthly` has no rows from 1987-01 to 1993-09).
+ * out; `fred-treasury-monthly` has every month of both columns, so none is today.
  */
 export function quarterlyActuals(treasury: Series<'fred-treasury-monthly'>, variable: SpfVariable): Map<string, number> {
   const values = getColumn(treasury, actualColumn[variable]);
@@ -184,8 +184,7 @@ export interface CgRegressionResult {
  *   with a forecast in t, and the consensus revision averages every forecaster with forecasts in both t and t − 1.
  *   Newey–West errors with L = max(h, ⌊4(T/100)^{2/9}⌋) lags: the rule-of-thumb start of Newey and West's (1994)
  *   bandwidth selection, and at least h, because errors of forecasts h quarters ahead overlap. Bordalo et al. use
- *   the full automatic selection (pdf p. 14). Limit: the lags count rows, so across the 1987–1993 gap in the actuals
- *   they pair quarters that are years apart.
+ *   the full automatic selection (pdf p. 14).
  *
  * p-values are two-sided normal; Bordalo et al. do not say which distribution theirs use.
  */
@@ -385,11 +384,11 @@ export function cgCoefficients(params: DiagnosticParams, h: number, forecasters 
  * Model parameters for the two SPF rates. θ and σ_ε/σ_u are Bordalo et al.'s SMM estimates (Table 8, pdf p. 38): 3-month
  * rate θ = 0.18, σ_ε/σ_u = 1.11; 10-year rate θ = 0.59, σ_ε/σ_u = 2.91. φ and σ_u (percent per quarter) are our AR(1)
  * fits, by OLS with an intercept, of `quarterlyActuals` on their lag over the survey quarters of Table 1 (1981:Q3–2014:Q4
- * and 1992:Q1–2014:Q4), using only pairs of adjacent quarters, because the actuals skip 1987:Q1–1993:Q3. Table 6
+ * and 1992:Q1–2014:Q4), using only pairs of adjacent quarters, so a quarter without an actual breaks no pair. Table 6
  * (pdf p. 33) prefers an AR(2) for the SPF 3-month rate by BIC, and Table 8 estimates it with that AR(2) model, so its θ
  * here is applied to an AR(1) that the paper did not use; the 10-year rate is AR(1) in Table 6.
  */
 export const diagnosticPresets: Record<SpfVariable, DiagnosticParams> = {
-  TBILL: { persistence: 0.9361, shockSd: 0.6032, noiseSd: 1.11 * 0.6032, theta: 0.18 },
-  TBOND: { persistence: 0.9777, shockSd: 0.3862, noiseSd: 2.91 * 0.3862, theta: 0.59 },
+  TBILL: { persistence: 0.9455, shockSd: 0.5786, noiseSd: 1.11 * 0.5786, theta: 0.18 },
+  TBOND: { persistence: 0.9670, shockSd: 0.3818, noiseSd: 2.91 * 0.3818, theta: 0.59 },
 };
