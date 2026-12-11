@@ -63,6 +63,7 @@ describe('chapter 50 prose numbers', () => {
     };
     expect(row(PRIOR_A)).toEqual(['8.15', '4.71', '11.59', '1.75', '8.6']);
     expect(row(PRIOR_B)).toEqual(['7.18', '4.28', '10.07', '1.48', '35.0']);
+    expect([year(rBar, 2), year(rBar - updaterPath(PRIOR_B, market.returns, market.sigma).at(-1)!.mean)]).toEqual(['8.35', '1.2']);
   });
 
   test('formalisation: the economic limits of prior B', () => {

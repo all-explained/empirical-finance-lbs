@@ -25,12 +25,12 @@ with a question: what do investors learn from the data they watch? Start with th
 From July 1926 to August 2026, the US stock market beat one-month Treasury bills by 0.70% a month, or 8.3% a year,
 with a standard error of 1.8% a year (`ff3-monthly`, 1,202 months).
 
-That standard error is the answer of someone who knew nothing before July 1926. Nobody is like that. Perhaps
-you believed, before seeing a single return, that the premium was about 5% a year, and very unlikely to be above
-10%. Perhaps you had no idea at all. You both watch the same century.
+That standard error is the answer of someone who knew nothing before July 1926. Nobody is like that. Picture two
+investors. Before seeing a single return, the first believed the premium was about 5% a year, and very unlikely to
+be above 10%. The second had no view at all. Both watch the same century.
 
-So here is the question. Where should each of you end up? And how many years of data does it take before the data
-outweigh what you believed?
+So here is the question. Where should each of them end up? And how many years of data does it take before the
+data outweigh what you believed?
 
 ## <span class="section-tag">Intuition</span> Two beliefs and a compromise
 
@@ -77,10 +77,11 @@ standard deviation $\tau_0$, both per month.
 
 ### Bayes' rule, by completing the square
 
-Bayes' rule says the posterior is proportional to the likelihood times the prior:
+Bayes' rule says the posterior is proportional to the likelihood times the prior. Write "data" for the
+returns $r_1, \dots, r_T$:
 
 $$
-p(\mu \mid r_1, \dots, r_T) \propto p(r_1, \dots, r_T \mid \mu)\,p(\mu).
+p(\mu \mid \text{data}) \propto p(\text{data} \mid \mu)\,p(\mu).
 $$
 
 Anything that does not contain $\mu$ is a constant here. The returns are independent, so the likelihood is a
@@ -119,9 +120,8 @@ Multiply by the prior and collect the exponent:
 
 $$
 \begin{aligned}
-p(\mu \mid \text{data}) \propto \exp\Big\{-\tfrac12\Big[
-&\frac{(\mu - \mu_0)^2}{\tau_0^2} \\
-&+ \frac{T(\mu - \bar r)^2}{\sigma^2}\Big]\Big\}.
+p(\mu \mid \text{data}) &\propto e^{-\frac12[\,\cdot\,]}, \\
+[\,\cdot\,] &= \frac{(\mu - \mu_0)^2}{\tau_0^2} + \frac{T(\mu - \bar r)^2}{\sigma^2}.
 \end{aligned}
 $$
 
@@ -197,7 +197,7 @@ standard errors: 4.8% to 11.9% a year. Here are two priors, both stated a year.
 | Weight on the prior mean | 8.6% | 35.0% |
 
 A century overrules Prior A: its weight is below a tenth. It does not overrule Prior B, which still has more than
-a third of the weight and pulls the estimate down by about a point. The copy below opens on the market after all
+a third of the weight and pulls the estimate down by 1.2 points, from the 8.35% of the data alone. The copy below opens on the market after all
 1,202 months, with the sceptic's prior from the Intuition. Set the prior to A or to B: the readout shows that
 row of the table, rounded to one decimal.
 
@@ -312,7 +312,8 @@ For a random walk, $\bar V = \bar V\sigma^2/(\bar V + \sigma^2) + \sigma_u^2$. M
 $$
 \begin{aligned}
 \bar V^2 - \sigma_u^2\,\bar V - \sigma^2\sigma_u^2 &= 0, \\
-\bar V &= \tfrac12\big(\sigma_u^2 + \sqrt{\sigma_u^4 + 4\sigma^2\sigma_u^2}\big),
+\bar V &= \tfrac12\big(\sigma_u^2 \\
+&\quad + \sqrt{\sigma_u^4 + 4\sigma^2\sigma_u^2}\big),
 \end{aligned}
 $$
 
@@ -338,7 +339,7 @@ The return $j$ months back gets weight $\mathcal{K}(1 - \mathcal{K})^j$. The wei
 constant rate. This is an **exponentially weighted average**, as Adam & Nagel (2023, pdf p. 30) point out: a
 Bayesian who believes the mean follows a random walk discounts old data. At the default gain, a return loses half
 its weight every 69 months, and the last ten years together get 70% of the weight. The posterior standard
-deviation settles at $\sqrt{\mathcal{K}}\,\sigma$, 5.39% a year, and never shrinks further. Adam & Nagel make the
+deviation settles at $\sqrt{\mathcal{K}}\,\sigma$ a month, 5.39% a year, and never shrinks further. Adam & Nagel make the
 same point: this learner's uncertainty never goes away.
 
 With $|\phi| < 1$ the weights are $\mathcal{K}((1 - \mathcal{K})\phi)^j$, which fall faster, and the rest of the
