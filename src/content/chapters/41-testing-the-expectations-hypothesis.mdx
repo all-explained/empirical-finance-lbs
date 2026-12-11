@@ -51,7 +51,8 @@ fit.
 
 <p class="try-this"><strong>Try this:</strong> the widget opens on the 10-year bond. The fitted slope is −1.25, not
 1, with a $t$-statistic against 1 of −3.20. Then switch to "simulated (seeded)". This is a world built to obey the
-hypothesis, and in this sample of the same length the slope is 2.45, though the true slope is 1.</p>
+hypothesis, and in a seeded path of the same 479 months, 467 of which have a return a year later, the slope is 2.45,
+though the true slope is 1.</p>
 
 <p class="try-this"><strong>Try this too:</strong> choose "constant + moving". The world now adds a term premium
 that moves over time. The slope drops to −0.18, and the "true slope here" is −0.68. Move the maturity and re-roll
@@ -153,11 +154,11 @@ $$
 \mathit{pfs}^{(n)}_t = a + b_{\mathit{pfs}}\,\Signal{\mathit{sp}^{(n)}_t} + \varepsilon .
 $$
 
-This is Campbell & Shiller's eq. 3 (pdf pp. 8–9). On our data, with Newey–West errors of 18 lags for each year
-the left-hand side spans (the 18 of Cochrane & Piazzesi, 2005, p. 143, for one year), the slope is 0.73 (0.30) at
-2 years, 1.09 (0.32) at 5 years and 1.04 (0.06) at 10 years, not far from 1. Short rates did tend to rise after a
-steep curve. Campbell & Shiller find the same split: the spread forecasts short rates roughly as it should, and long
-yields the wrong way (pdf p. 23).
+This is Campbell & Shiller's eq. 3 (pdf pp. 8–9). On our data the slope is 0.73 (0.30) at 2 years, 1.09 (0.32) at
+5 years and 1.04 (0.06) at 10 years, not far from 1, with Newey–West errors. Cochrane & Piazzesi (2005, p. 143) use
+18 lags for a one-year return, so we use 18 for each year the left-hand side spans: 18, 72 and 162 lags at 2, 5 and
+10 years. Short rates did tend to rise after a steep curve. Campbell & Shiller find the same split: the spread
+forecasts short rates roughly as it should, and long yields the wrong way (pdf p. 23).
 
 Why Newey–West? At 10 years the left-hand side spans nine years, so neighbouring errors share up to 107 months, in a
 sample of 306 months from 1985-11 to 2017-09. The Hansen–Hodrick variance with 108 lags comes out negative: the
@@ -295,9 +296,10 @@ $\phi_y^{12} = 0.914$, so the error in $\widehat{\phi_y^{12}}$ is multiplied by 
 persistent series is biased down, so $\widehat{\phi_y^{12}}$ tends to fall short of $\phi_y^{12}$. A sample of our
 length therefore tends to give a slope *above* 1, not below.
 
-The simulation confirms it. In 500 seeded samples of 479 months, the 2-year slope has a median of 2.83, and 90% of
-the samples fall between 0.36 and 7.88. Only 6.6% of the samples give a 2-year slope at or below our 0.47, 1.4% a
-5-year slope at or below −0.32, and 0.2% a 10-year slope at or below −1.25. Campbell & Shiller report the same
+The simulation confirms it. In 500 seeded samples of the same 479 months, 467 of which have a return a year later,
+the 2-year slope has a median of 2.83, and 90% of the samples fall between 0.36 and 7.88. Only 6.6% of the samples
+give a 2-year slope at or below our 0.47, 1.4% a 5-year slope at or below −0.32, and 0.2% a 10-year slope at or
+below −1.25. Campbell & Shiller report the same
 kind of share from 1,000 runs of their own world: the share of slopes further from 1 than the data's, on the same
 side. At the one-year horizon it is 0.047 for the 2-year bond and 0.024 for the 5-year bond (Table 1a, pdf
 pp. 28–29). Chance can make the slope large, but it rarely makes it this negative.
