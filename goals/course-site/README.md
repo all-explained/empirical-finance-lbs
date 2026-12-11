@@ -285,6 +285,13 @@ flowchart TD
   end
   subgraph M_17["M-17 · Part XV: Asset management"]
     TASK_043["TASK-043 Plan: decompose M-17"]
+    TASK_196["TASK-196 Library: the Berk–Green fund economy, learning about skill, fund size, flows and survival"]
+    TASK_197["TASK-197 Library: value added, gross and net alpha, tradable benchmarks with unequal lives, and persistence sorts on a seeded fund panel"]
+    TASK_198["TASK-198 Library: benchmarked demand and prices, index weights at a size cut-off, and sharp and fuzzy regression discontinuity"]
+    TASK_199["TASK-199 Chapter 55: Mutual funds in equilibrium"]
+    TASK_200["TASK-200 Chapter 56: Measuring skill"]
+    TASK_201["TASK-201 Chapter 57: Agency, benchmarking and indexing"]
+    TASK_202["TASK-202 Orchestrator reads Part XV and signs it off"]
   end
   subgraph M_18["M-18 · Part XVI: Intermediaries and frictions"]
     TASK_044["TASK-044 Plan: decompose M-18"]
@@ -353,6 +360,7 @@ flowchart TD
   TASK_042 --> TASK_043
   TASK_190 --> TASK_043
   TASK_043 --> TASK_044
+  TASK_199 --> TASK_044
   TASK_044 --> TASK_045
   TASK_025 --> TASK_047
   TASK_046 --> TASK_049
@@ -529,6 +537,13 @@ flowchart TD
   TASK_192 --> TASK_195
   TASK_193 --> TASK_195
   TASK_194 --> TASK_195
+  TASK_196 --> TASK_197
+  TASK_196 --> TASK_199
+  TASK_197 --> TASK_200
+  TASK_198 --> TASK_201
+  TASK_199 --> TASK_202
+  TASK_200 --> TASK_202
+  TASK_201 --> TASK_202
   classDef draft stroke-dasharray: 4 3
   classDef cancelled opacity:0.45
   classDef decision fill:#f3e8ff,stroke:#7c3aed
