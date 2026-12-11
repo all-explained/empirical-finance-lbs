@@ -1,0 +1,407 @@
+format: goal-proposal/v1
+task: TASK-044
+add:
+  - ref: data-intermediary
+    title: 'Data: broker-dealer assets and liabilities from the Financial Accounts, and the He–Kelly–Manela capital ratio and factor'
+    milestone: M-18
+    why: >-
+      SC-4, SC-7 and M-18. Chapter 58 builds two intermediary factors and tests them: Adrian, Etula & Muir's
+      broker-dealer leverage factor and He, Kelly & Manela's primary-dealer capital ratio factor. Its curriculum entry
+      asks for an `SMLPlot` preset with a capital-ratio beta, which needs the capital ratio series; the "Data wanted
+      later" table of `docs/CURRICULUM.md` lists both series for chapter 58 (Fed Financial Accounts; Asaf Manela's
+      website). Both are public with no credentials: the broker-dealer balance sheet is on FRED, and Manela posts the
+      capital ratio and factor, with the authors' own quarterly AEM leverage factor for 1970–2012, in one zip file.
+      Nothing in `src/data/series/` has either.
+    scope: |-
+      Add three datasets to the data pipeline. Set up `.venv` as `docs/DATA.md` describes before `npm run data`. Read first: `docs/DATA.md` (file contract, the `fred-cay-quarterly` and `spf-rates-quarterly` rows and notes), `scripts/data/fetch.py`, `src/lib/data/series.ts` and `src/lib/data/series.test.ts`, and the entry of chapter 58 and the "Data wanted later" table in `docs/CURRICULUM.md`.
+
+      Reading. Open `/Users/jesusvillotamiranda/GitHub/empirical-finance-lbs/source/papers/AdrianEtulaMuir2014.pdf` (New York Fed Staff Report 464, July 2010, revised September 2013; printed page = pdf page − 2) and `/Users/jesusvillotamiranda/GitHub/empirical-finance-lbs/source/papers/HeKellyManela2018.pdf` (NBER working paper 21920, January 2016; printed page = pdf page − 2) with `pdftotext -layout`, only for the variable definitions: broker-dealer leverage as total financial assets over assets minus total liabilities, from Table L.129 of the Flow of Funds, eq. (4), AEM pdf p. 10, and the sample from 1968Q1, pdf p. 12; the capital ratio, eq. (6), and its factor, the AR(1) innovation over the lagged ratio, HKM pdf p. 15. Name these pages in `docs/DATA.md` only as the source of the variable choice. Cite pdf pages, never printed pages (issue #205).
+
+      Datasets (one JSON file each, through the existing dated-table contract and `seriesColumns`; dates name the observation quarter or month in the repo's existing convention, and the values are end-of-period levels):
+      - `fred-broker-dealer-quarterly`: FRED series `BOGZ1FL664090005Q` (security brokers and dealers, total financial assets) and `BOGZ1FL664190005Q` (total liabilities), in millions of USD, not seasonally adjusted, as published, from 1968-Q1 to the latest quarter. The table is L.130 in today's Financial Accounts (L.129 in the paper); check both series titles against FRED and say so in the note.
+      - `hkm-capital-quarterly`: from Manela's `He_Kelly_Manela_Factors.zip` (the "Data & Code" page of his website; record the current URL), the columns `intermediary_capital_ratio` and `intermediary_capital_risk_factor` of `He_Kelly_Manela_Factors_quarterly.csv` (1970-Q1 to the last quarter), and, as a reference column that is empty after 2012-Q4, `aem_leverage_factor` from `He_Kelly_Manela_Factors_And_Test_Assets.csv` (the AEM factor "from its authors", HKM pdf p. 56). Keep none of the test-asset return columns of that file: some come from licensed sources (Markit CDS, option portfolios), so they are out of scope.
+      - `hkm-capital-monthly`: the same two capital columns of `He_Kelly_Manela_Factors_monthly.csv`.
+      Keep decimals as published; name each column's unit (a ratio; a growth rate per quarter or per month). The readme in the zip says the series after 2012-Q4 come from Bloomberg and differ slightly from the original CRSP–Compustat and Datastream data, that the last quarter is preliminary, and that the extension keeps the paper's AR(1) coefficients: say all three in the build note. Record in the outcome each dataset's first and last date, row count and file size.
+
+      Licence. FRED and the Board: record the Board's terms and the citation, as the other `fred-*` rows do. Manela's readme says the data "may be used for non-commercial purposes free of charge" and asks for the paper's citation: record that wording in the terms column and the build note, state that the site's code and content licences do not cover it (the file's opening paragraph already says this for all third-party data), and add a sentence to the paragraph after the table that lists sources without an open licence. If the readme or the website forbids redistribution outright, stop with `Goal-Blocked` and say what may be committed instead.
+
+      Docs. In `docs/DATA.md`, add the three rows to the sources table, update the dataset count wherever the file states it, add the retrieval date, and add one build note per source (columns, units, dating, vintage). In `docs/CURRICULUM.md`, add the three IDs to the **Data:** line of chapter 58, and mark the broker-dealer and capital-ratio row of the "Data wanted later" table as built; change nothing else there.
+
+      Keep every committed JSON file other than the new ones as committed: `npm run data` rewrites them all, so restore each with `git checkout -- src/data/series/` before you commit, and say so in the outcome.
+
+      Touch only: `scripts/data/fetch.py`, the three new JSON files, `src/lib/data/series.ts` and `src/lib/data/series.test.ts` (register the IDs in `seriesColumns`; add schema, sorted unique dates, and three raw-source cells per dataset checked by hand against the source files), `docs/DATA.md` and `docs/CURRICULUM.md`. Out of scope: leverage, seasonal adjustment, the AR(1) and every other computation (the intermediary-factors library does them), chapters and widgets. If a download is blocked, stop with `Goal-Blocked` and name the exact files the owner must download.
+
+      Where jobs run: this is small work (one FRED CSV and one 1.5 MB zip, seconds), so it runs on the MacBook. It reads no CRSP, option or tick data; nothing goes to the cluster or the CEMFI PC.
+    acceptance:
+      - '`npm run data` writes the three new JSON files, and the outcome states each one''s first and last date, rows and size.'
+      - '`npm test` passes, including the new schema, ordering and raw-cell tests.'
+      - '`npm run build` passes.'
+      - '`docs/DATA.md` records the source URLs, the terms (Manela''s non-commercial wording verbatim) and the citations.'
+      - '`git status --short` shows only the files named above and this task''s outcome file; no other file under `src/data/series/` changed.'
+    verify: |-
+      npm ci
+      npm run data
+      git checkout -- src/data/series/
+      git status --short
+      npm test
+      npm run build
+      du -k src/data/series/fred-broker-dealer-quarterly.json src/data/series/hkm-capital-quarterly.json src/data/series/hkm-capital-monthly.json
+  - ref: lib-intermediary-model
+    title: 'Library: the He–Krishnamurthy intermediary economy, its price–dividend ODE, state-dependent risk premia and seeded capital shocks'
+    milestone: M-18
+    why: >-
+      SC-7 and M-18. Chapter 58's `IntermediaryModel` widget hits intermediary equity with a seeded shock and shows the
+      risk premium it implies. That is He & Krishnamurthy's (2013) economy: households reach the risky asset only
+      through intermediaries, will put in at most $m$ times the specialists' own wealth, and once that constraint binds
+      the specialists' exposure, and with it the risk premium, rises steeply as their capital falls. The economy is
+      solved by a second-order ODE for the price–dividend ratio with two singular boundaries, then simulated. `src/lib`
+      has a root finder, quadrature and the habit model's numerical solution, but no ODE integrator and nothing of this
+      economy. Needs no data, so it starts at once.
+    scope: |-
+      Add `src/lib/finance/intermediaryModel.ts`, `src/lib/math/ode.ts` and their test files. Read first: the entries of chapters 8, 37 and 58 in `docs/CURRICULUM.md`, `docs/STYLE_GUIDE.md` §3 (the Returns and prices table, the SDF table, the Part X table and the Probability and statistics table), `src/lib/finance/habit.ts` (how `priceConsumptionRatio` solves and tests a numerical asset-pricing model), `src/lib/math/rootFind.ts`, `src/lib/math/optimize.ts` and `src/lib/math/rng.ts`.
+
+      Reading. Open `/Users/jesusvillotamiranda/GitHub/empirical-finance-lbs/source/papers/HeKrishnamurthy2013.pdf` (NBER working paper 14517, December 2008, revised July 2010; cite the 2013 *American Economic Review* article and name working-paper pdf pages; printed page = pdf page − 1) with `pdftotext -layout` and cite pdf pages, never printed pages (issue #205), in doc comments for anything you take from it: dividends, eq. (1), and the return, eq. (2), pdf p. 7; the specialists' objective, eq. (3), pdf p. 8; the intermediary's return, eq. (4), and the equity constraint $H_t \le m w_t$, eq. (5), pdf p. 9; the specialist's problem, eq. (6), and the households, eqs. (7)–(10), pdf pp. 12–14; equilibrium, eqs. (11)–(12) and $w_t + w^h_t = P_t$, pdf pp. 14–15; the worked example with $m = 1$, pdf pp. 15–16; $P_t = D_t F(y_t)$, specialist consumption, eqs. (13)–(14), and the Euler equation and interest rate, eqs. (15)–(16), pdf pp. 16–17; the constrained and unconstrained exposures, eqs. (17)–(19), and the cut-off $y^c$, pdf pp. 17–18; the upper boundary $y^b = (1 + l)/\rho$ and $F(y^b) = y^b$, eq. (20), pdf pp. 18–19; Table 2's parameters, pdf p. 23; the risk premium and Sharpe ratio against $w/P$ with the cut-off at 9.1%, and the approximation $\gamma(\alpha^I_t)^2\operatorname{Var}_t(dR_t)$, pdf pp. 24–26; Table 3, pdf p. 29; Appendix A: $\mu_y$ and $\sigma_y$, eqs. (21)–(25), the ODE (26), the holdings $\theta_s$, $\hat\theta_b$ in each region, the lower boundary $F(0)$, eq. (27), and the restriction (28), pdf pp. 47–49; the numerical method, pdf p. 50. Table 3 puts the economy in the unconstrained region 64.45% of the time while the text below it (pdf p. 29) says 66.45%: say so in a doc comment and test against the table.
+
+      Functions in `ode.ts`: a fixed-step fourth-order Runge–Kutta and an adaptive Runge–Kutta (Dormand–Prince or Cash–Karp) for systems $u' = f(x, u)$, with dense output on a grid; name the step-size limit in a code comment. Generic, so later chapters can reuse it.
+
+      Functions in `intermediaryModel.ts`. Time is in years; rates and premia are decimals a year. Say so in each doc comment.
+      - `hkParams`: Table 2 ($m = 4$, $\lambda = 0.6$, $g = 0.0184$, $\sigma = 0.09$, $\rho = 0.05$, $\gamma = 2$, $l = 1.3$), with a check of restriction (28).
+      - `solveHk(params, options)`: the price–dividend ratio $F(y)$ on $[0, y^b]$ from the ODE (26) with both boundary conditions (eqs. (20) and (27)); the region-dependent $\theta_s$, $\hat\theta_b$ and exposures $\alpha^I$, $\alpha^h$ (eqs. (17)–(19)); $y^c$; and, as functions of the state, $\mu_y$, $\sigma_y$, the interest rate, the risk premium $\mathbb{E}_t[dR_t]/dt - r_t$, the return volatility, the Sharpe ratio and the capital share $w/P = (F(y) - y)/F(y)$. Treat the singular ends as the paper's numerical method does (pdf p. 50) or by shooting from a point near $y^b$ with $F(y^b) = y^b$ and $F'(y^b) = 1$ (pdf pp. 48–49); state the method and its limits in a code comment.
+      - `riskPremiumApprox(state, solution)`: $\gamma(\alpha^I)^2\sigma_R^2$ beside the exact premium, for the chapter's intuition.
+      - `simulateHk(seed, params, options)`: a seeded monthly path of $y_t$ by an Euler step of $dy = \mu_y dt + \sigma_y dZ$ kept inside $(0, y^b)$, with $w/P$, the risk premium, the Sharpe ratio, the interest rate and a flag for the constrained region each month; `stationaryDistribution(params, options)`: the long-run distribution of $w/P$ from one long seeded path (or the Kolmogorov forward equation; say which), and the region averages of Table 3, Panel A.
+      - `capitalShockPath(params, startShare, shock, years, seed?)`: a path that starts at a given capital share, applies a one-time loss to intermediary equity (a given fall in $w/P$, or a given negative dividend shock $dZ$), then runs with zero shocks (or seeded shocks), so the widget can show the jump in the premium and its slow recovery.
+      Reuse the root finder, `minimize` and the RNG helpers; do not copy them. Name every shortcut's limit in a code comment (for example the grid, the boundary offset and the Euler step).
+
+      Notation. Add a new §3 table, "Part XVI: intermediaries and frictions (Chapters 58–60)", after the Part XV table, with a row for each new symbol, the clash it avoids and the paper's symbol. If a parallel Part XVI library task has already added the table on `origin/main`, add rows to it instead; rebase before you finish and keep every row. Clashes to resolve: the multiplier $m$ (§3's $m_{t+1}$ is the log SDF), the share of debt-only households $\lambda$ (a risk premium), the time-discount rate $\rho$ (the Campbell–Shiller constant), dividend growth $g$ (the moment function $g_T$), labour income $l$, scaled household wealth $y_t$ (a log yield $y^{(n)}_t$), the price–dividend ratio $F(y)$ (the forward price $F_t$), specialist wealth $w_t$ (a portfolio weight $w$; the GMM weighting matrix $W$), the exposures $\alpha^I_t$ and $\alpha^h_t$ (a pricing error $\alpha$), the household's holdings $\theta_s$, $\hat\theta_b$ (a GMM parameter $\theta$), and the capital share $w/P$, which chapter 58 will set beside He, Kelly & Manela's capital ratio $\eta_t$ (Chapter 22's SDF intercept $\eta_t$ and Chapter 38's shock $\eta_{t+1}$). Keep the KaTeX macro check in `npm test` green.
+
+      Tests against reference values, each stated in the test: `ode.ts` solves $u' = u$ and the harmonic oscillator to 1e-10 on $[0, 1]$; `solveHk` meets $F(y^b) = y^b$ and $F(0)$ of eq. (27) to 1e-6, gives $y^c = \tfrac{m}{1 + m - \lambda}F(y^c)$ to 1e-8, gives $\alpha^I$ by eq. (18) below $y^c$ and eq. (19) above it, puts the cut-off at $w/P$ within 0.005 of 0.091 (pdf p. 24), and gives a return volatility within 0.005 of 9.2% (pdf p. 22); on a seeded path long enough for every test file to run in under 30 seconds (issue #104), the unconditional and region averages of the risk premium, Sharpe ratio and interest rate and the share of time unconstrained are within stated tolerances of Table 3, Panel A ($m = 4$: 3.41%, 3.14% and 3.99%; 0.62%; 64.45%), and the share of months with a premium above 6% is of the order of Table 3, Panel B's 1.58%; the approximate premium is within 0.5 percentage points of the exact one in the unconstrained region; with $m$ raised to 8 the cut-off moves left as Table 3's $m = 8$ case implies. If the solution misses the cut-off or the Table 3 averages by more than the stated tolerances, do not tune parameters: report the gaps in the outcome. Pin the values the chapter will use: $y^c$, the cut-off share, the premium at $w/P$ of 0.05, 0.091 and 0.15, and the path of `capitalShockPath` on its default inputs. Out of scope: chapters, widgets, the intermediary factors and their tests, and edits to files other than those named.
+
+      Where jobs run: unit tests on a numerical ODE solution and seeded simulations, seconds, on the MacBook. Nothing reads CRSP, option or tick data; nothing goes to the cluster or the CEMFI PC.
+    acceptance:
+      - 'Every exported function has a test against a reference value, and `npm test` passes, including the KaTeX macro check.'
+      - '`npm run build` passes (`astro check` reports 0 errors).'
+      - 'The outcome sets the solved cut-off, return volatility and Table 3 averages beside He & Krishnamurthy''s (pdf pp. 22–29), marked as theirs, and states the ODE method and its limits.'
+      - '`docs/STYLE_GUIDE.md` §3 has the Part XVI table with a row for each new symbol, and the outcome lists each with the clash it avoids.'
+      - '`git status --short` shows only `src/lib/finance/intermediaryModel.ts`, `src/lib/math/ode.ts`, their tests, `docs/STYLE_GUIDE.md` and this task''s outcome file.'
+    verify: |-
+      npm ci
+      npm test
+      npm run build
+      git status --short
+  - ref: lib-intermediary-factors
+    title: 'Library: the broker-dealer leverage factor, the capital ratio factor, and their two-pass tests on equity and Treasury portfolios'
+    milestone: M-18
+    after: [data-intermediary]
+    why: >-
+      SC-7 and M-18. Chapter 58 builds Adrian, Etula & Muir's leverage factor (seasonally adjusted log changes of
+      broker-dealer leverage, with the SDF $M = 1 - b\,\mathit{LevFac}$) and He, Kelly & Manela's capital ratio factor
+      (AR(1) innovations over the lagged ratio), and tests both in the cross-section. The two-pass machinery exists in
+      `crossSection.ts` and the R² interval of Lewellen, Nagel & Shanken in `skeptical.ts`; what is missing is the factor
+      construction, the quarterly test panels and the pricing summaries both papers report. It reads the three
+      datasets of the data task, so it waits for it.
+    scope: |-
+      Add `src/lib/finance/intermediaryFactors.ts` and `src/lib/finance/intermediaryFactors.test.ts`. Read first: the entries of chapters 17, 18, 26, 28 and 58 in `docs/CURRICULUM.md`, `docs/STYLE_GUIDE.md` §3 (the Returns and prices table, the Factor models and tests table, the SDF table, the Bonds and the term structure table, the Part XVI table if the intermediary-model library has added it, and the Probability and statistics table), `docs/DATA.md` (the rows the data task added), `src/lib/finance/crossSection.ts` (`famaMacBeth`, `shankenCorrection`, `crossSectionalRegression`), `src/lib/finance/timeSeriesTests.ts`, `src/lib/finance/skeptical.ts` (`r2ConfidenceInterval`), `src/lib/finance/mimicking.ts`, `src/lib/finance/bonds.ts` (`gswMonthlyCurve`, `logPrices`), `src/lib/stats/ols.ts`, `src/lib/data/series.ts` and `src/components/plots/capmSample.ts` (how the 25 portfolios are read).
+
+      Reading. Open `/Users/jesusvillotamiranda/GitHub/empirical-finance-lbs/source/papers/AdrianEtulaMuir2014.pdf` (New York Fed Staff Report 464, July 2010, revised September 2013; cite the 2014 *Journal of Finance* article and name staff-report pdf pages; printed page = pdf page − 2) and `/Users/jesusvillotamiranda/GitHub/empirical-finance-lbs/source/papers/HeKellyManela2018.pdf` (NBER working paper 21920, January 2016; cite the 2017 *Journal of Financial Economics* article, keyed HeKellyManela2018 as `docs/READINGS.md` explains; printed page = pdf page − 2) with `pdftotext -layout` and cite pdf pages, never printed pages (issue #205), in doc comments. AEM: leverage, eq. (4), pdf p. 10; the 1968 start, the factor as seasonally adjusted log changes with quarterly dummies estimated in real time on an expanding window, eq. (5), pdf p. 12; the SDF and the two-pass test, eqs. (6)–(9), pdf pp. 14–15; returns in percent a year (quarterly times 4) and the sample 1968Q1–2009Q4, pdf p. 17; the 41-asset results (intercept 12 basis points, adjusted R² 77%), pdf pp. 18–19, and Table III, pdf p. 48; the price of risk of 62% a year and why noise in a non-traded factor inflates it (the variance ratio of about 6 and a traded price near 10%), pdf p. 20; the 25 size and book-to-market portfolios (price of risk 56%, adjusted R² 74%), pdf p. 21, and Table V, pdf p. 50; Treasury portfolios, Table VI, pdf p. 51. HKM: the capital ratio, eq. (1), the marginal value of wealth, eq. (2), and the two-factor model, eq. (3), pdf pp. 10–12; the primary-dealer capital ratio, eq. (6), and the factor $\eta^\Delta_t = u_t/\eta_{t-1}$ with AR(1) coefficient 0.94, pdf p. 15; the time-series and cross-sectional regressions, eqs. (7)–(8), pdf p. 19; Table 5 (FF25: price of capital risk 0.07 a quarter, $R^2$ 0.53; all portfolios 0.09), pdf p. 53, and the risk-premium arithmetic, pdf p. 20; the AEM factor in the same test, Table 8 (FF25: 0.14, $R^2$ 0.70), pdf p. 56; the sign contrast with AEM, pdf p. 6.
+
+      Functions. Quarterly returns are compounded from monthly decimals; name the frequency and unit of each output in its doc comment.
+      - `brokerDealerLeverage(series)`: eq. (4) from `fred-broker-dealer-quarterly`; `leverageFactor(leverage, dates, options)`: eq. (5), log changes adjusted with quarterly dummies on an expanding window ("real time"), and the full-sample variant; say in a doc comment that the current Financial Accounts vintage differs from the authors' (their 1970Q1 leverage is 16.6, today's file gives 13.3; a planner's check found a correlation of 0.55 between raw log changes and the published factor over 1970–2012), so the rebuilt factor is a teaching reconstruction and the published one is used for replication.
+      - `capitalRatioFactor(ratio, options)`: the AR(1) by `ols` and $u_t/\eta_{t-1}$, with the option to fix the AR(1) coefficients (the readme in the data says the published extension keeps the paper's).
+      - `quarterlyPanel(...)`: quarterly excess returns of the 25 size and book-to-market portfolios (`ff25-size-bm-monthly` and `ff3-monthly`), the market excess return, and the quarterly holding-period excess returns of zero-coupon Treasuries of maturities 1 to 10 years from `gsw-svensson-parameters` through `gswMonthlyCurve`, aligned with a factor on a common sample; state the sample each asset class covers.
+      - `intermediaryTest(panel, factor, options)`: the two-pass test of AEM eqs. (8)–(9) and HKM eqs. (7)–(8), through `famaMacBeth` and `shankenCorrection` (do not write the regressions again): prices of risk with Fama–MacBeth and Shanken $t$-statistics, the intercept, the cross-sectional $R^2$ and adjusted $R^2$, MAPE, and the $R^2$ interval from `r2ConfidenceInterval`; with or without the market; with or without the intercept; by asset class and pooled. `sdfFromPriceOfRisk(...)`: the $b$ of $M = 1 - b f$ implied by a price of risk.
+      - `factorMimicking(...)`: the projection of a non-traded factor on the test returns (through `mimickingPortfolio` of `mimicking.ts`), the variance ratio of the factor to its mimicking portfolio, and the traded price of risk, to show AEM's pdf p. 20 point.
+      Reuse `famaMacBeth`, `shankenCorrection`, `r2ConfidenceInterval`, `ols`, `gswMonthlyCurve` and the series loaders; do not copy them. Name every shortcut's limit in a code comment (for example the quarterly compounding of monthly risk-free rates and the zero-coupon bonds standing in for CRSP's maturity portfolios).
+
+      Notation. Add rows to the Part XVI table of §3 (create it after the Part XV table if the intermediary-model library has not added it yet; rebase before you finish and keep every row), each with the clash it avoids and the paper's symbol: broker-dealer leverage and the leverage factor (AEM write $\text{Leverage}^{BD}_t$ and $\mathit{LevFac}_t$; the curriculum writes $\Delta\log\text{Lev}_{t+1}$), the capital ratio $\eta_t$ and its factor $\eta^\Delta_t$ (Chapter 22's SDF intercept $\eta_t$ and Chapter 38's shock $\eta_{t+1}$), the AR(1) coefficient (HKM's $\rho$; the Campbell–Shiller $\rho$), the innovation $u_t$ (Chapter 38's dividend shock $u_{t+1}$), the marginal value of wealth $\Lambda_t$ (Chapter 37's $\Lambda(s_t)$ and Part XII's $\Lambda_0$, $\Lambda_1$), the prices of risk $\lambda_\eta$, $\lambda_W$ and the betas $\beta_\eta$, $\beta_W$ (§3's $\lambda$ and $\beta$, which may fit; say so), and aggregate wealth $W_t$ (the GMM weighting matrix $W$; Chapter 14's and Chapter 51's $W_t$). The curriculum writes the SDF as $m_{t+1} = a - b\,\Delta\log\text{Lev}_{t+1}$, but §3 reserves $m$ for the log SDF and writes linear SDFs as $M_{t+1} = 1 - b'(f_{t+1} - \mathbb{E}f)$; use §3 and report the mismatch in the outcome. Keep the KaTeX macro check in `npm test` green.
+
+      Tests against reference values, each stated in the test: `brokerDealerLeverage` equals eq. (4) by hand on three raw rows to 1e-12; `leverageFactor` with dummies on a series with a planted seasonal pattern removes it to 1e-10, and the real-time variant at the last date equals the full-sample variant to 1e-12; `capitalRatioFactor` on `hkm-capital-quarterly` over 1970–2012 has an AR(1) coefficient within 0.02 of 0.94 (HKM pdf p. 15) and a correlation above 0.99 with the published factor; `intermediaryTest` on a seeded one-factor economy recovers the planted price of risk within three standard errors, and with the published capital factor on the quarterly 25 portfolios over 1970Q1–2012Q4 gives a price of capital risk within 0.02 of 0.07 a quarter and an $R^2$ within 0.10 of 0.53 (HKM Table 5, pdf p. 53), and with the published AEM factor a price within 0.04 of 0.14 and an $R^2$ within 0.10 of 0.70 (HKM Table 8, pdf p. 56); if a replication misses its tolerance, report the gap and its likely cause (French data vintage, compounding) rather than tune. Pin the results the chapter will use, each on a named sample: both factors' prices of risk, $t$-statistics, $R^2$ and its interval on the 25 portfolios and on the Treasury portfolios, and the betas of the 25 portfolios on the capital factor (the `SMLPlot` preset). Out of scope: chapters, widgets, the He–Krishnamurthy model, new datasets, and edits to files other than those named.
+
+      Where jobs run: unit tests on committed aggregate series and small seeded panels, seconds, on the MacBook. Nothing reads CRSP, option or tick data; nothing goes to the cluster or the CEMFI PC.
+    acceptance:
+      - 'Every exported function has a test against a reference value, and `npm test` passes, including the KaTeX macro check.'
+      - '`npm run build` passes (`astro check` reports 0 errors).'
+      - 'The outcome sets the replicated prices of risk and $R^2$ beside HKM Tables 5 and 8 (pdf pp. 53 and 56) and AEM Table V (pdf p. 50), marked as theirs, and reports the correlation of the rebuilt leverage factor with the published one.'
+      - '`docs/STYLE_GUIDE.md` §3 Part XVI table has rows for the new symbols, and the outcome lists each with the clash it avoids.'
+      - '`git status --short` shows only `src/lib/finance/intermediaryFactors.ts`, its test, `docs/STYLE_GUIDE.md` and this task''s outcome file.'
+    verify: |-
+      npm ci
+      npm test
+      npm run build
+      git status --short
+  - ref: lib-liquidity
+    title: 'Library: margin-constrained speculators and liquidity spirals, and the price path of a supply shock when capital moves slowly'
+    milestone: M-18
+    why: >-
+      SC-7 and M-18. Chapter 59 has two widgets. `LiquiditySpiral` needs Brunnermeier & Pedersen's (2009) market:
+      speculators whose positions must fit inside a margin budget, margins set by a value-at-risk rule that rise with
+      price moves when financiers cannot tell liquidity shocks from news, several equilibria, and the margin and loss
+      spirals of their Proposition 4. `SlowCapital` needs Duffie's (2010) market where most investors trade only every
+      $k$ periods, so a supply shock is first absorbed by a few and the price recovers, with overshooting ripples, as
+      capital arrives. Nothing in `src/lib` has either. Needs no data, so it starts at once.
+    scope: |-
+      Add `src/lib/finance/liquiditySpirals.ts`, `src/lib/finance/slowCapital.ts` and their test files. Read first: the entries of chapters 7 and 59 in `docs/CURRICULUM.md`, `docs/STYLE_GUIDE.md` §3 (the Returns and prices table, the Part XVI table if a parallel library task has added it, and the Probability and statistics table), `src/lib/math/rootFind.ts`, `src/lib/math/linalg.ts`, `src/lib/math/normal.ts` (the inverse normal CDF), `src/lib/stats/var.ts` (`halfLife`) and `src/lib/math/rng.ts`.
+
+      Reading. Open `/Users/jesusvillotamiranda/GitHub/empirical-finance-lbs/source/papers/BrunnermeierPedersen2009.pdf` (NBER working paper 12939, February 2007; cite the 2009 *Review of Financial Studies* article and name working-paper pdf pages; printed page = pdf page − 2) and `/Users/jesusvillotamiranda/GitHub/empirical-finance-lbs/source/papers/Duffie2010.pdf` (the published *Journal of Finance* article; journal page = pdf page + 1236) with `pdftotext -layout` and cite pdf pages, never printed pages (issue #205), in doc comments. Brunnermeier & Pedersen: the funding constraint $x^+m^+ + x^-m^- \le W$, eq. (1), pdf pp. 11 and 16; the fundamental with ARCH volatility, eqs. (2)–(3), pdf pp. 15–16; customers' arrival and wealth, eq. (4), pdf p. 16; speculators' wealth with the shock $\eta$, eq. (5), and the value-at-risk margins, eqs. (6)–(7), pdf p. 17; illiquidity $\Lambda = p - v$, eq. (8), and the equilibrium, pdf p. 18; customer demand, eqs. (11)–(12), and the speculator's shadow cost, eq. (14), pdf pp. 18–19; informed margins, eqs. (16)–(21), Proposition 1, pdf pp. 20–21; uninformed margins, eq. (22), Proposition 2, pdf p. 22; fragility, Proposition 3, and the numerical example ($\sigma = 5$, $\theta = 0.3$, $p_0 = 130$, $Z_1 = 40$, $\gamma = 0.025$, $x_0 = 0$, $W_1 = 750$, $\pi = 1\%$, $m = 2.326(5 + 0.3|\Delta p_1|)$, $v_1 = 120$), pdf p. 23; Figure 2 (two stable equilibria, the illiquid one near 86.5; with $\eta_1 = -150$ a unique illiquid one), pdf pp. 24–25; Figure 3, the price correspondence over $\eta_1$ (with $\Delta v_1 = -5$) and over $\Delta v_1$, pdf pp. 25–26; Proposition 4 and eqs. (23)–(24), the spirals as a geometric series, pdf pp. 27–29. Duffie: the inattentive-investor model, eqs. (1)–(4), pdf pp. 13–15; the surprise supply shock and its parameters ($q = 0.8$, $k = 32$, $\theta = \phi = 1$, interest 1% a period, dividend variance 0.1, shock size 2, available mass $1 - q + q/k = 0.225$), pdf p. 16; Figures 5 and 6 and the overshooting, pdf pp. 16–18; the anticipated shock, pdf pp. 18–19.
+
+      A planner's check of the numerical example: with two customers present at time 1 and $\sigma_2 = \sigma + \theta|\Delta v_1|$, the illiquid equilibrium is near 86.5 only if $\sigma_2 = 11$ ($|\Delta v_1| = 20$); $v_1 = 120$ against $p_0 = 130$ suggests $|\Delta v_1| = 10$, which gives $\sigma_2 = 8$ and different prices. Check this, state in a doc comment which reading reproduces Figure 2, and pin both.
+
+      Functions in `liquiditySpirals.ts`. Prices and wealth are in the paper's units; say so in each doc comment.
+      - `varMargin(...)`: informed margins, eqs. (20)–(21), and uninformed margins, eq. (22), from $\pi$ through the inverse normal CDF; `customerDemand(...)`: eq. (12) summed over the customers present; `speculatorDemand(p, state)`: the risk-neutral speculator's position inside the funding constraint, with wealth $W_1 = W_0 + (p_1 - p_0)x_0 + \eta_1$ so that existing positions make the loss effect.
+      - `equilibria(state)`: every equilibrium price at time 1 (perfect liquidity where it exists, and each illiquid one), each marked stable or unstable as the paper defines it (pdf p. 23), by scanning excess demand and bisection; `priceCorrespondence(state, shock, grid)`: the equilibrium prices over a grid of $\eta_1$ or $\Delta v_1$, as Figure 3 shows.
+      - `spiralDecomposition(state, p)`: the sensitivity $\partial p_1/\partial\eta_1$ of eqs. (23)–(24) at a stable illiquid equilibrium, split into the direct effect, the margin spiral and the loss spiral, and the same sum as the series of loops the paper describes.
+      Functions in `slowCapital.ts`:
+      - `slowCapitalPath(params, horizon)`: Duffie's market after a surprise permanent supply shock at date 1, with $H_0 = 0$. After the shock, supply is known and dividends are i.i.d., so the price path is deterministic and each investor's payoff variance comes from dividends only; then market clearing at every date is linear in the path, and the path solves one banded linear system with the post-shock steady state as its end condition (planner's derivation; verify it against eqs. (2)–(4) and say so in a doc comment). Return the price, the gap to the post-shock steady state, the holdings of each cohort, and the available mass $1 - q + q/k$. Prices are relative to zero expected dividends; say how to read them.
+      - `recoveryRate(path)`: the decay rate $\kappa$ of the gap, fitted to its envelope as $e^{-\kappa t}$, and the half-life (reuse `halfLife` where it fits); the curriculum's "price gap that decays like $e^{-\kappa t}$" is this fit, with $\kappa$ rising with the arrival rate $1/k$: say so.
+      Reuse the root finder, the linear algebra and the inverse normal CDF; do not copy them. Name every shortcut's limit in a code comment (for example the scan grid of `equilibria` and the horizon at which the path is cut).
+
+      Notation. Add rows to the Part XVI table of §3 (create it after the Part XV table if no parallel library task has added it yet; rebase before you finish and keep every row), each with the clash it avoids and the paper's symbol: positions $x^\pm_t$ (§3's predictor $x_t$), margins $m^\pm_t$ (the log SDF $m_{t+1}$), speculator capital $W_t$ (the GMM weighting matrix), customers' shock $Z_t$ (Chapter 32's characteristics), illiquidity $\Lambda_t$ (Chapter 37's $\Lambda(s_t)$ and Part XII's prices of risk), the fundamental $v_t$, the ARCH parameters $\sigma$, $\theta$ (a GMM parameter), the VaR probability $\pi$, the wealth shock $\eta_t$ (the capital ratio of Chapter 58 if that row exists), the shadow cost $\phi_1$ (AR(1) persistence), the arrival probability $a$ (an intercept); and Duffie's share of inattentive investors $q$ (Part XV's fund size $q_t$ and the significance level), the inattention period $k$ (an index), the risk aversions $\theta$, $\phi$, the gross interest $r$ (a log return in §3), supply $Z_t$, dividends $X_t$, the price $S_t$ (the long-run covariance $S$ and Part XV's skill $S_i$) and the decay rate $\kappa$ (the Campbell–Shiller constant). Keep the KaTeX macro check in `npm test` green.
+
+      Tests against reference values, each stated in the test: `varMargin` gives $2.326(5 + 0.3|\Delta p_1|)$ at $\pi = 1\%$ to 1e-3 (pdf p. 23); with $\eta_1 = 0$ `equilibria` finds perfect liquidity at 120 and an illiquid stable equilibrium near 86.5 under the reading that reproduces Figure 2, and with $\eta_1 = -150$ only an illiquid one (pdf pp. 24–25); `priceCorrespondence` over $\eta_1$ jumps where the perfect-liquidity equilibrium vanishes; with informed margins illiquidity lowers the long margin (Proposition 1); `spiralDecomposition` equals a finite-difference derivative of the equilibrium price to 1e-6, its margin term is zero when $\theta = 0$ and its loss term is zero when $x_0 = 0$, and the loop series sums to the closed form; `slowCapitalPath` clears the market at every date to 1e-10, has available mass 0.225 at Duffie's parameters, drops on date 1, rises above its steady state before converging (pdf p. 17), and drops less with a smaller $q$ or $k$ (Figure 6). Pin the values the chapter will use: the two equilibria at $\eta_1 = 0$, the jump point in $\eta_1$, the spiral terms at the illiquid equilibrium, and the date-1 drop, the overshoot and $\kappa$ for $k = 8, 16, 32$. Out of scope: chapters, widgets, CIP and balance-sheet costs (another library), and edits to files other than those named.
+
+      Where jobs run: unit tests on closed forms and small linear systems, seconds, on the MacBook (keep the path horizon small enough that each test file runs in under 30 seconds). Nothing reads CRSP, option or tick data; nothing goes to the cluster or the CEMFI PC.
+    acceptance:
+      - 'Every exported function has a test against a reference value, and `npm test` passes, including the KaTeX macro check.'
+      - '`npm run build` passes (`astro check` reports 0 errors).'
+      - 'The outcome sets the equilibria of the numerical example beside Brunnermeier & Pedersen''s Figure 2 (pdf pp. 24–25) and the path''s drop and overshoot beside Duffie''s Figures 5 and 6 (pdf pp. 16–18), marked as theirs, says which reading of $\sigma_2$ reproduces Figure 2, and states the derivation of the linear system.'
+      - '`docs/STYLE_GUIDE.md` §3 Part XVI table has rows for the new symbols, and the outcome lists each with the clash it avoids.'
+      - '`git status --short` shows only `src/lib/finance/liquiditySpirals.ts`, `src/lib/finance/slowCapital.ts`, their tests, `docs/STYLE_GUIDE.md` and this task''s outcome file.'
+    verify: |-
+      npm ci
+      npm test
+      npm run build
+      git status --short
+  - ref: lib-cip
+    title: 'Library: covered interest parity, the cross-currency basis, the arbitrage round trip net of balance-sheet costs, and a seeded quarter-end panel'
+    milestone: M-18
+    why: >-
+      SC-7 and M-18. Chapter 60 measures deviations from covered interest parity, walks the reader through the
+      arbitrage round trip and its cash flows, shows that a bank that must hold capital against its balance sheet needs
+      a basis of about the leverage ratio times its required return on equity, and shows why the basis spikes for
+      contracts that cross a quarter end. FX spot, forward and interbank rates are licensed (Bloomberg or Refinitiv)
+      and not supplied, so the chapter uses a seeded panel, as its curriculum entry says. `bonds.ts` has yield
+      arithmetic but nothing of currencies. Needs no data, so it starts at once.
+    scope: |-
+      Add `src/lib/finance/cip.ts` and `src/lib/finance/cip.test.ts`. Read first: the entries of chapters 40, 59 and 60 in `docs/CURRICULUM.md`, `docs/STYLE_GUIDE.md` §3 (the Returns and prices table, the Bonds and the term structure table, the Part XVI table if a parallel library task has added it, and the Probability and statistics table), `src/lib/finance/bonds.ts`, `src/lib/stats/ols.ts` (cluster-robust standard errors) and `src/lib/math/rng.ts`.
+
+      Reading. Open `/Users/jesusvillotamiranda/GitHub/empirical-finance-lbs/source/papers/DuTepperVerdelhan2018.pdf` (NBER working paper 23170, February 2017; cite the 2018 *Journal of Finance* article and name working-paper pdf pages; printed page = pdf page − 2) with `pdftotext -layout` and cite pdf pages, never printed pages (issue #205), in doc comments for anything you take from it: CIP, eq. (1), and the forward premium, eq. (2), with the quote convention (foreign currency per dollar), pdf p. 10; the basis, eqs. (3)–(4), and the round trip for a negative basis, Figure 1, pdf pp. 11–12; the bid–ask no-arbitrage bounds, footnote 4, pdf p. 11; forward points, footnote 6, the Libor basis, eq. (5), and its behaviour before, during and after 2007–2009, Table 1, pdf pp. 12–13; the arbitrage profit with bid and ask quotes, eqs. (11)–(12), pdf p. 21; the leverage-ratio arithmetic (3% of capital at a 10% return on equity needs a 30 basis point basis), pdf p. 27; the risk-weighted capital charge of Table 5 (VaR plus stressed VaR, times the capital ratio, times 12.5 and 3), pdf p. 29; Predictions 1 and 2, pdf pp. 32–33; the quarter-end regressions, eqs. (16)–(17), the T+2 settlement rule, footnote 21, and their results (10 to 22 basis points more at quarter ends after 2007 for one-week contracts and another 30 to 40 after 2015; 4 to 5 and another 8 for one-month contracts), pdf pp. 34–35; the term-spread tests, eq. (18), pdf pp. 35–37.
+
+      Functions. Rates are decimals a year with annual compounding over a horizon $n$ in years, as in eq. (1); the spot and forward rates are foreign currency per dollar. Say so in each doc comment.
+      - `forwardPremium(spot, forward, n)`: eq. (2) in logs and from forward points; `cipForward(spot, yUsd, yFx, n)`: the forward of eq. (1); `basis(...)`: eq. (3) exactly and eq. (4) in logs; `syntheticDollarRate(...)`.
+      - `roundTrip(notional, quotes, n)`: the four legs of Figure 1 (borrow dollars, sell them spot, invest the foreign currency, buy dollars forward) with each cash flow at dates 0 and $n$, and the profit, for either sign of the basis; with bid and ask quotes, eqs. (11)–(12) and the bounds of footnote 4.
+      - `balanceSheetCost(...)`: the basis a bank needs before it trades, from the leverage ratio and the required return on equity (pdf p. 27), and the risk-weighted charge of pdf p. 29; `netArbitrageProfit(...)`: the profit net of that cost, a quantity per dollar of notional a year.
+      - `crossesQuarterEnd(tradeDate, tenor)`: whether a contract traded on a date, settled T+2 and running one week, one month or three months spans a quarter end (footnote 21; use business days and state the holiday shortcut in a code comment).
+      - `simulateBasisPanel(seed, params)`: a seeded daily panel of one-week, one-month and three-month bases for several currencies from 2000 to 2016, with a currency mean in each regime (before 2007, 2007–2009, after 2010) of the sign and size Table 1 reports, and planted quarter-end jumps for contracts that cross a quarter end after 2007 and larger ones after 2015, of the size of the results above (name every planted value); `quarterEndRegression(panel, tenor)`: eq. (16) or (17) by `ols` with currency fixed effects and standard errors clustered by date (state the choice), and `termSpreadRegression(...)`: eq. (18).
+      Reuse `ols` and the RNG helpers; do not copy them. Name every shortcut's limit in a code comment (for example that the panel ignores weekends' effect on accruals and that the planted effects are not estimates).
+
+      Notation. Add rows to the Part XVI table of §3 (create it after the Part XV table if no parallel library task has added it yet; rebase before you finish and keep every row), each with the clash it avoids and the paper's symbol: the rates $y^\$_{t,t+n}$ and $y_{t,t+n}$ (§3's log yield $y^{(n)}_t$: say how the annually compounded rate relates to it), the basis $x_{t,t+n}$ (the predictor $x_t$), the forward premium $\rho_{t,t+n}$ (the Campbell–Shiller $\rho$), the spot and forward rates $S_t$, $F_{t,t+n}$ and their logs $s_t$, $f_{t,t+n}$ (the forward price $F_t$ of Part III, a factor $f_t$, Chapter 37's $s_t$), forward points, the horizon $n$ in years (Part XI's maturity $n$: say the unit), the leverage ratio and the required return on equity, and the quarter-end indicators. The curriculum writes the basis as $y^\$ - (y - \tfrac1n(f - s))$; eq. (4) is the same once $\rho = \tfrac1n(f - s)$: say so. Keep the KaTeX macro check in `npm test` green.
+
+      Tests against reference values, each stated in the test: `cipForward` makes `basis` zero to 1e-14; the log basis of eq. (4) is within 1e-6 of the exact basis of eq. (3) for rates under 5% and a three-month horizon; `roundTrip` has zero net cash flow at date 0, a date-$n$ profit equal to notional times $(1 + y + x)^n - (1 + y)^n$ in the right currency for a negative basis, and the mirror trade for a positive one; with bid and ask quotes the profit is never larger than at mid; `balanceSheetCost` gives 30 basis points at a 3% leverage ratio and a 10% return on equity (pdf p. 27); `crossesQuarterEnd` is right on hand-checked dates around three quarter ends; on `simulateBasisPanel`, `quarterEndRegression` recovers each planted coefficient within three standard errors and finds no quarter-end effect before 2007 at the 5% level more than about 5% of the time over 200 seeds. Pin the values the chapter will use: one round trip's cash flows on default quotes, the net profit at three balance-sheet costs, and the estimated coefficients on the default seed. Out of scope: chapters, widgets, real FX or interbank data, the international-imbalance model of pdf pp. 32–33 beyond Prediction 2's sign, and edits to files other than those named.
+
+      Where jobs run: unit tests on closed forms and a seeded panel, seconds, on the MacBook (keep the 200-seed check under 30 seconds). Nothing reads CRSP, option or tick data; nothing goes to the cluster or the CEMFI PC.
+    acceptance:
+      - 'Every exported function has a test against a reference value, and `npm test` passes, including the KaTeX macro check.'
+      - '`npm run build` passes (`astro check` reports 0 errors).'
+      - 'The outcome sets the seeded quarter-end estimates beside Du, Tepper & Verdelhan''s results (pdf pp. 34–35), marked as theirs, and lists every planted value of the panel.'
+      - '`docs/STYLE_GUIDE.md` §3 Part XVI table has rows for the new symbols, and the outcome lists each with the clash it avoids.'
+      - '`git status --short` shows only `src/lib/finance/cip.ts`, its test, `docs/STYLE_GUIDE.md` and this task''s outcome file.'
+    verify: |-
+      npm ci
+      npm test
+      npm run build
+      git status --short
+  - ref: chapter-58
+    title: 'Chapter 58: Intermediary asset pricing'
+    milestone: M-18
+    after: [lib-intermediary-model, lib-intermediary-factors]
+    why: >-
+      SC-7 and M-18. The chapter opens Part XVI. It prices assets with the marginal value of wealth of financial
+      intermediaries rather than households: in He & Krishnamurthy's economy risk premia rise steeply once
+      intermediaries' capital is scarce, and in the data the broker-dealer leverage factor and the primary-dealer
+      capital ratio factor price the cross-section. This chapter follows the pattern of the Part I to Part XV chapters.
+    scope: |-
+      Write chapter 58 of `docs/CURRICULUM.md`, "Intermediary asset pricing", as `src/content/chapters/58-intermediary-asset-pricing.mdx`, with its widget and an `SMLPlot` preset. Read first: the chapter's entry in `docs/CURRICULUM.md`, all of `docs/STYLE_GUIDE.md` (with the Part XVI table of §3), `docs/DATA.md` (the three rows the data task added), the finished chapters `src/content/chapters/07-mean-variance-and-the-capm.mdx`, `src/content/chapters/17-cross-sectional-regressions-and-fama-macbeth.mdx`, `src/content/chapters/26-gmm-for-asset-pricing-models.mdx` and `src/content/chapters/37-internal-and-external-habits.mdx`, and the code named below: `src/lib/finance/intermediaryModel.ts` and `src/lib/finance/intermediaryFactors.ts` (from the library tasks), `src/components/plots/SMLPlot.tsx` and `src/components/plots/capmSample.ts`. If chapter 57, "Agency, benchmarking and indexing", is merged, read its Recap & next up, which leads into this chapter. Check each file name with `ls src/content/chapters/` before you link it.
+
+      Reading. Open `/Users/jesusvillotamiranda/GitHub/empirical-finance-lbs/source/papers/HeKrishnamurthy2013.pdf` (working paper; cite the 2013 *American Economic Review* article), `/Users/jesusvillotamiranda/GitHub/empirical-finance-lbs/source/papers/AdrianEtulaMuir2014.pdf` (staff report; cite the 2014 *Journal of Finance* article) and `/Users/jesusvillotamiranda/GitHub/empirical-finance-lbs/source/papers/HeKellyManela2018.pdf` (working paper; cite the 2017 *Journal of Financial Economics* article) and name the pdf page for any fact you take from them; the libraries' doc comments list the pages. Cite readings in the short form. Explain ideas in your own words; never copy text, figures or tables, and never copy from the LBS outline. State no fact or number as taken from a reading you have not opened. A number in the prose that comes from our data or simulations is read from library output, never from a paper; the papers' estimates are named as theirs.
+
+      Data. `ff25-size-bm-monthly`, `ff3-monthly`, `gsw-svensson-parameters`, `fred-broker-dealer-quarterly`, `hkm-capital-quarterly` and `hkm-capital-monthly`, loaded through the existing series hook (`useSeriesData`); write no new loading code. Say once in the prose that the capital ratio comes from He, Kelly & Manela's posted series, used for non-commercial teaching, and that today's Financial Accounts differ from the vintage Adrian, Etula & Muir used.
+
+      Chapter:
+      - Frontmatter: `part: 16`, `chapter: 58`, `difficulty: 3`, `prerequisites: [17, 26]`, a one-sentence `summary`. Link chapters 7, 17, 26 and 37, and chapter 57 if it is merged (otherwise name it by title). Every sentence about another chapter must be true of the merged site. Name later Part XVI chapters only in "Recap & next up", by title.
+      - The six sections in the template order with `section-tag` headings, 1,500–3,000 words of prose, 2–3 `Quiz` questions, with every symbol in quiz strings written as KaTeX math, never as Unicode letters.
+      - Cover the Goals and the Key math of the chapter's curriculum entry, with no step skipped: why a household SDF fails in markets that intermediaries dominate; He & Krishnamurthy's economy (households invest only through intermediaries, the equity constraint $H_t \le m w_t$, the specialist as the marginal investor) and why the premium is flat when capital is plentiful and rises steeply once the constraint binds, with the approximation $\gamma(\alpha^I)^2\sigma_R^2$ as the intuition; the cut-off share and Table 3's region averages through the library; an SDF linear in an intermediary factor and the two-pass test of chapter 17; Adrian, Etula & Muir's leverage factor and He, Kelly & Manela's capital ratio factor, how each is built, and why their signs disagree (pro-cyclical book leverage of broker-dealers against counter-cyclical market leverage of their holding companies, HKM pdf p. 6); the test results on the 25 portfolios and on Treasury portfolios beside the papers' (each named as theirs), with the $R^2$ interval of chapter 28 and why a non-traded factor's price of risk looks large (AEM pdf p. 20). He, Kelly & Manela test seven asset classes; say that only equities and Treasuries are tested here and why (the other test portfolios include licensed data). Write the curriculum's symbols in those of §3 and report each replacement (the curriculum's $m_{t+1} = a - b\,\Delta\log\text{Lev}_{t+1}$ against §3's $M_{t+1}$). Never send the reader to "the curriculum" or "the style guide"; say in the prose what the reader needs.
+      - Every number in the prose is read from library output on a named seed or sample, never typed from memory. Add `tests/chapter58-numbers.test.ts` that recomputes each one, as `tests/chapter55-numbers.test.ts` does, and list each number with its test in the outcome.
+
+      Widgets (in `src/components/plots/`), computing only through the two libraries:
+      - `IntermediaryModel`: the He–Krishnamurthy economy. Views by `Segmented`: "Premium" (the risk premium and the Sharpe ratio against the capital share $w/P$, with the cut-off marked and the approximation drawn dashed) and "Shock" (a seeded path after a loss to intermediary equity: the capital share, the premium and the constrained region over time). Controls: a slider for the size of the equity loss, a slider for the multiplier $m$ (re-solving the model; keep it fast enough, or precompute a grid in the library and say so), `Button`s to play (respecting `prefers-reduced-motion`) and draw a new seed. The readout names the capital share, whether the constraint binds, the premium and the Sharpe ratio, one quantity per row.
+      - `SMLPlot` preset: add an optional prop (for example a capital-ratio beta mode) that plots average excess returns of the 25 portfolios against their betas on the capital ratio factor, with the fitted line from `intermediaryFactors.ts`. Its default must leave chapters 7 and 17 exactly as they are; run their screenshots and click-through too.
+      Both follow style guide §5: shared frames and controls, `client:visible`, colour by CSS variable (do not let colour be the only cue between the constrained and unconstrained regions), `aria-label`, keyboard use, 360px layout (break wide display math so it fits a 375px phone, and keep each readout line short enough not to wrap at 360px), `prefers-reduced-motion`. In `options={[...]}` strings, double every backslash. Use plain `<details>`, not `<Details>` (issue #83). If you animate with `useTweened`, guard against issue #120 as chapter 50's `BayesUpdater` does. Readout rows name what they count. The click-through script drives controls in order and clicks disabled buttons (issue #166): keep every control mounted and enabled in every view, and order them so it reaches all of them, as chapter 50's outcome describes.
+
+      Out of scope: other chapters (link back, do not edit them), edits to `docs/CURRICULUM.md` (report mismatches in the outcome), changes to shared code other than the `SMLPlot` preset. A symbol the chapter needs that §3 lacks goes into the Part XVI table of `docs/STYLE_GUIDE.md` §3 in this PR, with the clash it avoids (rebase first and keep every row); where the curriculum's Key math and §3 disagree, follow §3 and report the mismatch. If a library defect blocks you, report it in the outcome and stop with `Goal-Blocked` rather than patch the library. Use the colour tokens in `src/styles/theme.css` and the macros in `src/lib/katexMacros.ts`.
+
+      Where jobs run: build, tests, screenshots and click-through run on the MacBook on committed aggregate series and seeded simulations; nothing reads CRSP, option or tick data.
+    acceptance:
+      - '`npm test` and `npm run build` pass; `astro check` reports 0 errors, 0 warnings.'
+      - '`npm run screenshots -- 58-intermediary-asset-pricing` passes in both themes at desktop and phone size, and you inspected the images; the same for `07-mean-variance-and-the-capm` and `17-cross-sectional-regressions-and-fama-macbeth`, which show `SMLPlot` unchanged.'
+      - '`npm run clickthrough -- 58-intermediary-asset-pricing` passes and reports every widget of the chapter; the click-through of chapters 7 and 17 still passes.'
+      - 'The six `section-tag` headings are in template order.'
+      - 'No hex colour in the chapter or its widgets.'
+      - '`IntermediaryModel`, the `SMLPlot` preset and the prose numbers compute through `intermediaryModel.ts` and `intermediaryFactors.ts`, and every simulation is seeded through `src/lib/math/rng.ts`.'
+      - 'The outcome holds a voice review (one line of the chapter for each rule of `docs/STYLE_GUIDE.md` §1) and a table of every number in the prose with its test.'
+      - 'The prose is 1,500–3,000 words (give the command).'
+      - '`git ls-files | grep -ciE ''\.pdf$|^source/''` prints 0 (exit 1 is accepted under DEC-002).'
+    verify: |-
+      npm ci
+      npm test
+      npm run build
+      npm run screenshots -- 58-intermediary-asset-pricing
+      npm run screenshots -- 07-mean-variance-and-the-capm
+      npm run screenshots -- 17-cross-sectional-regressions-and-fama-macbeth
+      npm run clickthrough -- 58-intermediary-asset-pricing
+      npm run clickthrough -- 07-mean-variance-and-the-capm
+      npm run clickthrough -- 17-cross-sectional-regressions-and-fama-macbeth
+      grep -n 'section-tag' src/content/chapters/58-intermediary-asset-pricing.mdx
+      git diff --name-only origin/main -- 'src/components/plots/*.tsx' src/content/chapters/58-intermediary-asset-pricing.mdx | xargs grep -nE '#[0-9a-fA-F]{3,8}\b' || echo "no hex colours"
+      git ls-files | grep -ciE '\.pdf$|^source/'
+
+      The last command prints 0 and exits 1; that is accepted under DEC-002 when the printed count is exactly 0.
+  - ref: chapter-59
+    title: 'Chapter 59: Slow-moving capital and liquidity spirals'
+    milestone: M-18
+    after: [lib-liquidity]
+    why: >-
+      SC-7 and M-18. The chapter explains why prices recover slowly after supply shocks when capital moves slowly, and
+      how margins tie a speculator's funding to market liquidity so that a small loss can tip the market into an
+      illiquid equilibrium and feed a spiral. This chapter follows the pattern of the Part I to Part XV chapters.
+    scope: |-
+      Write chapter 59 of `docs/CURRICULUM.md`, "Slow-moving capital and liquidity spirals", as `src/content/chapters/59-slow-moving-capital-and-liquidity-spirals.mdx`, with its widgets. Read first: the chapter's entry in `docs/CURRICULUM.md`, all of `docs/STYLE_GUIDE.md` (with the Part XVI table of §3), the finished chapters `src/content/chapters/07-mean-variance-and-the-capm.mdx` and `src/content/chapters/05-persistence-ar1-and-var.mdx`, and the code named below: `src/lib/finance/liquiditySpirals.ts` and `src/lib/finance/slowCapital.ts` (from the library task). If chapter 58 is merged, read it. Check each file name with `ls src/content/chapters/` before you link it.
+
+      Reading. Open `/Users/jesusvillotamiranda/GitHub/empirical-finance-lbs/source/papers/BrunnermeierPedersen2009.pdf` (working paper; cite the 2009 *Review of Financial Studies* article) and `/Users/jesusvillotamiranda/GitHub/empirical-finance-lbs/source/papers/Duffie2010.pdf` (the published *Journal of Finance* article) and name the pdf page for any fact you take from them; the library's doc comments list the pages. Duffie's motivating examples (index deletions, limit-order books, catastrophe insurance, pdf pp. 2–5) and the CDS-basis episode (pdf pp. 9–10) are his evidence: describe them in your own words, name them as his, and reproduce no figure. Cite readings in the short form. Explain ideas in your own words; never copy text, figures or tables, and never copy from the LBS outline. State no fact or number as taken from a reading you have not opened. A number in the prose that comes from our simulations is read from library output, never from a paper.
+
+      Data. Seeded and closed-form results from the two libraries only; write no loading code.
+
+      Chapter:
+      - Frontmatter: `part: 16`, `chapter: 59`, `difficulty: 3`, `prerequisites: [7]`, a one-sentence `summary`. Link chapters 5 and 7, and chapter 58 if it is merged (otherwise name it by title). Every sentence about another chapter must be true of the merged site. Name chapter 60 only in "Recap & next up", by title.
+      - The six sections in the template order with `section-tag` headings, 1,500–3,000 words of prose, 2–3 `Quiz` questions, with every symbol in quiz strings written as KaTeX math, never as Unicode letters.
+      - Cover the Goals and the Key math of the chapter's curriculum entry, with no step skipped: the funding constraint $x^+m^+ + x^-m^- \le W$ and what a margin is; value-at-risk margins, informed and uninformed, and why margins that rise with price moves destabilise; the customers' supply and the speculators' demand inside the margin budget; two stable equilibria and the jump to the illiquid one (the numerical example through the library); the margin spiral and the loss spiral as the terms of $\partial p_1/\partial\eta_1$ and as loops of a geometric series; slow-moving capital: a supply shock absorbed first by the few investors present ($1 - q + q/k$ of them), the price drop, the recovery as inattentive capital returns, the overshoot, and the gap's decay rate $\kappa$ against the arrival rate $1/k$, linked to the half-life of chapter 5. Write the curriculum's symbols in those of §3 and report each replacement. Never send the reader to "the curriculum" or "the style guide"; say in the prose what the reader needs.
+      - Every number in the prose is read from library output on a named seed or input, never typed from memory. Add `tests/chapter59-numbers.test.ts` that recomputes each one, as `tests/chapter55-numbers.test.ts` does, and list each number with its test in the outcome.
+
+      Widgets (in `src/components/plots/`), computing only through the two libraries:
+      - `LiquiditySpiral`: the speculators' demand inside the margin "star" and the customers' supply in the price–quantity plane, with every equilibrium marked stable or unstable; sliders for the speculators' wealth shock $\eta_1$, the margin sensitivity $\theta$ and the fundamental shock $\Delta v_1$, a `Segmented` for informed or uninformed financiers, and a `Button` that steps the spiral one loop at a time (respecting `prefers-reduced-motion`). The readout names the equilibrium price, the illiquidity $|\Lambda_1|$, the margin, the speculators' position and, at an illiquid equilibrium, the direct, margin and loss parts of $\partial p_1/\partial\eta_1$, one quantity per row.
+      - `SlowCapital`: the price path after a surprise supply shock for a chosen inattention period $k$ (slider) and share of inattentive investors $q$ (slider), with the steady state marked and the fitted $e^{-\kappa t}$ envelope dashed, and a `Segmented` to compare two values of $k$ on one plot. The readout names the available mass, the date-1 drop, the overshoot, $\kappa$ and the half-life, one quantity per row.
+      Both follow style guide §5: shared frames and controls, `client:visible`, colour by CSS variable (do not let colour be the only cue between stable and unstable equilibria or between the two paths), `aria-label`, keyboard use, 360px layout (break wide display math so it fits a 375px phone, and keep each readout line short enough not to wrap at 360px), `prefers-reduced-motion`. In `options={[...]}` strings, double every backslash. Use plain `<details>`, not `<Details>` (issue #83). If you animate with `useTweened`, guard against issue #120 as chapter 50's `BayesUpdater` does. Readout rows name what they count. The click-through script drives controls in order and clicks disabled buttons (issue #166): keep every control mounted and enabled in every view, and order them so it reaches all of them.
+
+      Out of scope: other chapters (link back, do not edit them), edits to `docs/CURRICULUM.md` (report mismatches in the outcome), changes to shared code. A symbol the chapter needs that §3 lacks goes into the Part XVI table of `docs/STYLE_GUIDE.md` §3 in this PR, with the clash it avoids (rebase first and keep every row); where the curriculum's Key math and §3 disagree, follow §3 and report the mismatch. If a library defect blocks you, report it in the outcome and stop with `Goal-Blocked` rather than patch the library. Use the colour tokens in `src/styles/theme.css` and the macros in `src/lib/katexMacros.ts`.
+
+      Where jobs run: build, tests, screenshots and click-through run on the MacBook on closed forms and seeded simulations; nothing reads CRSP, option or tick data.
+    acceptance:
+      - '`npm test` and `npm run build` pass; `astro check` reports 0 errors, 0 warnings.'
+      - '`npm run screenshots -- 59-slow-moving-capital-and-liquidity-spirals` passes in both themes at desktop and phone size, and you inspected the images.'
+      - '`npm run clickthrough -- 59-slow-moving-capital-and-liquidity-spirals` passes and reports every widget of the chapter.'
+      - 'The six `section-tag` headings are in template order.'
+      - 'No hex colour in the chapter or its widgets.'
+      - '`LiquiditySpiral`, `SlowCapital` and the prose numbers compute through `liquiditySpirals.ts` and `slowCapital.ts`.'
+      - 'The outcome holds a voice review (one line of the chapter for each rule of `docs/STYLE_GUIDE.md` §1) and a table of every number in the prose with its test.'
+      - 'The prose is 1,500–3,000 words (give the command).'
+      - '`git ls-files | grep -ciE ''\.pdf$|^source/''` prints 0 (exit 1 is accepted under DEC-002).'
+    verify: |-
+      npm ci
+      npm test
+      npm run build
+      npm run screenshots -- 59-slow-moving-capital-and-liquidity-spirals
+      npm run clickthrough -- 59-slow-moving-capital-and-liquidity-spirals
+      grep -n 'section-tag' src/content/chapters/59-slow-moving-capital-and-liquidity-spirals.mdx
+      git diff --name-only origin/main -- 'src/components/plots/*.tsx' src/content/chapters/59-slow-moving-capital-and-liquidity-spirals.mdx | xargs grep -nE '#[0-9a-fA-F]{3,8}\b' || echo "no hex colours"
+      git ls-files | grep -ciE '\.pdf$|^source/'
+
+      The last command prints 0 and exits 1; that is accepted under DEC-002 when the printed count is exactly 0.
+  - ref: chapter-60
+    title: 'Chapter 60: CIP violations and capital regulation'
+    milestone: M-18
+    after: [lib-cip]
+    why: >-
+      SC-7 and M-18. The chapter measures deviations from covered interest parity, explains why they persist after
+      2008 and spike at quarter ends through the balance-sheet cost of arbitrage, and closes Part XVI. This chapter
+      follows the pattern of the Part I to Part XV chapters.
+    scope: |-
+      Write chapter 60 of `docs/CURRICULUM.md`, "CIP violations and capital regulation", as `src/content/chapters/60-cip-violations-and-capital-regulation.mdx`, with its widget. Read first: the chapter's entry and the entry of chapter 61 in `docs/CURRICULUM.md`, all of `docs/STYLE_GUIDE.md` (with the Part XVI table of §3), the finished chapter `src/content/chapters/40-yields-forwards-and-bond-returns.mdx` and, if merged, chapters 58 and 59, and the code named below: `src/lib/finance/cip.ts` (from the library task) and `src/lib/finance/bonds.ts`. Check each file name with `ls src/content/chapters/` before you link it.
+
+      Reading. Open `/Users/jesusvillotamiranda/GitHub/empirical-finance-lbs/source/papers/DuTepperVerdelhan2018.pdf` (working paper; cite the 2018 *Journal of Finance* article) and name the pdf page for any fact you take from it; the library's doc comments list the pages. Cite readings in the short form. Explain ideas in your own words; never copy text, figures or tables, and never copy from the LBS outline. State no fact or number as taken from a reading you have not opened. A number in the prose that comes from our simulations is read from library output, never from a paper; Du, Tepper & Verdelhan's estimates are named as theirs.
+
+      Data. Seeded simulations from `cip.ts` only. FX spot, forward and interbank rates are licensed and not supplied; say so once in the prose. Write no loading code.
+
+      Chapter:
+      - Frontmatter: `part: 16`, `chapter: 60`, `difficulty: 3`, `prerequisites: [40, 59]`, a one-sentence `summary`. Link chapter 40, and chapters 58 and 59 if they are merged (otherwise name them by title). Every sentence about another chapter must be true of the merged site.
+      - The six sections in the template order with `section-tag` headings, 1,500–3,000 words of prose, 2–3 `Quiz` questions, with every symbol in quiz strings written as KaTeX math, never as Unicode letters.
+      - Cover the Goals and the Key math of the chapter's curriculum entry, with no step skipped: covered interest parity as a no-arbitrage condition and the quote convention; the forward premium and the cross-currency basis, exact and in logs (the curriculum's form equals eq. (4) once $\rho = \tfrac1n(f - s)$); the round trip and its cash flows for a negative basis; why the textbook Libor basis was near zero before 2007 and not after (Table 1, as theirs); the balance-sheet cost of the trade (the leverage-ratio arithmetic of pdf p. 27, the risk-weighted charge of pdf p. 29) and the profit net of it; why contracts that cross a quarter end carry a larger basis, and the quarter-end regression on the seeded panel beside the paper's results, as theirs; the link to chapter 59's limits to arbitrage. Write the curriculum's symbols in those of §3 and report each replacement. Never send the reader to "the curriculum" or "the style guide"; say in the prose what the reader needs.
+      - "Recap & next up" ends Part XVI: a short bridge that recaps what chapters 58–60 showed (each sentence true of the merged site) and one sentence that leads to Part XVII, naming chapter 61, "Demand systems", by title only.
+      - Every number in the prose is read from library output on a named seed or input, never typed from memory. Add `tests/chapter60-numbers.test.ts` that recomputes each one, as `tests/chapter55-numbers.test.ts` does, and list each number with its test in the outcome.
+
+      Widget (in `src/components/plots/`), computing only through `cip.ts`:
+      - `CIPArbitrage`: the round trip through the spot and forward markets as four labelled cash-flow arrows at dates 0 and $n$, in dollars and in the foreign currency, with the profit per dollar of notional; sliders for the dollar rate, the foreign rate, the basis and the balance-sheet cost (as a leverage ratio times a required return on equity), a `Segmented` for the tenor (one week, one month, three months) and a `Select` for a trade date near a quarter end, which says whether the contract crosses it. The readout names the forward premium, the basis, the gross profit, the balance-sheet cost and the net profit, one quantity per row, and says whether a bank would trade.
+      It follows style guide §5: shared frames and controls, `client:visible`, colour by CSS variable (do not let colour be the only cue between inflows and outflows), `aria-label`, keyboard use, 360px layout (break wide display math so it fits a 375px phone, and keep each readout line short enough not to wrap at 360px), `prefers-reduced-motion`. In `options={[...]}` strings, double every backslash. Use plain `<details>`, not `<Details>` (issue #83). If you animate with `useTweened`, guard against issue #120 as chapter 50's `BayesUpdater` does. Readout rows name what they count. The click-through script drives controls in order and clicks disabled buttons (issue #166): keep every control mounted and enabled, and order them so it reaches all of them.
+
+      Out of scope: other chapters (link back, do not edit them), edits to `docs/CURRICULUM.md` (report mismatches in the outcome), changes to shared code. A symbol the chapter needs that §3 lacks goes into the Part XVI table of `docs/STYLE_GUIDE.md` §3 in this PR, with the clash it avoids (rebase first and keep every row); where the curriculum's Key math and §3 disagree, follow §3 and report the mismatch. If a library defect blocks you, report it in the outcome and stop with `Goal-Blocked` rather than patch the library. Use the colour tokens in `src/styles/theme.css` and the macros in `src/lib/katexMacros.ts`.
+
+      Where jobs run: build, tests, screenshots and click-through run on the MacBook on seeded simulations; nothing reads CRSP, option or tick data.
+    acceptance:
+      - '`npm test` and `npm run build` pass; `astro check` reports 0 errors, 0 warnings.'
+      - '`npm run screenshots -- 60-cip-violations-and-capital-regulation` passes in both themes at desktop and phone size, and you inspected the images.'
+      - '`npm run clickthrough -- 60-cip-violations-and-capital-regulation` passes and reports every widget of the chapter.'
+      - 'The six `section-tag` headings are in template order.'
+      - 'No hex colour in the chapter or its widget.'
+      - '`CIPArbitrage` and the prose numbers compute through `cip.ts`, and the panel is seeded through `src/lib/math/rng.ts`.'
+      - 'The outcome holds a voice review (one line of the chapter for each rule of `docs/STYLE_GUIDE.md` §1) and a table of every number in the prose with its test.'
+      - 'The prose is 1,500–3,000 words (give the command).'
+      - '`git ls-files | grep -ciE ''\.pdf$|^source/''` prints 0 (exit 1 is accepted under DEC-002).'
+    verify: |-
+      npm ci
+      npm test
+      npm run build
+      npm run screenshots -- 60-cip-violations-and-capital-regulation
+      npm run clickthrough -- 60-cip-violations-and-capital-regulation
+      grep -n 'section-tag' src/content/chapters/60-cip-violations-and-capital-regulation.mdx
+      git diff --name-only origin/main -- 'src/components/plots/*.tsx' src/content/chapters/60-cip-violations-and-capital-regulation.mdx | xargs grep -nE '#[0-9a-fA-F]{3,8}\b' || echo "no hex colours"
+      git ls-files | grep -ciE '\.pdf$|^source/'
+
+      The last command prints 0 and exits 1; that is accepted under DEC-002 when the printed count is exactly 0.
+  - ref: part-16-signoff
+    title: Orchestrator reads Part XVI and signs it off
+    milestone: M-18
+    kind: gate
+    after: [chapter-58, chapter-59, chapter-60]
+    why: >-
+      SC-7 and M-18. The orchestrator judges how Part XVI reads before Part XVII builds on it. No owner approval is
+      needed (owner decision, 2026-10-23, and the goal rule that plan tasks create no owner approval gates).
+    scope: |-
+      A read-through of chapters 58 to 60 (intermediary asset pricing, slow-moving capital and liquidity spirals, and CIP violations and capital regulation) on merged `main`, delivered as a report in this task's outcome. The worker changes no chapter, widget, library or doc; the only file in the PR is this task's outcome file under `goals/course-site/tasks/`.
+
+      1. Run the Verify commands and paste their tails in the outcome.
+      2. Read each chapter in the browser (`npm run dev`, then `http://localhost:4321/empirical-finance-lbs/`) in both themes at desktop and 360px width, and use every widget control.
+      3. Judge four things and write one short section on each: does the voice work for a reader who starts from zero, at the Part's ●●● level (`docs/STYLE_GUIDE.md` §1); does each widget teach what its caption says; do the chapters reuse the shared widgets and libraries without forking them (the He–Krishnamurthy economy only in `intermediaryModel.ts`; two-pass tests through `crossSection.ts`; one `SMLPlot` component whose chapter 7 and 17 views are unchanged; regressions through `ols.ts`; no duplicate loading code) and share the Part XVI rows of §3 (report any symbol used two ways, such as $m$, $\eta$, $\Lambda$, $W$, $x$, $y$, $\theta$, $\rho$, $q$, $S$ or $\kappa$); does Part XVI read in one voice, follow from Part XV and lead to Part XVII, with every sentence about another chapter true of the merged site. Chapters were written in parallel and may name another Part XVI chapter by title where it was not merged yet: list each such place, since it should now be a link. List any sentence that sends the reader to "the curriculum" or "the style guide", and any readout row whose label does not name what it counts.
+      4. End with `## Sign-off`: either "Part XVI reads well" or a numbered list of changes, each naming the chapter, the file and the fix.
+
+      The orchestrator reads the report and the chapters. It signs off by merging this PR. Each listed change becomes a new M-18 task routed to claude opus high, and the orchestrator merges this PR only after those changes are merged.
+
+      Where jobs run: build, screenshots and click-through on the MacBook; nothing reads CRSP, option or tick data.
+    acceptance:
+      - '`npm test` and `npm run build` pass on merged `main`; `astro check` reports 0 errors, 0 warnings.'
+      - '`npm run screenshots` and `npm run clickthrough` pass for `58-intermediary-asset-pricing`, `59-slow-moving-capital-and-liquidity-spirals`, `60-cip-violations-and-capital-regulation`, `07-mean-variance-and-the-capm` and `17-cross-sectional-regressions-and-fama-macbeth`.'
+      - 'The outcome holds the four judgements, the list of plain-text chapter names that should be links, and a `## Sign-off` section with "Part XVI reads well" or a numbered list of changes.'
+      - '`git diff --name-only origin/main` lists only this task''s outcome file.'
+    verify: |-
+      npm ci
+      npm test
+      npm run build
+      npm run screenshots -- 58-intermediary-asset-pricing
+      npm run screenshots -- 59-slow-moving-capital-and-liquidity-spirals
+      npm run screenshots -- 60-cip-violations-and-capital-regulation
+      npm run screenshots -- 07-mean-variance-and-the-capm
+      npm run screenshots -- 17-cross-sectional-regressions-and-fama-macbeth
+      npm run clickthrough -- 58-intermediary-asset-pricing
+      npm run clickthrough -- 59-slow-moving-capital-and-liquidity-spirals
+      npm run clickthrough -- 60-cip-violations-and-capital-regulation
+      npm run clickthrough -- 07-mean-variance-and-the-capm
+      npm run clickthrough -- 17-cross-sectional-regressions-and-fama-macbeth
+      git diff --name-only origin/main
+link:
+  - {id: TASK-045, after: [chapter-58]}
