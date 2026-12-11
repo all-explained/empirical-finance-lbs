@@ -3,7 +3,7 @@ id: TASK-149
 title: Orchestrator reads Part XI and signs it off
 milestone: M-13
 state: approved
-depends_on: [TASK-146, TASK-147, TASK-148]
+depends_on: [TASK-146, TASK-147, TASK-148, TASK-168, TASK-169, TASK-170, TASK-171]
 delivery: pr
 kind: gate
 ---
