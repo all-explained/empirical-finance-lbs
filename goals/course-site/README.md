@@ -235,6 +235,7 @@ flowchart TD
     TASK_148["TASK-148 Chapter 42: Level, slope, curvature and bond risk premia"]
     TASK_149["TASK-149 Orchestrator reads Part XI and signs it off"]
     TASK_168["TASK-168 Part XI fix: link the next chapter in chapters 40, 41 and 42"]
+    TASK_169["TASK-169 Part XI fix: style guide k and tp rows"]
   end
   subgraph M_14["M-14 · Part XII: Term structure models"]
     TASK_040["TASK-040 Plan: decompose M-14"]
