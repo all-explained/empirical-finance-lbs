@@ -13,11 +13,13 @@ import { Quiz } from '../../components/ui/Quiz';
 
 <Callout type="note" title="What you need from Chapters 38 and 50">
 [Chapter 38](/empirical-finance-lbs/chapters/38-long-run-risk/) priced a persistent state $\Signal{x_t}$ of expected
-consumption growth with Epstein–Zin preferences. Bayes' rule for a mean is the subject of Chapter 50, *Bayes updating and
-priors*. This chapter states each updating step it uses, so it does not rely on Chapter 50.
+consumption growth with Epstein–Zin preferences.
+[Chapter 50](/empirical-finance-lbs/chapters/50-bayes-updating-and-priors/) updated a belief about a mean with Bayes'
+rule: precisions add, and the posterior mean is a weighted average. Here the same rule learns a regression, one
+quarter at a time.
 </Callout>
 
-## <span class="section-tag">Hook</span> An investor who did not know the economy
+## <span class="section-tag">Hook</span> What you could not know in 1952
 
 Picture yourself in 1952. All you know about consumption comes from 1930 to 1946: the Depression and the war.
 Trained on those years, your beliefs say that real consumption per person grows 0.71% a quarter, with shocks of
@@ -245,7 +247,7 @@ years, which the burn-in drops, differ: from 1952 the summed surprise reaches +2
 
 Anticipated utility ignores the fact that today's estimate will change. Suppose instead the investor prices it. Take
 i.i.d. growth $\Delta c_{t+1} = \mu_c + \sigma_c\varepsilon_{t+1}$ with known $\sigma_c$ and the posterior
-$\mu_c \sim N(\hat\mu_{c,t}, \tau_t^2)$. This derivation is ours; Adam & Nagel make the qualitative point (pdf p. 30).
+$\mu_c \sim N(\hat\mu_{c,t}, \tau_t^2)$ of Chapter 50. This derivation is ours; Adam & Nagel make the qualitative point (pdf p. 30).
 
 <details>
 <summary>The priced-learning premium, step by step</summary>
