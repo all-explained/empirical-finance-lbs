@@ -1,6 +1,10 @@
 import { useEffect, useState } from 'react';
 import { loadSeries, type Series } from '../../lib/data/series';
 import {
+  bayesianPredictiveRegression, INVESTOR_SAMPLES, monthlyMarket, realTimeInvestors,
+  type BayesianRun, type MonthlyMarket, type RealTimeInvestors,
+} from '../../lib/finance/bayesPortfolio';
+import {
   certaintyEquivalentGain, clarkWest, cumulativeSquaredErrorDifference, expandingForecasts, goyalWelchPredictors,
   oosR2, type GoyalWelchPredictorName, type GoyalWelchPredictors,
 } from '../../lib/finance/outOfSample';
@@ -117,7 +121,16 @@ export function race(run: Run, firstYear: number, frequency: Frequency): Race {
 }
 
 const runCache = new Map<string, Run>();
+const seriesCache = new Map<Frequency, Promise<Series<'goyal-welch-annual' | 'goyal-welch-monthly'>>>();
 const dataCache = new Map<Frequency, Promise<GoyalWelchPredictors>>();
+
+/** The one load of each Goyal–Welch file, shared by Chapter 13's race and Chapter 51's investors. */
+function goyalWelchSeries(frequency: Frequency): Promise<Series<'goyal-welch-annual' | 'goyal-welch-monthly'>> {
+  if (!seriesCache.has(frequency)) {
+    seriesCache.set(frequency, frequency === 'annual' ? loadSeries('goyal-welch-annual') : loadSeries('goyal-welch-monthly'));
+  }
+  return seriesCache.get(frequency)!;
+}
 const runKey = (frequency: Frequency, r: Restrictions, key: string) => `${frequency}|${r.slope}|${r.floor}|${key}`;
 
 /**
@@ -134,10 +147,7 @@ export function useRuns(frequency: Frequency, restrictions: Restrictions) {
     let cancelled = false;
     let timer = 0;
     const r = { slope, floor };
-    if (!dataCache.has(frequency)) {
-      dataCache.set(frequency, loadSeries(frequency === 'annual' ? 'goyal-welch-annual' : 'goyal-welch-monthly')
-        .then(predictorsFromSeries));
-    }
+    if (!dataCache.has(frequency)) dataCache.set(frequency, goyalWelchSeries(frequency).then(predictorsFromSeries));
     setState({ id, runs: null, done: 0, failed: false });
     dataCache.get(frequency)!.then((data) => {
       const step = (i: number) => {
@@ -161,4 +171,77 @@ export function useRuns(frequency: Frequency, restrictions: Restrictions) {
     };
   }, [frequency, slope, floor]);
   return state;
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// Chapter 51: the monthly market of bayesPortfolio.ts and the Bayesian investor in real time.
+
+let marketCache: Promise<MonthlyMarket> | null = null;
+const monthlyMarketData = () => (marketCache ??= goyalWelchSeries('monthly')
+  .then((series) => monthlyMarket(series as Series<'goyal-welch-monthly'>)));
+
+/** The monthly log excess returns, T-bill returns and predictors of goyal-welch-monthly (monthlyMarket). */
+export function useMonthlyMarket() {
+  const [state, setState] = useState<{ market: MonthlyMarket | null; failed: boolean }>({ market: null, failed: false });
+  useEffect(() => {
+    let cancelled = false;
+    monthlyMarketData().then((market) => !cancelled && setState({ market, failed: false }), () => !cancelled && setState({ market: null, failed: true }));
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+  return state;
+}
+
+export type InvestorSample = keyof typeof INVESTOR_SAMPLES;
+/** Relative risk aversion of the investors: γ = 4, the first column of Table 1 of Johannes, Korteweg & Polson (2014). */
+export const INVESTOR_GAMMA = 4;
+
+let bayesCache: BayesianRun | null = null;
+const investorCache = new Map<InvestorSample, RealTimeInvestors>();
+
+/** JKP's CV model on the dividend yield, with the training prior of 1927–1929: the run behind every investor below. */
+export const bayesianRun = (market: MonthlyMarket): BayesianRun => (bayesCache ??= bayesianPredictiveRegression({ kind: 'training' }, market));
+
+/** The three real-time investors of realTimeInvestors over one sample, at INVESTOR_GAMMA and one month. */
+export function sampleInvestors(run: BayesianRun, sample: InvestorSample): RealTimeInvestors {
+  if (!investorCache.has(sample)) investorCache.set(sample, realTimeInvestors(run, INVESTOR_GAMMA, { sample }));
+  return investorCache.get(sample)!;
+}
+
+/**
+ * The Bayesian (CV) and plug-in (CV-OLS) forecasts of a run, scored against the Bayesian mean without predictability
+ * (CV-CM) by Chapter 13's race over one sample. The run has the shape of Run, so it races as it is.
+ */
+export function bayesianRaces(run: BayesianRun, sample: InvestorSample): { bayesian: Race; plugIn: Race } {
+  const { end } = INVESTOR_SAMPLES[sample];
+  const last = end === undefined ? run.dates.length : run.dates.indexOf(end) + 1;
+  const cut: Run = {
+    dates: run.dates.slice(0, last), actual: run.actual.slice(0, last), forecast: run.forecast.slice(0, last),
+    benchmark: run.benchmark.slice(0, last), variance: run.variance.slice(0, last),
+  };
+  const first = Number(INVESTOR_SAMPLES[sample].start.slice(0, 4));
+  return { bayesian: race(cut, first, 'monthly'), plugIn: race({ ...cut, forecast: run.ols.slice(0, last) }, first, 'monthly') };
+}
+
+/**
+ * The run and one sample's investors, computed one step per task so the page can paint its waiting message first:
+ * the run takes about half a second and the three investors about a second. Both are cached for the page's life.
+ */
+export function useBayesianInvestors(sample: InvestorSample) {
+  const { market, failed } = useMonthlyMarket();
+  const [, setComputed] = useState(0);
+  useEffect(() => {
+    if (!market || investorCache.has(sample)) return;
+    let timer = window.setTimeout(() => {
+      const run = bayesianRun(market);
+      timer = window.setTimeout(() => {
+        sampleInvestors(run, sample);
+        setComputed((n) => n + 1);
+      }, 0);
+    }, 0);
+    return () => window.clearTimeout(timer);
+  }, [market, sample]);
+  const investors = investorCache.get(sample) ?? null;
+  return { run: investors ? bayesCache : null, investors, failed };
 }
