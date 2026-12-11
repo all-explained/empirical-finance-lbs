@@ -32,10 +32,10 @@ active managers lack skill. Berk & van Binsbergen (2015, working paper pdf p. 3)
 If Chapter 55 is right, that test cannot work. Net alpha is zero for a skilled manager too. So here is the question
 of this chapter: if competition hides skill in net returns, how do you see it at all?
 
-Berk & van Binsbergen answer with a dollar measure. On their sample of almost 6,000 actively managed equity funds, the average fund
-adds about \$140,000 a month in year-2000 dollars (their Table 3, pdf p. 18). Mutual fund returns and sizes come from
-the CRSP Mutual Fund Database, which is licensed, and this site does not have it. So every number of ours below comes
-from Berk & Green's economy, run on a fixed seed, and every number from the paper is named as theirs.
+Berk & van Binsbergen answer with a dollar measure. On their sample of almost 6,000 actively managed equity funds,
+the average fund adds about \$140,000 a month in year-2000 dollars (their Table 3, pdf p. 18). Mutual fund returns and
+sizes come from the CRSP Mutual Fund Database, which is licensed, and this site does not have it. So every number of
+ours below comes from Berk & Green's economy, run on a fixed seed, and every number from the paper is named as theirs.
 
 ## <span class="section-tag">Intuition</span> A return is not a value
 
@@ -44,8 +44,8 @@ the other \$1,000 million. Both charge a fee of 1% a year, and before fees both 
 year on average. So investors in either fund expect to earn exactly the benchmark: net alpha zero, as in Chapter 55.
 
 By any return measure the two managers are identical. But the larger one earns that rate on twenty times as many
-dollars. To know how much each manager produces, you count dollars. Berk & van Binsbergen give an example of the same kind:
-1% a year on \$10 billion is worth more than 10% a year on \$1 million (pdf p. 3).
+dollars. To know how much each manager produces, you count dollars. Berk & van Binsbergen give an example of the
+same kind: 1% a year on \$10 billion is worth more than 10% a year on \$1 million (pdf p. 3).
 
 The widget runs the two funds for 10 years. The top panel shows the large fund's value added each month as thin bars,
 and the running mean of each fund's value added. The bottom panel shows each fund's gross and net alpha.
@@ -93,10 +93,10 @@ $$
 $$
 
 The **net alpha** $\alpha^n_i$ is what investors earn over their next best choice. Chapter 55 showed that
-competition among investors sets it to zero for every fund, skilled or not. So it measures how competitive the supply
-of money is, not the manager's skill (pdf p. 6). The **gross alpha** $\alpha^g_i$ adds the fee back. That is closer,
-but it is still a rate. A rate of return cannot rank investments of different sizes, just as an internal rate of
-return cannot replace a net present value (pdf p. 7).
+competition among investors sets its expected value to zero for every fund, skilled or not. So it measures how
+competitive the supply of money is, not the manager's skill (pdf p. 6). The **gross alpha** $\alpha^g_i$ adds the
+fee back. That is closer, but it is still a rate. A rate of return cannot rank investments of different sizes, just
+as an internal rate of return cannot replace a net present value (pdf p. 7).
 
 ### Value added
 
@@ -137,11 +137,11 @@ month: the ex-post mean. Funds that close early after bad luck count fully in th
 Our seeded panel has 2,000 funds over 35 years. Of these, 1,952 live the 12 months a benchmark needs. In \$ millions a
 month, $\bar S_{\mathrm{ew}} = 0.0087$ (standard error 0.0031, $t = 2.83$), about \$8,700 a month, and
 $\bar S_{\mathrm{tw}} = 0.0571$ (standard error 0.0025). The time-weighted fee income is 0.0550, close to
-$\bar S_{\mathrm{tw}}$: in Berk & Green's economy expected value added is fee income, as shown below. The equally weighted mean is far lower because short-lived funds closed
-after bad months. For the same reason 47.3% of the funds have $\hat S_i < 0$, although every manager's expected value
-added is positive: here a negative estimate is only bad luck. The same split shows up in net alpha. It is zero for
-every fund at every date, yet the equally weighted mean is −0.233% a month ($t = -15.9$), while the time-weighted one
-is +0.003% a month ($t = 0.68$).
+$\bar S_{\mathrm{tw}}$: in Berk & Green's economy expected value added is fee income, as shown below. The equally
+weighted mean is far lower because short-lived funds closed after bad months. For the same reason 47.3% of the funds
+have $\hat S_i < 0$, although every manager's expected value added is positive: here a negative estimate is only bad
+luck. The same split shows up in net alpha. Its expected value is zero for every fund at every date, yet the equally
+weighted mean is −0.233% a month ($t = -15.9$), while the time-weighted one is +0.003% a month ($t = 0.68$).
 
 Berk & van Binsbergen's Table 3 (pdf p. 18) gives, in year-2000 \$ millions a month over 5,974 funds, a mean of 0.14
 (standard error 0.03, $t = 4.57$), a time-weighted mean of 0.27 (standard error 0.05) and 57.01% of funds below zero.
@@ -301,8 +301,8 @@ as skilled as before.</p>
 
 ## <span class="section-tag">Recap & next up</span> What to remember
 
-- Net alpha $\alpha^n_i$ measures what investors earn, and competition sets it to zero; gross alpha $\alpha^g_i$ is a
-  rate, not a value.
+- Net alpha $\alpha^n_i$ measures what investors earn, and competition sets its expectation to zero; gross alpha
+  $\alpha^g_i$ is a rate, not a value.
 - Value added $V_{i,t} = q_{i,t-1}(R^g_{i,t} - R^B_{i,t})$ is fees plus investors' share, in dollars; skill is its
   expectation $S_i$. The ex-post mean $\bar S_{\mathrm{tw}}$ sits above the ex-ante mean $\bar S_{\mathrm{ew}}$
   because short-lived funds were unlucky.
