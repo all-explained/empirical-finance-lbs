@@ -128,7 +128,11 @@ function TermPremiumChart({ series }: { series?: readonly TermPremiumSeries[] })
   const t = active && date !== null && active.dates.includes(date) ? active.dates.indexOf(date) : last;
   const error = active ? active.observed[t][j] - yields[t] : 0;
 
-  const { range, ticks } = axisRange([...yields, ...riskNeutral, ...premia], BASE_RANGE);
+  const fitted = axisRange([...yields, ...riskNeutral, ...premia], BASE_RANGE);
+  const { ticks } = fitted;
+  // Real yields start at their peak in the top-left corner, where the axis label sits: give the label a band of its
+  // own, one tick step high.
+  const range: [number, number] = active ? [fitted.range[0], fitted.range[1] + ticks[1] - ticks[0]] : fitted.range;
   const x0 = times[0];
   const x1 = times[last];
   const xTicks = active ? niceTicks(x0, x1, 5).filter((v) => v >= x0 && v <= x1) : [0, 10, 20, 30, 40, 50];

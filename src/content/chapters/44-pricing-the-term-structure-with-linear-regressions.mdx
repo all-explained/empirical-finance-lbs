@@ -231,31 +231,33 @@ The step 2 widget shows $B_{n-1}$ in its readout.
 
 The recursions turn the estimates into fitted yields, $y^{(n)}_t = -(\hat A_n + \hat B_n'x_t)/n$. The model was fitted
 to returns, never to yields, so the yields are a test. The **yield pricing error** is the observed minus the fitted
-yield. On the paper's sample, in basis points, next to theirs (Table 2, Panel A, pdf p. 55, which reports percent):
+yield. On the paper's sample, in basis points, ours next to theirs (Table 2, Panel A, pdf p. 55, which reports
+percent):
 
-| Maturity | Ours: mean | Ours: s.d. | Theirs: mean | Theirs: s.d. |
-|---|---|---|---|---|
-| 1 year | −0.06 | 0.46 | −0.1 | 0.4 |
-| 2 years | −0.05 | 0.52 | 0.0 | 0.6 |
-| 3 years | −0.10 | 0.48 | −0.1 | 0.6 |
-| 5 years | −0.25 | 0.44 | −0.3 | 0.4 |
-| 7 years | −0.26 | 0.45 | −0.3 | 0.4 |
-| 10 years | −0.34 | 0.77 | −0.4 | 0.8 |
+| Maturity | Mean, ours / theirs | S.d., ours / theirs |
+|---|---|---|
+| 1 year | −0.06 / −0.1 | 0.46 / 0.4 |
+| 2 years | −0.05 / 0.0 | 0.52 / 0.6 |
+| 3 years | −0.10 / −0.1 | 0.48 / 0.6 |
+| 5 years | −0.25 / −0.3 | 0.44 / 0.4 |
+| 7 years | −0.26 / −0.3 | 0.45 / 0.4 |
+| 10 years | −0.34 / −0.4 | 0.77 / 0.8 |
 
 Less than a basis point on average, and the largest 10-year error in any month is 3.1 basis points.
 
 ### Prices of risk against the paper
 
-Our estimates on the paper's sample, next to theirs (Table 3, pdf p. 55). We have no standard errors for
+Our estimates on the paper's sample, next to theirs (Table 3, pdf p. 55): for each component, its entry of
+$\hat\Lambda_0$ and its own entry on the diagonal of $\hat\Lambda_1$. We have no standard errors for
 $\hat\Lambda_0$ and $\hat\Lambda_1$: the library does not compute the paper's formula for them.
 
-| Component | $\hat\Lambda_0$: ours | theirs | $(\hat\Lambda_1)_{kk}$: ours | theirs |
-|---|---|---|---|---|
-| 1 | −0.019 | −0.019 | −0.003 | −0.003 |
-| 2 | −0.012 | 0.013 | −0.005 | −0.011 |
-| 3 | −0.030 | −0.030 | −0.097 | −0.093 |
-| 4 | −0.040 | 0.042 | −0.053 | −0.058 |
-| 5 | 0.013 | 0.005 | −0.333 | −0.324 |
+| PC | $\hat\Lambda_0$, ours / theirs | Diagonal of $\hat\Lambda_1$, ours / theirs |
+|---|---|---|
+| 1 | −0.019 / −0.019 | −0.003 / −0.003 |
+| 2 | −0.012 / 0.013 | −0.005 / −0.011 |
+| 3 | −0.030 / −0.030 | −0.097 / −0.093 |
+| 4 | −0.040 / 0.042 | −0.053 / −0.058 |
+| 5 | 0.013 / 0.005 | −0.333 / −0.324 |
 
 As [Chapter 6](/empirical-finance-lbs/chapters/06-principal-components/) warns, a component's sign means nothing
 by itself. Our second and fourth components point the other way, which flips the sign of their rows and columns.
