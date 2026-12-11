@@ -10,22 +10,29 @@
   zero basis at `cipForward` to 1e-14; the round trip's cash flows against closed forms; the 30 basis points of
   pdf p. 27; three rows of Table 5 (pdf p. 67); hand-checked dates around three quarter ends; the dummy-variable panel
   regression to 1e-9; the planted coefficients within three standard errors; and the size of the pre-2007 test over
-  200 seeds. `npm ci` then `npm test`: 123 files and 1,583 tests passed, `tests/notation.test.ts` included. The CIP
+  200 seeds. `npm ci` then `npm test` after merging `origin/main` (`5d9ba31`): 129 files and 1,689 tests passed,
+  `tests/notation.test.ts` included. The CIP
   test file runs in about 6 s, and the 200-seed check in about 5 s.
 - [x] `npm run build` passes (`astro check` reports 0 errors). Evidence: exit 0, and `astro check` prints
-  "Result (343 files): 0 errors, 0 warnings".
+  "Result (356 files): 0 errors, 0 warnings" after the merge.
 - [x] The outcome sets the seeded quarter-end estimates beside Du, Tepper & Verdelhan's results (pdf pp. 34–35),
   marked as theirs, and lists every planted value of the panel. Evidence: the sections "Quarter-end estimates beside
   the paper's" and "Planted values" below.
 - [x] `docs/STYLE_GUIDE.md` §3 Part XVI table has rows for the new symbols, and the outcome lists each with the clash
   it avoids. Evidence: a new table "Part XVI: intermediaries and frictions (Chapters 58–60)" after the Part XV table,
-  with 12 rows. No parallel task had added a Part XVI table when this branch was rebased on `origin/main` (`e6edc0a`).
-  See "New symbols" below. A temporary test rendered all 113 formulas of the new section with KaTeX and the site's
-  macros (`throwOnError`), and none failed. That test is not committed.
+  with 12 rows for Chapter 60. TASK-204, TASK-205 and TASK-206 added Chapter 58 and 59 rows to the same table on
+  `main`; merging `origin/main` (`5d9ba31`) made one table, with the three introductions in chapter order, the Chapter
+  58 and 59 rows, then the Chapter 60 rows. No symbol has two rows, so no row was dropped. Four notes were updated so
+  each row names the others' symbols: the basis $x_{t,t+n}$ row names Chapter 59's position $x_t$; the $S_t$ row
+  says Chapter 59 writes Duffie's price $S_t$ as $P_t$; Chapter 59's $P_t$ row adds Chapter 60's spot rate to the
+  readings of a dated $S_t$; the $\mathit{LR}$ and $\mathit{CR}$ rows name Chapter 58's $\mathit{Lev}_t$ and
+  $\eta_t$. See "New symbols" below. A temporary test rendered all 470 formulas of the merged section with KaTeX and
+  the site's macros (`throwOnError`), and none failed. That test is not committed.
 - [x] `git status --short` shows only `src/lib/finance/cip.ts`, its test, `docs/STYLE_GUIDE.md` and this file.
   Evidence: before the code commits it printed `M docs/STYLE_GUIDE.md`, `M src/lib/finance/cip.test.ts` and
   `M src/lib/finance/cip.ts` (the two new files had been added to the index in the first commit). This file came in
-  the last commit. After the commits it prints nothing.
+  the last commit. After the commits it prints nothing. The merge of `origin/main` brings other tasks' files, which
+  were already on `main`; this branch's own changes are still only these four files.
 
 ## Quarter-end estimates beside the paper's
 
@@ -166,8 +173,8 @@ points), `TENOR_YEARS`, `DEFAULT_PANEL_PARAMS` and `DEFAULT_PANEL_SEED`. It reus
 **Where jobs ran.** Everything on the MacBook: `npm ci`, `npm test`, `npm run build` and the seeded panel, seconds
 each. Nothing reads CRSP, option or tick data; nothing went to the cluster or the CEMFI PC.
 
-**Verified revision.** The Verify commands passed on the PR head after this file was committed; the library code is
-as of commit `1678aee`.
+**Verified revision.** The Verify commands passed on the PR head after the merge of `origin/main` (`5d9ba31`); the
+library code is as of commit `1678aee`.
 
 **Proposed follow-ups.**
 
