@@ -791,7 +791,7 @@ Each chapter entry lists:
   intermediary capital falls.
 - **Widgets:** `IntermediaryModel`: intermediary equity hit by a seeded shock, and the risk premium it implies.
   `SMLPlot` preset with a capital-ratio beta.
-- **Data:** `ff25-size-bm-monthly`, `ff3-monthly`, simulated (seeded).
+- **Data:** `ff25-size-bm-monthly`, `ff3-monthly`, `fred-broker-dealer-quarterly`, `hkm-capital-quarterly`, `hkm-capital-monthly`, simulated (seeded).
 - **Readings:** He & Krishnamurthy (2013); Adrian, Etula & Muir (2014); He, Kelly & Manela (2018).
 - **Prereqs:** 17, 26.
 
@@ -1036,6 +1036,6 @@ simulated (seeded) data or the nearest listed dataset.
 | Long-term growth forecasts | I/B/E/S (licensed) | 63 |
 | Mutual fund returns and assets | CRSP Mutual Fund Database (licensed) | 56 |
 | Russell 1000/2000 membership | FTSE Russell (licensed) | 57 |
-| Broker-dealer leverage; primary dealer capital ratio | Fed Financial Accounts; Asaf Manela's website | 58 |
+| Broker-dealer leverage; primary dealer capital ratio (built: `fred-broker-dealer-quarterly`, `hkm-capital-quarterly`, `hkm-capital-monthly`) | Fed Financial Accounts; Asaf Manela's website | 58 |
 | FX spot and forward rates; interbank rates | Bloomberg or Refinitiv (licensed) | 60 |
 | 13F institutional holdings | SEC EDGAR or Thomson Reuters (licensed) | 61, 64 |

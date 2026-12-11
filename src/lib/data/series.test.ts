@@ -52,6 +52,13 @@ const references: Record<SeriesId, readonly (readonly [string, string, number])[
   'fred-macro-monthly': [['1967-03-01', 'INDPRO', 34.6292], ['2000-01-01', 'CPIAUCSL', 169.3], ['2025-09-01', 'CFNAI', -0.31]],
   // Transcribed 2026-11-20: fred-debt-gdp-annual.csv lines 2, 63 and 88, column B.
   'fred-debt-gdp-annual': [['1939-01-01', 'FYPUGDA188S', 44.30793], ['2000-01-01', 'FYPUGDA188S', 33.26325], ['2025-01-01', 'FYPUGDA188S', 97.75093]],
+  // Transcribed 2026-12-12: fred-broker-dealer-quarterly.csv lines 91/B, 254/C and 325/B.
+  'fred-broker-dealer-quarterly': [['1968-01-01', 'BOGZ1FL664090005Q', 13602], ['2008-10-01', 'BOGZ1FL664190005Q', 3904098], ['2026-07-01', 'BOGZ1FL664090005Q', 7037220]],
+  // Transcribed 2026-12-12: He_Kelly_Manela_Factors_quarterly.csv lines 2/B, 155/C and 196/B;
+  // He_Kelly_Manela_Factors_And_Test_Assets.csv line 2, column G (aem_leverage_factor).
+  'hkm-capital-quarterly': [['1970-01-01', 'intermediary_capital_ratio', 0.0756], ['2008-04-01', 'intermediary_capital_risk_factor', -0.1274], ['1970-01-01', 'aem_leverage_factor', 0.0926]],
+  // Transcribed 2026-12-12: He_Kelly_Manela_Factors_monthly.csv lines 2/B, 467/C and 588/B.
+  'hkm-capital-monthly': [['1970-01-01', 'intermediary_capital_ratio', 0.0691], ['2008-10-01', 'intermediary_capital_risk_factor', -0.2066], ['2018-11-01', 'intermediary_capital_ratio', 0.07064463992284029]],
 };
 
 describe('fred-treasury-monthly: null months', () => {

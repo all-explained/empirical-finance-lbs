@@ -1,6 +1,6 @@
 # Public data
 
-These twenty-three datasets are small teaching extracts of public source files. They keep source units.
+These twenty-six datasets are small teaching extracts of public source files. They keep source units.
 Public access does not imply an open licence. The site's code and content licences do not cover third-party data.
 
 1. Install Node dependencies: `npm ci`.
@@ -10,7 +10,7 @@ Public access does not imply an open licence. The site's code and content licenc
 5. Check the results: `npm test && npm run build`.
 
 The script also needs `curl`, included with macOS. It runs from the repository root.
-Raw files stay in the ignored `data-raw/` directory. A normal run reuses this cache and rewrites all twenty-three outputs.
+Raw files stay in the ignored `data-raw/` directory. A normal run reuses this cache and rewrites all twenty-six outputs.
 A fresh checkout downloads all sources without API keys. A failed download exits with an error.
 Remove its raw cache file, or use `--refresh`, to try a source again.
 The script validates all datasets and their sizes before replacing any JSON file.
@@ -24,6 +24,7 @@ The French 30-industry extract was retrieved on 2026-11-01.
 The annual consumption extract was retrieved on 2026-11-02.
 The macro and debt extracts (`fred-macro-monthly`, `fred-debt-gdp-annual`) were retrieved on 2026-11-20.
 The SPF extract (`spf-rates-quarterly`) was retrieved on 2026-12-11.
+The broker-dealer and He–Kelly–Manela extracts (`fred-broker-dealer-quarterly`, `hkm-capital-quarterly`, `hkm-capital-monthly`) were retrieved on 2026-12-12.
 Dates identify observation periods, not publication dates. Historical values can change after a source revision.
 The source links provide the files or their download pages. Terms links give the available source notices.
 
@@ -52,8 +53,12 @@ The source links provide the files or their download pages. Terms links give the
 | `osap-ls-monthly` | [OSAP October 2025 data](https://www.openassetpricing.com/data/), [PredictorLSretWide.csv](https://drive.google.com/file/d/10sOryk_ddjkXagaajTKUk1nwJs2ZLRiI/view) | Public academic download; no explicit data redistribution licence located on the data page or signal browser. Small derived teaching extract under the goal assumption below; cite OSAP. | Chen and Zimmermann (2022), *Open Source Cross-Sectional Asset Pricing*. | 1963-01–2024-12; 165 clear predictors; percent/month |
 | `osap-signals` | [October 2025 SignalDoc.csv](https://drive.google.com/file/d/1rdi0jTPSA6xtn6TpQAMT5WyEczQ1gK59/view), [signal browser](https://openassetpricing.com/SignalDoc-Browser.html) | Same OSAP terms and limited-extract assumption. Journal names retain OSAP abbreviations. | Chen and Zimmermann (2022). | 165 signal records; publication and original sample years |
 | `spf-rates-quarterly` | [SPF individual-forecast workbook (`SPFmicrodata.xlsx`)](https://www.philadelphiafed.org/-/media/FRBP/Assets/Surveys-And-Data/survey-of-professional-forecasters/historical-data/SPFmicrodata.xlsx), [Individual Forecasts page](https://www.philadelphiafed.org/surveys-and-data/real-time-data-research/individual-forecasts), [documentation PDF](https://www.philadelphiafed.org/-/media/FRBP/Assets/Surveys-And-Data/survey-of-professional-forecasters/spf-documentation.pdf) | Public download, no credentials. The Bank's [Online Terms of Use](https://www.philadelphiafed.org/about-us/privacy-notice) say some content may be copyrighted and that permission to use copyrighted material must come from the owner; the SPF pages state no redistribution ban, no licence and no required citation. Small derived teaching extract under the assumption below. Forecaster IDs follow the Bank's [caveats](https://www.philadelphiafed.org/-/media/FRBP/Assets/Surveys-And-Data/survey-of-professional-forecasters/spf-caveats.pdf). | Federal Reserve Bank of Philadelphia, Survey of Professional Forecasters, individual forecasts (`TBILL`, `TBOND`); Croushore (1993). | 1981-Q3–2026-Q4 (`TBILL`), 1992-Q1–2026-Q4 (`TBOND`) |
+| `fred-broker-dealer-quarterly` | [FRED public CSV](https://fred.stlouisfed.org/graph/fredgraph.csv?id=BOGZ1FL664090005Q,BOGZ1FL664190005Q) | Board Financial Accounts data; public domain unless indicated; cite the Board and FRED. [Board terms](https://www.federalreserve.gov/disclaimer.htm), [FRED terms](https://fred.stlouisfed.org/legal/). | Board of Governors of the Federal Reserve System, Financial Accounts of the United States (Z.1), table L.130; retrieved from FRED, Federal Reserve Bank of St. Louis. | 1968-Q1–2026-Q3 |
+| `hkm-capital-quarterly` | [`He_Kelly_Manela_Factors.zip`](https://asafmanela.github.io/papers/hkm/intermediarycapitalrisk/He_Kelly_Manela_Factors.zip), from the [Data page](https://asafmanela.github.io/data/) of Asaf Manela's website | The zip's `readme.txt` says: "The data and code in this zip file may be used for non-commercial purposes free of charge. It is provided as is, without any guarantee of correctness." It asks users to cite the paper. The readme forbids no redistribution. The site's code and content licences do not cover this file. | He, Z., B. Kelly, and A. Manela (2017), Intermediary Asset Pricing: New Evidence from Many Asset Classes, *Journal of Financial Economics* 126, 1–35. | 1970-Q1–2018-Q3 (`aem_leverage_factor`: 1970-Q1–2012-Q4) |
+| `hkm-capital-monthly` | Same zip as `hkm-capital-quarterly` | Same terms as `hkm-capital-quarterly`. | Same as `hkm-capital-quarterly`. | 1970-01–2018-11 |
 
 The French, Shiller, Goyal, OSAP and SPF sources have no explicit redistribution licence located during this task.
+Manela's He–Kelly–Manela files carry a non-commercial licence (quoted in the table), not an open one; keep that wording with any reuse.
 These limited teaching extracts follow the goal's assumption that small derived public academic datasets may be included.
 They do not grant broader reuse rights. Preserve source attribution and notices when using them.
 
@@ -68,6 +73,7 @@ Full paper citations:
 - Lettau, M., and S. Ludvigson (2001). “Consumption, aggregate wealth, and expected stock returns.” *Journal of Finance* 56, 815–849.
 - Croushore, D. (1993). “Introducing: The Survey of Professional Forecasters.” *Federal Reserve Bank of Philadelphia Business Review*, November/December, 3–15.
 - Gürkaynak, R. S., B. Sack, and J. H. Wright (2007). “The U.S. Treasury yield curve: 1961 to the present.” *Journal of Monetary Economics* 54, 2291–2304.
+- He, Z., B. Kelly, and A. Manela (2017). “Intermediary asset pricing: New evidence from many asset classes.” *Journal of Financial Economics* 126, 1–35.
 
 ## File contract and transformations
 
@@ -165,6 +171,26 @@ No gaps are filled, no returns are calculated, and no source units are converted
     Table 2.1 line, replaces it.
   - FRED sends these series as a ZIP with one CSV per aggregation type (`quarterly.csv` and
     `quarterly,_end_of_period.csv`). The script joins the CSVs by observation date.
+- Broker-dealer balance sheet (`fred-broker-dealer-quarterly`): the Board's Financial Accounts (Z.1) series
+  `BOGZ1FL664090005Q` (security brokers and dealers, total financial assets) and `BOGZ1FL664190005Q` (total
+  liabilities), **millions** of USD, end of quarter, not seasonally adjusted, as published. Both are table L.130
+  today; Adrian, Etula and Muir (2014) cite it as L.129. FRED titles checked on 2026-12-12: "Security Brokers and
+  Dealers; Total Financial Assets, Level" and "Security Brokers and Dealers; Total Liabilities, Level". Dates are the
+  first day of the quarter. Rows start in 1968-Q1, the sample start of Adrian, Etula and Muir (pdf p. 12); they
+  define leverage as assets over assets minus liabilities (eq. 4, pdf p. 10), which the library computes, not this
+  script. The file holds the vintage retrieved on the date above; Z.1 revises past quarters.
+- He–Kelly–Manela capital ratio and factor (`hkm-capital-quarterly`, `hkm-capital-monthly`): from the zip
+  `He_Kelly_Manela_Factors.zip`, the columns `intermediary_capital_ratio` (a ratio: market equity over market
+  equity plus book assets minus book equity of the primary dealers' holding companies, end of period; eq. 6, pdf p. 15
+  of He, Kelly and Manela) and `intermediary_capital_risk_factor` (the AR(1) innovation over the lagged ratio, a
+  growth rate per quarter or per month) of `He_Kelly_Manela_Factors_quarterly.csv` and `_monthly.csv`, as published.
+  Dates are the first day of the quarter or month (`yyyyq` 20182 is 2018-04-01; `yyyymm` 201811 is 2018-11-01).
+  The quarterly file also has `aem_leverage_factor`, the Adrian–Etula–Muir factor from its authors (HKM pdf p. 56),
+  taken from `He_Kelly_Manela_Factors_And_Test_Assets.csv`. It is a growth rate per quarter, null after 2012-Q4.
+  No test-asset return column is kept, because some come from licensed sources. The readme says that the series
+  after 2012-Q4 come from Bloomberg and differ slightly from the original CRSP–Compustat and Datastream data, that the
+  last quarter is preliminary and often changes, and that the extension keeps the paper's AR(1) coefficients.
+  The zip's files are dated 2019, and the samples end in 2018-Q3 (quarterly) and 2018-11 (monthly).
 - Macro monthly: industrial production (`INDPRO`), the consumer price index for all urban consumers (`CPIAUCSL`)
   and the Chicago Fed National Activity Index (`CFNAI`). Keep months with all three fields, from 1967-03,
   when CFNAI starts, to 2026-09. Latest months of `INDPRO` and `CPIAUCSL` without a `CFNAI` value are dropped.

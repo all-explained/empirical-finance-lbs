@@ -711,6 +711,78 @@ def spf(refresh: bool) -> dict:
     }
 
 
+HKM_URL = (
+    "https://asafmanela.github.io/papers/hkm/intermediarycapitalrisk/"
+    "He_Kelly_Manela_Factors.zip"
+)
+HKM_CITATION = (
+    "He, Zhiguo, Bryan Kelly, and Asaf Manela, Intermediary Asset Pricing: New Evidence "
+    "from Many Asset Classes, Journal of Financial Economics, 2017, Vol 126, Issue 1, pp. 1–35."
+)
+HKM_CAPITAL = ("intermediary_capital_ratio", "intermediary_capital_risk_factor")
+
+
+def hkm_rows(archive: ZipFile, member: str, names: tuple[str, ...], monthly: bool) -> list[list]:
+    """Read `names` from one CSV of the zip; yyyyq or yyyymm becomes the first day of the period."""
+    records = csv.DictReader(StringIO(archive.read(member).decode()))
+    key = "yyyymm" if monthly else "yyyyq"
+    if not records.fieldnames or records.fieldnames[0] != key or not set(names) <= set(records.fieldnames):
+        raise ValueError(f"{member}: layout changed")
+    rows = []
+    for record in records:
+        # The test-asset file writes the quarter as 19701.0000.
+        code = int(float(record[key]))
+        year, period = divmod(code, 100 if monthly else 10)
+        month = period if monthly else 3 * period - 2
+        rows.append([f"{year}-{month:02}-01", *(numeric(record[name]) for name in names)])
+    return rows
+
+
+def hkm(refresh: bool) -> list[dict]:
+    """Capital ratio and factor at both frequencies, plus the authors' AEM factor (quarterly)."""
+    path = download("he-kelly-manela-factors.zip", HKM_URL, refresh)
+    with ZipFile(path) as archive:
+        quarterly = hkm_rows(archive, "He_Kelly_Manela_Factors_quarterly.csv", HKM_CAPITAL, False)
+        monthly = hkm_rows(archive, "He_Kelly_Manela_Factors_monthly.csv", HKM_CAPITAL, True)
+        aem = {
+            row[0]: row[1:]
+            for row in hkm_rows(
+                archive, "He_Kelly_Manela_Factors_And_Test_Assets.csv", ("aem_leverage_factor",), False
+            )
+        }
+    # Reference column: the authors' own AEM factor ends in 2012-Q4.
+    quarterly = [[*row, *aem.get(row[0], [None])] for row in quarterly]
+
+    def capital(per: str) -> list[dict]:
+        return [
+            column(
+                HKM_CAPITAL[0],
+                "ratio",
+                "End-of-period market equity over market equity plus book assets minus book equity, primary-dealer holding companies",
+            ),
+            column(
+                HKM_CAPITAL[1],
+                f"growth rate per {per}",
+                "AR(1) innovation to the capital ratio over the lagged ratio",
+            ),
+        ]
+
+    aem_column = {
+        **column(
+            "aem_leverage_factor",
+            "growth rate per quarter",
+            "Adrian, Etula and Muir broker-dealer leverage factor from its authors; null after 2012-Q4",
+        ),
+        "required": False,
+    }
+    title = "He–Kelly–Manela intermediary capital ratio and factor"
+    source = "Asaf Manela, personal website"
+    return [
+        series("hkm-capital-quarterly", title, source, HKM_URL, HKM_CITATION, "quarterly", [*capital("quarter"), aem_column], quarterly, [path]),
+        series("hkm-capital-monthly", title, source, HKM_URL, HKM_CITATION, "monthly", capital("month"), monthly, [path]),
+    ]
+
+
 def build_all(refresh: bool) -> list[dict]:
     datasets = [
         french(
@@ -977,6 +1049,30 @@ def build_all(refresh: bool) -> list[dict]:
     datasets.append(cay)
     datasets.extend(osap(refresh))
     datasets.append(spf(refresh))
+    broker = fred(
+        "fred-broker-dealer-quarterly",
+        "Security brokers and dealers: total financial assets and total liabilities",
+        ["BOGZ1FL664090005Q", "BOGZ1FL664190005Q"],
+        [
+            column(
+                "BOGZ1FL664090005Q",
+                "millions of USD",
+                "Security brokers and dealers, total financial assets, end of quarter; NSA",
+            ),
+            column(
+                "BOGZ1FL664190005Q",
+                "millions of USD",
+                "Security brokers and dealers, total liabilities, end of quarter; NSA",
+            ),
+        ],
+        "quarterly",
+        refresh,
+        "Board of Governors of the Federal Reserve System, Financial Accounts of the "
+        "United States (Z.1), table L.130, retrieved from FRED, Federal Reserve Bank of St. Louis.",
+    )
+    broker["rows"] = [row for row in broker["rows"] if row[0] >= "1968-01-01"]
+    datasets.append(broker)
+    datasets.extend(hkm(refresh))
     return datasets
 
 
