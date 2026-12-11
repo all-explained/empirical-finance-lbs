@@ -70,6 +70,11 @@ export default function BeliefRevision() {
     setPlaying(true);
   };
   const onSource = (next: Source) => { setPlaying(false); setSource(next); setQuarter(Infinity); };
+  // A new seed always shows a seeded economy, so from our data it switches back to one.
+  const onNewSeed = () => {
+    if (source !== 'seeded') onSource('seeded');
+    setSeed((s) => s + 1);
+  };
 
   const xs = path ? (path.dates ? path.dates.map(decimalYear) : path.dc.map((_, s) => s)) : [0, T - 1];
   const [x0, x1] = [xs[0], xs[xs.length - 1]];
@@ -174,7 +179,7 @@ export default function BeliefRevision() {
             <Button onClick={() => stepTo(t - 1)} disabled={t === 0}>◀ Back</Button>
             <Button onClick={onPlay}>{playing ? '❚❚ Pause' : '▶ Play'}</Button>
             <Button onClick={() => stepTo(t + 1)} disabled={t >= T - 1}>Step ▶</Button>
-            <Button onClick={() => setSeed((s) => s + 1)} disabled={source !== 'seeded'}>New seed</Button>
+            <Button onClick={onNewSeed}>New seed</Button>
           </div>
         </>
       }
@@ -192,7 +197,7 @@ export default function BeliefRevision() {
               <dd>{label}</dd>
               <dt><RichText>{'Mean growth $\\hat\\mu_{c,t}$'}</RichText></dt>
               <dd style={{ color: 'var(--c-model)' }}>{pct(step.mean.mean)} a qtr</dd>
-              <dt><RichText>{'Persistence $\\hat\\phi_{c}$'}</RichText></dt>
+              <dt><RichText>{'Persistence $\\hat\\phi_{c,t}$'}</RichText></dt>
               <dd style={{ color: 'var(--c-model)' }}>{num(step.persistence.mean)}</dd>
               <dt>Latest revision</dt>
               <dd>{Number.isNaN(latestRevision) ? 'none yet' : `${signed(latestRevision * 100, 3)} pts`}</dd>
@@ -206,7 +211,7 @@ export default function BeliefRevision() {
       }
       caption={
         'An investor learns the quarterly AR(1) $\\Delta c_{t+1} = a + \\phi_c\\Delta c_t + \\sigma_\\varepsilon\\varepsilon_{t+1}$ by Bayes\' rule. '
-        + 'Mean growth is $\\mu_c = a/(1 - \\phi_c)$; its posterior mean is the plug-in ratio, and its band the delta method. '
+        + 'Mean growth is $\\mu_c = a/(1 - \\phi_c)$, shown as the ratio of the posterior means with a delta-method band. '
         + `Seeded: ${SEEDED_QUARTERS} quarters from the true AR(1) fitted to our growth of 1952-Q2 to 2009-Q1. `
         + `Data: real consumption per person from fred-cay-quarterly, ${path?.dates ? `${quarterName(path.dates[0])} to ${quarterName(path.dates.at(-1)!)}` : '1952-Q2 on'}; growth beyond the top panel's axis (2020) is drawn at its edge. `
         + 'Historical prior: trained on fred-consumption-annual, 1930 to 1946. Look-ahead and fixed priors: centred on the whole path being learned. '

@@ -119,7 +119,8 @@ $$
 \begin{aligned}
 \nu_ts_t^2 = {} & \nu_{t-1}s_{t-1}^2 \\
 & + \big(\Delta c_t - (1, \Delta c_{t-1})\boldsymbol{b}_{t-1}\big)^2 \\
-& \;\big/ \big(1 + (1, \Delta c_{t-1})V_{t-1}(1, \Delta c_{t-1})'\big).
+& \;\big/ \big[1 + (1, \Delta c_{t-1}) \\
+& \qquad\quad V_{t-1}(1, \Delta c_{t-1})'\big].
 \end{aligned}
 $$
 
@@ -163,8 +164,9 @@ known parameters only the state term is left, a fixed multiple of the growth sur
 
 ### Why a revision moves prices
 
-JLM price with **anticipated utility** (pdf pp. 6 and 39–40): each quarter the investor takes the posterior means as the
-truth forever. Under those beliefs the economy is like Chapter 38's, except that one shock moves both growth and its state
+JLM price with **anticipated utility** (pdf pp. 6 and 39–40): each quarter the investor takes the posterior means
+$\hat a_t$, $\hat\phi_{c,t}$ and $\hat\sigma_\varepsilon^2$ of $a$, $\phi_c$ and $\sigma_\varepsilon^2$ as the truth
+forever. Under those beliefs the economy is like Chapter 38's, except that one shock moves both growth and its state
 $\Signal{x_t} = \mathbb{E}_t[\Delta c_{t+1}] - \hat\mu_{c,t}$, with persistence $\hat\phi_{c,t}$. Guess
 $\Signal{pc_t} = A_0 + A_1\Signal{x_t}$ and repeat Chapter 38's steps: the $\Signal{x_t}$ terms cancel when
 $A_1 = (1 - 1/\psi)/(1 - \rho_c\hat\phi_{c,t})$, and the constant term gives
@@ -210,7 +212,7 @@ controls, −1.76 (2.19) with them.
 ### Anticipated utility and the gap
 
 Under anticipated utility, the only priced shock is next quarter's growth surprise. The log SDF has
-$\SDF{m_{t+1}} - \mathbb{E}_t\SDF{m_{t+1}} = -\lambda_\varepsilon\sigma_\varepsilon\varepsilon_{t+1}$ with
+$\SDF{m_{t+1}} - \mathbb{E}_t\SDF{m_{t+1}} = -\lambda_\varepsilon\hat\sigma_\varepsilon\varepsilon_{t+1}$ with
 $\lambda_\varepsilon = 1/\psi + (1 - \theta_{\text{EZ}})A_1$, and the claim's ex-ante log premium is
 
 $$
@@ -248,14 +250,14 @@ $\mu_c \sim N(\hat\mu_{c,t}, \tau_t^2)$. This derivation is ours; Adam & Nagel m
 <details>
 <summary>The priced-learning premium, step by step</summary>
 
-1. The forecast error $u_{t+1} = \Delta c_{t+1} - \hat\mu_{c,t}$ is $N(0, \sigma_c^2 + \tau_t^2)$ under the
-   investor's beliefs. Bayes' rule moves the mean by the gain $\mathcal{K}_t = \tau_t^2/(\tau_t^2 + \sigma_c^2)$:
-   $\hat\mu_{c,t+1} = \hat\mu_{c,t} + \mathcal{K}_tu_{t+1}$. So $\hat\mu_{c,t}$ is a state with persistence 1 whose
-   shock is $\mathcal{K}_tu_{t+1}$.
+1. The forecast error $\Delta c_{t+1} - \hat\mu_{c,t}$ is $N(0, \sigma_c^2 + \tau_t^2)$ under the investor's
+   beliefs. Bayes' rule moves the mean by the gain $\mathcal{K}_t = \tau_t^2/(\tau_t^2 + \sigma_c^2)$ times that
+   error: $\hat\mu_{c,t+1} = \hat\mu_{c,t} + \mathcal{K}_t(\Delta c_{t+1} - \hat\mu_{c,t})$. So $\hat\mu_{c,t}$ is a
+   state with persistence 1.
 2. Guess $\Signal{pc_t} = A_{0,t} + A_1\hat\mu_{c,t}$. In $\SDF{m_{t+1}} + \Ret{r_{c,t+1}}$ the terms in
    $\hat\mu_{c,t}$ are $\theta_{\text{EZ}}[(1 - 1/\psi) + \rho_cA_1 - A_1]\hat\mu_{c,t}$. They cancel when
    $A_1 = (1 - 1/\psi)/(1 - \rho_c)$.
-3. The return loads on $u_{t+1}$ through growth and through the next ratio:
+3. The return loads on the error through growth and through the next ratio:
    $\beta_{c,\varepsilon} = 1 + \rho_cA_1\mathcal{K}_t$.
 4. $-\SDF{m_{t+1}}$ loads $\theta_{\text{EZ}}/\psi - (\theta_{\text{EZ}} - 1)\beta_{c,\varepsilon}$. Since
    $\theta_{\text{EZ}}(1 - 1/\psi) = 1 - \gamma$ and $(1 - \theta_{\text{EZ}})(1 - 1/\psi) = \gamma - 1/\psi$, this is
