@@ -17,7 +17,8 @@ import { Quiz } from '../../components/ui/Quiz';
   [Chapter 15](/empirical-finance-lbs/chapters/15-expected-returns-from-option-prices/)). For a lognormal
   $X$ it is half the variance of $\log X$ (Backus, Chernov & Zin, 2014, working paper, pdf p. 5).
 - The **entropy bound**: the mean entropy of the SDF one month ahead is at least the mean log excess return of any
-  asset (pdf p. 6). [Chapter 47](/empirical-finance-lbs/chapters/47-entropy-bounds/) derives it and measures it on our data: 0.0088 a month.
+  asset (pdf p. 6). [Chapter 47](/empirical-finance-lbs/chapters/47-entropy-bounds/) derives it and measures it on our data:
+  0.0088 a month for small value stocks since November 1985, when the GSW curve starts (0.0097 over 1926–2026).
 - An $n$-month bond has log price $p^{(n)}_t$ and log yield $y^{(n)}_t = -p^{(n)}_t/n$
   ([Chapter 40](/empirical-finance-lbs/chapters/40-yields-forwards-and-bond-returns/)).
 - The models come from [Chapter 37](/empirical-finance-lbs/chapters/37-internal-and-external-habits/) (habits),
@@ -285,12 +286,19 @@ bound.
 
 To get more, Backus, Chernov & Zin let the jump intensity $\pi_{\mathrm{J},t}$ move as an AR(1) with persistence
 $\phi_{\mathrm{J}} = 0.9934$, under Epstein–Zin preferences with $\psi = 1$. They report entropy above 0.5 with
-$H(60)$ close to zero (pdf p. 24). Our version of their formulas gives entropy 0.8380 and $H(60) = 0.2366$. Two
-gaps explain this. With $\psi = 1$, $\rho_U$ equals $\delta = 0.999$ exactly (pdf p. 13); Table 4's entropy is ours at
-$\rho_U = 0.997$, Table 2's $\delta$. And their $H(60)$ near zero needs a short rate that ignores the jump intensity,
-while with their SDF (pdf p. 23) the short rate falls as the intensity rises, so long yields sit below short ones. On our version, $H(60)$ stays in the band
-only for $\phi_{\mathrm{J}} \le 0.719$, and entropy reaches the bound only from $\phi_{\mathrm{J}} = 0.901$, so no
-persistence passes both.
+$H(60)$ close to zero (pdf p. 24). Our version of their formulas gives entropy 0.8380 and $H(60) = 0.2366$. On our
+version, $H(60)$ stays in the band only for $\phi_{\mathrm{J}} \le 0.719$, and entropy reaches the bound only from
+$\phi_{\mathrm{J}} = 0.901$, so no persistence passes both.
+
+<details>
+<summary>Why our numbers differ from the paper's</summary>
+
+Two gaps explain the difference. With $\psi = 1$, $\rho_U$ equals $\delta = 0.999$ exactly (pdf p. 13); Table 4's
+entropy is ours at $\rho_U = 0.997$, Table 2's $\delta$. And their $H(60)$ near zero needs a short rate that ignores
+the jump intensity, while with their SDF (pdf p. 23) the short rate falls as the intensity rises, so long yields sit
+below short ones.
+
+</details>
 
 ### The presets next to the paper
 
@@ -370,7 +378,8 @@ sample to 1985-11 to 2011-12 and compare the dots at 60 months with the band.</p
 - Power utility fails both tests. Long-run risk and habits pass the bound but miss the band by 4.1 to 25.8 times.
   Campbell–Cochrane passes by ruling out a sloped curve. i.i.d. jumps add entropy with no horizon dependence.
 
-**Next up:** Chapter 49, *Dividend strips and the equity term structure*, prices claims to a single year's
+**Next up:** [Chapter 49](/empirical-finance-lbs/chapters/49-dividend-strips-and-the-equity-term-structure/),
+*Dividend strips and the equity term structure*, prices claims to a single year's
 dividend and asks how equity premia change with the horizon.
 
 ### Further reading
