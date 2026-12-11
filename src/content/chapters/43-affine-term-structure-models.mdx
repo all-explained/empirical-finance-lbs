@@ -1,0 +1,370 @@
+---
+title: "Affine term structure models"
+part: 12
+chapter: 43
+difficulty: 3
+prerequisites: [5, 8, 40]
+summary: "A VAR for a few state variables, a short rate linear in them and prices of risk linear in them price every bond in closed form, and split each yield into expected short rates and a term premium."
+---
+
+import AffineCurve from '../../components/plots/AffineCurve';
+import TermPremium from '../../components/plots/TermPremium';
+import Callout from '../../components/ui/Callout.astro';
+import { Quiz } from '../../components/ui/Quiz';
+
+<Callout type="note" title="What you need from Chapters 5, 8 and 40">
+[Chapter 5](/empirical-finance-lbs/chapters/05-persistence-ar1-and-var/) forecasts a VAR(1) many steps ahead.
+[Chapter 8](/empirical-finance-lbs/chapters/08-euler-equation-and-sdf/) prices any payoff as
+$P_t = \mathbb{E}_t[\SDF{M_{t+1}}X_{t+1}]$. [Chapter 40](/empirical-finance-lbs/chapters/40-yields-forwards-and-bond-returns/)
+defines the log bond price $p^{(n)}_t$, the yield $y^{(n)}_t = -p^{(n)}_t/n$, the excess return
+$\Ret{rx^{(n)}_{t+1}}$ and the ex post term premium.
+</Callout>
+
+## <span class="section-tag">Hook</span> How much of a yield is a forecast?
+
+At the end of September 2026 the 1-year Treasury zero-coupon yield was 4.56% and the 10-year yield 5.28%. Lend
+for ten years instead of one and you earn about 0.7 points a year more. Does the market expect short rates to rise? Or
+do long bonds pay you for a risk?
+
+[Chapter 40](/empirical-finance-lbs/chapters/40-yields-forwards-and-bond-returns/) could split a yield only with
+hindsight, using the short rates that came later.
+[Chapter 41](/empirical-finance-lbs/chapters/41-testing-the-expectations-hypothesis/) found that the split moves
+over time: long yields move the wrong way because the spread holds a risk premium that changes. So we need a
+split that uses only what is known today.
+
+Here is a fact any such split must explain. Over the 479 months from 1985-11 to 2026-09, the average
+`gsw-zero-coupon` curve rose from 3.50% at 1 year to 4.80% at 10 years and 5.26% at 30. Now build a model whose
+short rate has the persistence and volatility of the 1-year yield over those years, and whose investors ask for no
+pay for risk. Its average curve does not rise. It sags: 3.12% at 1 year, 3.06% at 10 and 2.96% at 30. Expected
+short rates alone cannot make the curve slope up. So how much of a 10-year yield is a forecast of short rates,
+and how much is pay for risk?
+
+## <span class="section-tag">Intuition</span> A curve from three pieces
+
+An **affine term structure model** builds every bond price from three pieces:
+
+1. a few **state variables** that move like the VAR of Chapter 5, such as the level of rates and the slope of
+   the curve;
+2. a **short rate**, the one-month yield, that is a linear function of the state;
+3. **prices of risk**, also linear in the state, that say how much investors dislike the shocks that hurt bonds.
+
+Before any formula, here is the idea. A long yield is close to the average short rate that investors expect over
+the bond's life, plus a premium. How persistent the state is decides how far today's short rate reaches along the
+curve. The price of risk decides the premium.
+
+The widget computes the whole curve from these pieces. The solid line is the model's yields. The dashed line is
+the **risk-neutral** curve: the yields investors would set if they asked for no pay for risk, which is the average
+expected short rate. The gap between them is the **term premium**. The rings are the GSW curve of a month you
+choose.
+
+<AffineCurve client:visible />
+
+The widget opens on the one-factor model at its defaults, with the short rate at its mean of 3.12%. The model's
+yields are 3.41% at 1 year, 4.79% at 10 years and 5.36% at 30, close to the average GSW curve, because the
+library fitted the mean and the two prices of risk to it. The dashed curve hardly moves from 3.12%: at the mean,
+investors expect the short rate to stay there. So nearly all of the slope, 1.37 points from 1 to 10 years, is term
+premium. At 10 years the premium is 1.72%.
+
+<p class="try-this"><strong>Try this:</strong> leave the month at 2026-09 and drag the short rate to 4.40%. The
+model gives 4.55% at 1 year, 5.24% at 10 and 5.52% at 30, against GSW's 4.56%, 5.28% and 5.66%. One number, the
+state, moves the whole curve close to the data. The 10-year term premium falls to 1.43%.</p>
+
+<p class="try-this"><strong>Try this too:</strong> press "Reset the model" and set both prices of risk to 0. The
+solid line falls onto the dashed one. Now set the constant to +0.20. The curve inverts: 2.85% at 1 year, 0.98% at
+10, and a term premium of −2.08%. Investors who prize long bonds as a hedge pay for the privilege. Then drag the
+persistence and watch how far a move in the short rate travels along the curve.</p>
+
+<Callout type="key">A yield is the average expected short rate plus a term premium. The persistence of the state
+shapes the first part. The price of risk shapes the second.</Callout>
+
+## <span class="section-tag">Formalisation</span> Three pieces, two recursions
+
+The model runs in months. A maturity $n$ counts months, so the 10-year yield is $y^{(120)}_t$, a log yield per
+month; we quote it times 12, in % a year. The model and the recursions follow Adrian, Crump & Moench (2013,
+working paper, pdf pp. 6–7 and 11–12), in the letters of this course.
+
+### The state, the short rate and the SDF
+
+The state $\Signal{x_t}$ is a $K$-vector of variables known at $t$. It follows a VAR(1):
+
+$$
+\begin{gathered}
+\Signal{x_{t+1}} = \mu_x + \Phi\,\Signal{x_t} + v_{t+1}, \\
+v_{t+1} \sim N(0, \Sigma_v).
+\end{gathered}
+$$
+
+This is the VAR of Chapter 5 with an intercept $\mu_x$. The matrix $\Phi$ is Chapter 5's $A$; we keep $A$ free for
+the bond prices below. As there, $\mathbb{E}_t[\Signal{x_{t+j}}] = \Phi^j\Signal{x_t} + (I + \Phi + \dots + \Phi^{j-1})\mu_x$.
+
+The short rate is the yield of the one-month bond, linear in the state:
+
+$$
+\Rf{y^{(1)}_t} = -A_1 - B_1'\Signal{x_t}.
+$$
+
+The letters look odd, but they will pay off: the one-month bond's log price is $p^{(1)}_t = A_1 + B_1'x_t$. In our
+one-factor model $K = 1$ and the state is the short rate itself in % a year, so $A_1 = 0$ and $-B_1 = 1/12$.
+
+The SDF of Chapter 8 is **exponentially affine**: its log $\SDF{m_{t+1}} = \log \SDF{M_{t+1}}$ is
+
+$$
+\begin{aligned}
+\SDF{m_{t+1}} = {} & -\Rf{y^{(1)}_t} \\
+& - \tfrac12 (\Lambda_0 + \Lambda_1 x_t)'\,\Sigma_v^{-1} \\
+& \qquad (\Lambda_0 + \Lambda_1 x_t) \\
+& - (\Lambda_0 + \Lambda_1 x_t)'\,\Sigma_v^{-1} v_{t+1}.
+\end{aligned}
+$$
+
+Read it from the bottom. The last term makes the SDF high when the shocks $v_{t+1}$ push against
+$\Lambda_0 + \Lambda_1 x_t$. A payoff that is low in those months is risky, and it must earn a premium. So
+$\Lambda_0 + \Lambda_1x_t$ is the vector of **prices of risk**: a constant $\Lambda_0$ plus a part $\Lambda_1x_t$
+that moves with the state. The middle term only fixes the mean. Given $x_t$, $\SDF{m_{t+1}}$ is normal, and its
+variance is the quadratic form in the middle term without the $\tfrac12$. For a normal $z$,
+$\log\mathbb{E}[e^z] = \mathbb{E}[z] + \tfrac12\operatorname{Var}(z)$, so
+$\log\mathbb{E}_t[\SDF{M_{t+1}}] = -\Rf{y^{(1)}_t}$: the one-month bond, which pays 1 for sure, is priced right.
+
+Many textbooks write the shock as $\Sigma_v^{1/2}\varepsilon_{t+1}$, with $\varepsilon_{t+1} \sim N(0, I)$, and
+quote prices of risk per unit of $\varepsilon$, which here are $(\Sigma_v^{1/2})^{-1}\Lambda_0$ and
+$(\Sigma_v^{1/2})^{-1}\Lambda_1$; so the $\Sigma\lambda_0$ and $\Sigma\lambda_1$ in their recursions are our
+$\Lambda_0$ and $\Lambda_1$, and the two forms give the same prices. The widget's sliders are these prices per unit
+of shock, Sharpe ratios per month. At the defaults the constant is −0.38 and the shock's standard deviation 0.0025,
+so $\Lambda_0 = -0.00095$.
+
+### Guess a price, then check it
+
+Guess that every log bond price is affine in the state:
+
+$$
+\begin{gathered}
+p^{(n)}_t = A_n + B_n'\Signal{x_t}, \\
+A_0 = 0,\ B_0 = 0,
+\end{gathered}
+$$
+
+since a bond that matures now is worth 1. Now check the guess. In a month, an $n$-month bond is an
+$(n-1)$-month bond, so Chapter 8 prices it as
+
+$$
+P^{(n)}_t = \mathbb{E}_t\big[\SDF{M_{t+1}}\,P^{(n-1)}_{t+1}\big].
+$$
+
+1. Take logs: $p^{(n)}_t = \log\mathbb{E}_t\big[\exp(\SDF{m_{t+1}} + p^{(n-1)}_{t+1})\big]$.
+2. Put the guess and the VAR into next month's price:
+
+   $$
+   \begin{aligned}
+   p^{(n-1)}_{t+1} &= A_{n-1} + B_{n-1}'x_{t+1} \\
+   &= A_{n-1} + B_{n-1}'(\mu_x + \Phi x_t) \\
+   &\quad + B_{n-1}'v_{t+1}.
+   \end{aligned}
+   $$
+
+3. Add $\SDF{m_{t+1}}$. Given $x_t$, the sum is normal. Its shock is
+   $\big[B_{n-1} - \Sigma_v^{-1}(\Lambda_0 + \Lambda_1x_t)\big]'v_{t+1}$, so its variance is
+
+   $$
+   \begin{aligned}
+   & B_{n-1}'\Sigma_v B_{n-1} - 2B_{n-1}'(\Lambda_0 + \Lambda_1 x_t) \\
+   & + (\Lambda_0 + \Lambda_1x_t)'\Sigma_v^{-1}(\Lambda_0 + \Lambda_1x_t).
+   \end{aligned}
+   $$
+
+4. Its mean is $-\Rf{y^{(1)}_t} + A_{n-1} + B_{n-1}'(\mu_x + \Phi x_t)$ minus half the last quadratic form. Use
+   $\log\mathbb{E}[e^z] = \mathbb{E}[z] + \tfrac12\operatorname{Var}(z)$. The two halves of the quadratic form
+   cancel:
+
+   $$
+   \begin{aligned}
+   p^{(n)}_t = {} & -\Rf{y^{(1)}_t} + A_{n-1} \\
+   & + B_{n-1}'(\mu_x + \Phi x_t) \\
+   & - B_{n-1}'(\Lambda_0 + \Lambda_1x_t) \\
+   & + \tfrac12 B_{n-1}'\Sigma_v B_{n-1}.
+   \end{aligned}
+   $$
+
+5. Replace $-\Rf{y^{(1)}_t}$ by $A_1 + B_1'x_t$ and collect the terms in $x_t$:
+
+   $$
+   \begin{aligned}
+   p^{(n)}_t = {} & A_{n-1} + B_{n-1}'(\mu_x - \Lambda_0) \\
+   & + \tfrac12 B_{n-1}'\Sigma_v B_{n-1} + A_1 \\
+   & + \big[B_{n-1}'(\Phi - \Lambda_1) + B_1'\big]x_t.
+   \end{aligned}
+   $$
+
+6. This is $A_n + B_n'x_t$ for every $x_t$ only if
+
+   $$
+   \begin{aligned}
+   A_n &= A_{n-1} + B_{n-1}'(\mu_x - \Lambda_0) \\
+   &\quad + \tfrac12 B_{n-1}'\Sigma_v B_{n-1} + A_1, \\
+   B_n' &= B_{n-1}'(\Phi - \Lambda_1) + B_1'.
+   \end{aligned}
+   $$
+
+From $A_0 = 0$ and $B_0 = 0$, the step $n = 1$ gives back $A_1$ and $B_1$, and each later step uses the one before.
+So the guess holds, and every bond has a price in closed form, with yield $y^{(n)}_t = -(A_n + B_n'x_t)/n$. The paper
+reaches the same recursions (its eqs. 25–27) by matching excess returns instead, and adds a small error to each
+bond's return, which we leave out.
+
+### Reading the recursions
+
+Unroll the second recursion: $B_n' = B_1'\big[I + (\Phi - \Lambda_1) + \dots + (\Phi - \Lambda_1)^{n-1}\big]$.
+The $n$-month yield loads on the state through the average of $n$ shrinking powers. A persistent state keeps the
+powers large, so long yields move with the short rate; a state that dies out fast leaves them alone.
+
+The prices of risk enter only through $\mu_x - \Lambda_0$ and $\Phi - \Lambda_1$. Prices are the short-rate
+discounting of a state that moves as if its drift were $\mu_x - \Lambda_0$ and its VAR matrix $\Phi - \Lambda_1$:
+**risk-adjusted dynamics**. $\Lambda_0$ shifts the level of each yield. $\Lambda_1$ changes how far a move in the
+state reaches.
+
+At the defaults, a rise of 1 point in the short rate lifts the 10-year yield by 0.353 points. With
+$\Lambda_1 = 0$ it would lift it by 0.584. The default slope of the price of risk is positive, so
+$\Phi - \Lambda_1 = 0.978$ sits below $\Phi = 0.99$, and long yields react less. Lower the persistence to 0.95 and
+the 10-year yield moves only 0.134; raise it to 0.995 and it moves 0.428.
+
+### Risk-neutral yields and the term premium
+
+Set $\Lambda_0 = 0$ and $\Lambda_1 = 0$ and run the same recursions: they give the risk-neutral loadings
+$A^{\mathrm{RF}}_n$ and $B^{\mathrm{RF}}_n$. Now $B^{\mathrm{RF}\prime}_n = B_1'(I + \Phi + \dots + \Phi^{n-1})$, and
+by the VAR forecast above, $-B_1'\Phi^jx_t$ is the part of $\mathbb{E}_t[\Rf{y^{(1)}_{t+j}}]$ that moves with
+$x_t$. The constant parts add up in the same way, so
+
+$$
+\begin{aligned}
+& -\frac{A^{\mathrm{RF}}_n + B^{\mathrm{RF}\prime}_n x_t}{n} \\
+& = \frac1n\sum_{j=0}^{n-1}\mathbb{E}_t\big[\Rf{y^{(1)}_{t+j}}\big] \\
+& \quad - \frac1n\sum_{j=1}^{n-1}\tfrac12 B^{\mathrm{RF}\prime}_j\Sigma_v B^{\mathrm{RF}}_j.
+\end{aligned}
+$$
+
+The risk-neutral yield is the average expected short rate over the bond's life, as the paper says (pdf p. 12),
+less a **Jensen term**: we price the payoff 1, not its log, and the average of $e^z$ exceeds $e$ to the average of
+$z$. The term is small. At the mean state every expected short rate is 3.12%, yet the risk-neutral 10-year yield is
+3.06%: the Jensen term is 0.06 points at 10 years and 0.16 at 30. That is why the dashed curve and the Hook's
+riskless model sag.
+
+The **model term premium** is the gap:
+
+$$
+\mathit{tp}^{(n)}_t = y^{(n)}_t + \frac{A^{\mathrm{RF}}_n + B^{\mathrm{RF}\prime}_n x_t}{n}.
+$$
+
+Compare Chapter 40's ex post term premium, $y^{(n)}_t$ minus the average of the short rates that *followed*.
+That one needs the future, and one path of history cannot separate a premium from a run of surprises. The model's
+premium uses the short rates the model *expects*, from its VAR, so it is known at $t$. The price is that it is only
+as good as the model's forecasts. At the defaults, $\mathit{tp}^{(120)}_t$ is 1.72% at the mean state, 2.21% when
+the short rate is 1% and 1.06% when it is 6%.
+
+### Expected excess returns that move
+
+[Chapter 42](/empirical-finance-lbs/chapters/42-level-slope-curvature-and-bond-risk-premia/) found that expected
+bond returns move over time, and that one factor moves them at all maturities. Can this model do that? The
+one-month excess return of the $n$-month bond is
+$\Ret{rx^{(n)}_{t+1}} = p^{(n-1)}_{t+1} - p^{(n)}_t - \Rf{y^{(1)}_t}$. Its expectation follows from the guess, the
+VAR and the recursions:
+
+$$
+\begin{aligned}
+\mathbb{E}_t\big[\Ret{rx^{(n)}_{t+1}}\big] = {} & B_{n-1}'(\Lambda_0 + \Lambda_1 x_t) \\
+& - \tfrac12 B_{n-1}'\Sigma_v B_{n-1}.
+\end{aligned}
+$$
+
+<details>
+<summary>The steps</summary>
+
+Take $\mathbb{E}_t$ of each term, with $\mathbb{E}_t[x_{t+1}] = \mu_x + \Phi x_t$ and
+$-\Rf{y^{(1)}_t} = A_1 + B_1'x_t$:
+
+$$
+\begin{aligned}
+& \mathbb{E}_t\big[\Ret{rx^{(n)}_{t+1}}\big] \\
+& = A_{n-1} + B_{n-1}'(\mu_x + \Phi x_t) \\
+& \quad - A_n - B_n'x_t + A_1 + B_1'x_t.
+\end{aligned}
+$$
+
+Put in $A_n$ and $B_n'$ from the recursions. $A_{n-1}$, $A_1$, $B_{n-1}'\mu_x$, $B_{n-1}'\Phi x_t$ and $B_1'x_t$
+each appear once with each sign and cancel. What is left is $B_{n-1}'\Lambda_0 + B_{n-1}'\Lambda_1x_t$ minus
+$\tfrac12 B_{n-1}'\Sigma_v B_{n-1}$.
+
+</details>
+
+Read it as exposure times price. $B_{n-1}$ is the bond's exposure to the state shocks next month, and
+$\Lambda_0 + \Lambda_1x_t$ is the price of each shock; the last term is a convexity term from working in logs. With
+$\Lambda_1 = 0$ nothing in it moves, and expected excess returns are constant: the expectations hypothesis of
+Chapter 40, which Chapter 41 rejected. A nonzero $\Lambda_1$ makes them move with the state. In the one-factor
+model every bond's premium is its own $B_{n-1}$ times one moving price, so one factor drives all maturities, as
+in Chapter 42. Our two-factor model prices only the level shock, so it too has one moving price. At the defaults
+the 10-year bond's expected excess return over the next month, times 12, is 2.38% a year at the mean state, 3.46%
+when the short rate is 1% and 0.92% when it is 6%.
+
+## <span class="section-tag">Playground</span> Split a yield over fifty years
+
+The widget simulates 600 months of the model from its mean state, with a seed so the path is the same on every
+load. It draws the $n$-year yield, its risk-neutral yield and the gap, the term premium, and reports the mean and
+standard deviation of each line.
+
+<TermPremium client:visible />
+
+<p class="try-this"><strong>Try this:</strong> at the opening settings, the one-factor model with seed 1, the
+10-year yield averages 5.29% with a standard deviation of 0.45%. The risk-neutral yield averages 3.90% and swings
+more, with 0.74%, and the term premium averages 1.39% with 0.29%. The premium moves against expected short rates,
+because the positive slope of the price of risk makes it fall when rates are high, and so it damps the yield.</p>
+
+<p class="try-this"><strong>Try this too:</strong> move the maturity from 1 year to 30. The term premium averages
+0.21% at 1 year and 2.19% at 30. Then switch to two factors: with seed 1 the 10-year term premium averages 1.44%
+with a standard deviation of 0.39%. Press "New seed" a few times and watch how much the averages move.</p>
+
+Two cautions. First, the model's long-run mean of the 10-year yield is 4.79%, yet this path averages 5.29%. With
+a monthly persistence of 0.99, fifty years hold few independent swings, as the half-life of Chapter 5 warns. Second,
+the shocks are normal, so nothing stops the short rate from going below zero: with seed 2 it does so in 49 of the
+600 months, down to −1.71%.
+
+## <span class="section-tag">Check yourself</span> Three questions
+
+<Quiz
+  client:visible
+  question="In an affine model both prices of risk are zero, $\Lambda_0 = 0$ and $\Lambda_1 = 0$. What is the 10-year term premium?"
+  options={["Zero: each yield is the average expected short rate, less a small Jensen term", "Positive, because long bonds are riskier", "Equal to the slope of the curve", "It depends on the persistence $\\Phi$"]}
+  answer={0}
+  explanation="With no prices of risk the recursions give $A^{\mathrm{RF}}_n$ and $B^{\mathrm{RF}}_n$ themselves, so the model yield equals the risk-neutral yield and the gap is zero at every maturity and in every month."
+/>
+
+<Quiz
+  client:visible
+  question="You raise the persistence of the state and keep everything else fixed. What happens to the response of the 10-year yield to a move in the short rate?"
+  options={["It falls", "It rises, because the move is expected to last longer", "It stays the same", "It changes sign"]}
+  answer={1}
+  explanation="$B_n$ adds up powers of $\Phi - \Lambda_1$. Larger powers mean the short rate is expected to stay away from its mean for longer, so it moves more of the bond's life. At the defaults the 10-year response rises from 0.134 at persistence 0.95 to 0.428 at 0.995."
+/>
+
+<Quiz
+  client:visible
+  question="Which restriction makes expected excess returns constant over time, as the expectations hypothesis of Chapter 40 says?"
+  options={["$\\Lambda_0 = 0$", "$\\Lambda_1 = 0$", "$\\Phi = I$", "$\\Sigma_v = 0$"]}
+  answer={1}
+  explanation="$\mathbb{E}_t[rx^{(n)}_{t+1}] = B_{n-1}'(\Lambda_0 + \Lambda_1 x_t) - \tfrac12 B_{n-1}'\Sigma_v B_{n-1}$. Only $\Lambda_1 x_t$ moves over time; $\Lambda_0$ sets the constant premium of each bond."
+/>
+
+## <span class="section-tag">Recap & next up</span> What to remember
+
+- An affine model needs three pieces: a VAR for the state, $x_{t+1} = \mu_x + \Phi x_t + v_{t+1}$, a short rate
+  $y^{(1)}_t = -A_1 - B_1'x_t$, and an exponentially affine SDF with prices of risk $\Lambda_0 + \Lambda_1x_t$.
+- Guess $p^{(n)}_t = A_n + B_n'x_t$, price it with $P^{(n)}_t = \mathbb{E}_t[M_{t+1}P^{(n-1)}_{t+1}]$, and two
+  recursions for $A_n$ and $B_n$ follow. Prices of risk enter only through $\mu_x - \Lambda_0$ and $\Phi - \Lambda_1$.
+- Risk-neutral yields are the average expected short rate, less a small Jensen term. The model term premium is
+  the yield minus that, built from expected short rates, not the realised ones of Chapter 40.
+- Expected excess returns are $B_{n-1}'(\Lambda_0 + \Lambda_1x_t)$ less a convexity term, so $\Lambda_1$ is what
+  makes bond premia move. At the defaults the 10-year term premium is 1.72% at the mean state.
+
+**Next up:** "Pricing the term structure with linear regressions" estimates these pieces from the yield curve with
+three rounds of OLS and reads the history of the term premium.
+
+### Further reading
+
+- Adrian, Crump & Moench (2013)
+- Campbell, Lo & MacKinlay (1997), Ch. 11
