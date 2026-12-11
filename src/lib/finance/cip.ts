@@ -221,8 +221,8 @@ export function roundTrip(notional: number, quotes: FxQuotes, n: number): RoundT
 
 /**
  * Default quotes for Chapter 60: a currency at 100 per dollar, a three-month forward at 99.65, a dollar rate of 1%
- * and a foreign rate of −0.1%, which give a basis of about −31 basis points, the size of the yen's after 2010
- * (Table 1, pdf p. 63). Illustrative numbers, not market data.
+ * and a foreign rate of −0.1%, which give a basis of about −31 basis points, near the mean three-month bases of
+ * 2010–2016 in Table 1 (pdf p. 63), such as the yen's −25.5. Illustrative numbers, not market data.
  */
 export const DEFAULT_QUOTES: Readonly<FxQuotes> = { spot: 100, forward: 99.65, yUsd: 0.01, yFx: -0.001 };
 
@@ -522,15 +522,16 @@ export interface QuarterEndFit {
 }
 
 // Pooled OLS of y[i][t] on the indicator `qend` (per date), its interactions with Post07 and Post15, Post07, Post15
-// and currency fixed effects a_i. The fixed effects are absorbed by demeaning within currency (Frisch–Waugh–Lovell):
-// the slopes, residuals and scores are those of the regression with a dummy per currency, and the covariance is
-// rescaled by (T − 5)/(T − 5 − N) so its small-sample factor counts the N fixed effects too. The panel is balanced, so
-// a time-only regressor has the same mean in every currency.
+// and currency fixed effects a_i, with standard errors clustered by date. The panel is balanced and every regressor
+// but the fixed effects depends on the date alone, so the fit runs on the T date means across currencies
+// (Frisch–Waugh–Lovell): regressing ȳ_t − ȳ on x_t − x̄ gives the slopes of the dummy-variable regression, its
+// residual is the date mean of the panel residuals, and its White (HC0) covariance is the panel's date-clustered one
+// before the small-sample factor G/(G − 1)(NT − 1)/(NT − K), with G = T clusters and K = 5 + N parameters. This is
+// N times fewer rows than the stacked panel and is exact.
 //
-// Standard errors are clustered by date: the common daily shock makes residuals of one date correlated across
-// currencies, and the panel's shocks are independent over time. The paper uses Newey–West with 90 daily lags
-// (Table 6 notes, pdf p. 68) because real bases are persistent; clustering by date would understate their standard
-// errors.
+// Why cluster by date: the common daily shock makes residuals of one date correlated across currencies, and the
+// panel's shocks are independent over time. The paper uses Newey–West with 90 daily lags (Table 6 notes, pdf p. 68)
+// because real bases are persistent; clustering by date would understate their standard errors.
 function quarterEndPanelRegression(panel: BasisPanel, y: number[][], qend: readonly boolean[]): QuarterEndFit {
   const T = panel.dates.length;
   const N = y.length;
@@ -541,19 +542,24 @@ function quarterEndPanelRegression(panel: BasisPanel, y: number[][], qend: reado
   const mean = (values: readonly number[]) => values.reduce((sum, v) => sum + v, 0) / values.length;
   const columnMeans = columns.map(mean);
   const rowMeans = y.map(mean);
-  const X = columns.map((column, k) => y.flatMap(() => column.map((v) => v - columnMeans[k])));
-  const yWithin = y.flatMap((row, i) => row.map((v) => v - rowMeans[i]));
-  const dateLabels = y.flatMap(() => Array.from({ length: T }, (_, t) => t));
-  const fit = ols(yWithin, X, { intercept: false, errors: 'cluster', clusters: [dateLabels] });
+  const grandMean = mean(rowMeans);
+  const X = columns.map((column, k) => column.map((v) => v - columnMeans[k]));
+  const dateMeans = Array.from({ length: T }, (_, t) => y.reduce((sum, row) => sum + row[t], 0) / N - grandMean);
+  const fit = ols(dateMeans, X, { intercept: false, errors: 'white' });
   const nobs = N * T;
-  const K = columns.length;
-  const scale = Math.sqrt((nobs - K) / (nobs - K - N));
+  const K = columns.length + N;
+  const scale = Math.sqrt((T / (T - 1)) * ((nobs - 1) / (nobs - K)));
   const term = (k: number): Estimate => ({
     estimate: fit.coefficients[k], standardError: fit.standardErrors[k] * scale, tStat: fit.tStats[k] / scale,
   });
-  const grandMean = mean(rowMeans);
-  const total = y.flat().reduce((sum, v) => sum + (v - grandMean) ** 2, 0);
-  const sse = fit.residuals.reduce((sum, e) => sum + e * e, 0);
+  const fitted = (t: number) => X.reduce((sum, column, k) => sum + column[t] * fit.coefficients[k], 0);
+  const fittedByDate = Array.from({ length: T }, (_, t) => fitted(t));
+  let sse = 0;
+  let total = 0;
+  y.forEach((row, i) => row.forEach((v, t) => {
+    sse += (v - rowMeans[i] - fittedByDate[t]) ** 2;
+    total += (v - grandMean) ** 2;
+  }));
   return {
     terms: { qend: term(0), qendPost07: term(1), qendPost15: term(2), post07: term(3), post15: term(4) },
     fixedEffects: rowMeans.map((m) => m - columnMeans.reduce((sum, c, k) => sum + c * fit.coefficients[k], 0)),

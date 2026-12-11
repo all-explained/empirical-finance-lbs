@@ -278,7 +278,7 @@ describe('simulateBasisPanel and the quarter-end regressions', () => {
     expect(Math.abs(mean + 60.5)).toBeLessThan(3 * Math.sqrt(45 / dkk.length));
   });
 
-  it('absorbing the fixed effects gives the dummy-variable regression with date clusters, to 1e-9', () => {
+  it('the date-means fit equals the dummy-variable panel regression with date clusters, to 1e-9', () => {
     const small: BasisPanel = simulateBasisPanel(3, {
       ...DEFAULT_PANEL_PARAMS, currencies: DEFAULT_PANEL_PARAMS.currencies.slice(0, 3), start: '2006-07-03', end: '2015-06-30',
     });
