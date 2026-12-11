@@ -218,19 +218,21 @@ $$
 
 Only $k/T$ matters. When the horizon equals the sample, the variance per month about doubles and the weight is
 about halved. In the widget, choose mean–variance utility and a sample of 120 months: at a horizon of 120 months
-the weights are 0.64 and 1.31. Johannes, Korteweg & Polson (2014) find this rise in several of their models (we
-cite their working paper by pdf page: pdf p. 17).
+the weights are 0.64 and 1.31. Johannes, Korteweg & Polson (2014) find this rise in several of their models (working
+paper, pdf p. 17).
 
 ### Power utility
 
 Johannes, Korteweg & Polson use power utility of wealth (pdf p. 11), which sees the whole distribution, tails
-included. A dollar held for $k$ months grows to $W_{t+k} = e^{k\Rf{r^f_t}}(1 + w\,g)$, with
-$g = e^{\Ret{r^e_{t \to t+k}}} - 1$ the simple excess return, and $U(W) = W^{1-\gamma}/(1-\gamma)$. The derivative
-of $\mathbb{E}[U(W_{t+k})]$ with respect to $w$ is $\mathbb{E}[W_{t+k}^{-\gamma}e^{k\Rf{r^f_t}}g]$. Drop the
-positive factor $e^{k(1-\gamma)\Rf{r^f_t}}$, and the first-order condition is
+included. A dollar held for $k$ months grows to
+$W_{t+k} = e^{k\Rf{r^f_t}}\big(1 + w\,(e^{\Ret{r^e_{t \to t+k}}} - 1)\big)$, where
+$e^{\Ret{r^e_{t \to t+k}}} - 1$ is the simple excess return, and $U(W) = W^{1-\gamma}/(1-\gamma)$. The derivative
+of $\mathbb{E}[U(W_{t+k})]$ with respect to $w$ is
+$\mathbb{E}\big[W_{t+k}^{-\gamma}e^{k\Rf{r^f_t}}(e^{\Ret{r^e_{t \to t+k}}} - 1)\big]$. Drop the positive factor
+$e^{k(1-\gamma)\Rf{r^f_t}}$, and the first-order condition is
 
 $$
-\mathbb{E}\big[(1 + w\,g)^{-\gamma}\, g\big] = 0.
+\mathbb{E}\Big[\big(1 + w\,(e^{\Ret{r^e_{t \to t+k}}} - 1)\big)^{-\gamma}\,\big(e^{\Ret{r^e_{t \to t+k}}} - 1\big)\Big] = 0.
 $$
 
 The library solves it under the predictive distribution, inside their caps $-2 \le w \le 3$ (pdf p. 11). At the
@@ -421,7 +423,7 @@ Johannes, Korteweg & Polson judge their numbers against 500 simulated histories 
   ($\mathit{CE}$ 3.27% against 1.18% a year), and the investor without a predictor beats both (4.98%), as in
   Johannes, Korteweg & Polson.
 
-**Next up:** Chapter 52, *Learning about consumption dynamics*, turns from the investor's portfolio to learning
+**Next up:** [Chapter 52](/empirical-finance-lbs/chapters/52-learning-about-consumption-dynamics/), *Learning about consumption dynamics*, turns from the investor's portfolio to learning
 about the economy itself.
 
 ### Further reading

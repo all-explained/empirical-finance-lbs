@@ -734,7 +734,7 @@ Each chapter entry lists:
   F_t x_{t+h} = a + b\,(F_t x_{t+h} - F_{t-1}x_{t+h}) + e$, with $b < 0$ for overreaction; diagnostic expectations.
 - **Widgets:** `ExperienceWeights`: weighting curves for different $\lambda$, applied to the stock market history
   of investors born in different years. `ForecastErrorRegression` on seeded forecasters.
-- **Data:** `shiller-monthly`, `spf-rates-quarterly`, simulated (seeded).
+- **Data:** `shiller-monthly`, `spf-rates-quarterly`, `fred-treasury-monthly`, simulated (seeded).
 - **Readings:** Malmendier & Nagel (2011); Bordalo et al. (2020); Adam & Nagel (2022).
 - **Prereqs:** 3, 50.
 
