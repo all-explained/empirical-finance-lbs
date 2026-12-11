@@ -67,8 +67,9 @@ market over 1926–2026. The entropy is 0.0050, just short of the market's bound
 0.11. The entropy, 0.0060, now clears the bound, but the ratio, 0.110, is still below the market's Sharpe ratio of
 0.131. For the market, the Hansen–Jagannathan bound asks more of a lognormal SDF than the entropy bound does.</p>
 
-The two bounds give different answers for the same SDF and the same asset. The entropy bound compares the SDF with a *mean log return*; the Hansen–Jagannathan bound compares it with a *Sharpe ratio*. The
-next section shows why neither one contains the other.
+The two bounds give different answers for the same SDF and the same asset. The entropy bound compares the SDF
+with a *mean log return*; the Hansen–Jagannathan bound compares it with a *Sharpe ratio*. The next section shows
+why neither one contains the other.
 
 ## <span class="section-tag">Formalisation</span> Entropy, its bound and its two parts
 
@@ -90,7 +91,8 @@ Zin, eq. 3, pdf p. 6):
 $$
 \begin{aligned}
 L(\SDF{M}) &= k(1) - \kappa_1(\SDF{m}) \\
-&= \frac{\kappa_2(\SDF{m})}{2!} + \frac{\kappa_3(\SDF{m})}{3!} + \frac{\kappa_4(\SDF{m})}{4!} + \cdots
+&= \frac{\kappa_2(\SDF{m})}{2!} + \frac{\kappa_3(\SDF{m})}{3!} \\
+&\quad + \frac{\kappa_4(\SDF{m})}{4!} + \cdots
 \end{aligned}
 $$
 
@@ -166,7 +168,8 @@ $\mathbb{E}_t[\SDF{M_{t+1}}] = 1/(1 + \Rf{R^f_t})$:
 
 $$
 \begin{aligned}
-L(\SDF{M_{t+1}}) &= \big(\log\mathbb{E}[\mathbb{E}_t\SDF{M_{t+1}}] - \mathbb{E}[\log\mathbb{E}_t\SDF{M_{t+1}}]\big) \\
+L(\SDF{M_{t+1}}) &= \big(\log\mathbb{E}[\mathbb{E}_t\SDF{M_{t+1}}] \\
+&\qquad - \mathbb{E}[\log\mathbb{E}_t\SDF{M_{t+1}}]\big) \\
 &\quad + \mathbb{E}\big[\log\mathbb{E}_t\SDF{M_{t+1}} - \mathbb{E}_t\SDF{m_{t+1}}\big] \\
 &= L\big(1/(1 + \Rf{R^f_t})\big) + \mathbb{E}[L_t(\SDF{M_{t+1}})].
 \end{aligned}
@@ -194,7 +197,8 @@ mean simple excess return over $\sigma(r)$. So, approximately,
 $$
 \begin{aligned}
 \mathbb{E}[\Ret{r_{t+1}} - \Rf{r^f_t}] &\approx SR\,\sigma(r) - \tfrac12\sigma^2(r) \\
-&= \tfrac12\big[SR^2 - (SR - \sigma(r))^2\big] \;\le\; \tfrac12 SR^2.
+&= \tfrac12\big[SR^2 - (SR - \sigma(r))^2\big] \\
+&\le \tfrac12 SR^2.
 \end{aligned}
 $$
 
@@ -230,8 +234,10 @@ scaled by the discount factor. Over one period, the growth of the transitory par
 so the SDF splits into two parts,
 
 $$
-\SDF{M_{t+1}} = \SDF{M^{\mathrm{P}}_{t+1}}\,\SDF{M^{\mathrm{T}}_{t+1}}, \qquad
-\SDF{M^{\mathrm{T}}_{t+1}} = \frac{1}{1 + \Ret{R^{(\infty)}_{t+1}}},
+\begin{aligned}
+\SDF{M_{t+1}} &= \SDF{M^{\mathrm{P}}_{t+1}}\,\SDF{M^{\mathrm{T}}_{t+1}}, \\
+\SDF{M^{\mathrm{T}}_{t+1}} &= \frac{1}{1 + \Ret{R^{(\infty)}_{t+1}}},
+\end{aligned}
 $$
 
 with $\mathbb{E}_t[\SDF{M^{\mathrm{P}}_{t+1}}] = 1$. Here $\Ret{R^{(\infty)}_{t+1}}$ is the one-period return on a
@@ -255,15 +261,17 @@ Now repeat the entropy argument with each part.
 The result is Alvarez & Jermann's Proposition 2, eq. (5) (p. 1984); their eq. (7) (p. 1989) is its sample version:
 
 $$
-\frac{L(\SDF{M^{\mathrm{P}}})}{L(\SDF{M})} \;\ge\;
-\frac{\mathbb{E}[\Ret{r_{t+1}} - \Rf{r^f_t}] - \mathbb{E}[\Ret{r^{(\infty)}_{t+1}} - \Rf{r^f_t}]}
+\begin{aligned}
+&\frac{L(\SDF{M^{\mathrm{P}}})}{L(\SDF{M})} \\
+&\quad\ge \frac{\mathbb{E}[\Ret{r_{t+1}} - \Rf{r^f_t}] - \mathbb{E}[\Ret{r^{(\infty)}_{t+1}} - \Rf{r^f_t}]}
 {\mathbb{E}[\Ret{r_{t+1}} - \Rf{r^f_t}] + L\big(1/(1 + \Rf{R^f_t})\big)}.
+\end{aligned}
 $$
 
-When the two terms sum to zero or less, the ratio is at least 1. Read the bound in words. The numerator is the equity premium minus the
-long bond's term premium. If long bonds earn little over bills while stocks earn a lot, the bound is close to 1, and
-almost all of the SDF's entropy must be permanent. A model in which the level of marginal utility is a stationary
-function of the state always drifts back, has no permanent part, and fails.
+When the two terms sum to zero or less, the ratio is at least 1. Read the bound in words. The numerator is the
+equity premium minus the long bond's term premium. If long bonds earn little over bills while stocks earn a lot,
+the bound is close to 1, and almost all of the SDF's entropy must be permanent. A model in which the level of
+marginal utility is a stationary function of the state always drifts back, has no permanent part, and fails.
 
 ### The permanent part on our data
 
