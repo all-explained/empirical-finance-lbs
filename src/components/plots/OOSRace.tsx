@@ -8,7 +8,8 @@ import { useTweened } from './animation';
 import { extent, niceTicks, percent } from './format';
 import { Label, PlotFrame } from './PlotFrame';
 import {
-  DEFAULT_FIRST_YEAR, FIRST_YEAR_MAX, FIRST_YEAR_MIN, PREDICTORS, race, useRuns, type Frequency,
+  bayesianRaces, DEFAULT_FIRST_YEAR, FIRST_YEAR_MAX, FIRST_YEAR_MIN, INVESTOR_GAMMA, PREDICTORS, race, useBayesianInvestors,
+  useRuns, yearPosition, type Frequency, type InvestorSample,
 } from './oosSample';
 
 const HEIGHT = 320;
@@ -25,11 +26,20 @@ const tickFormat = (ticks: number[]) => {
 };
 
 /**
+ * Default (Chapter 13): the running sum of squared-error gains over the historical mean, one line per Goyal–Welch
+ * predictor. `preset="bayes"` (Chapter 51): the Bayesian investor of bayesPortfolio.ts as one more racer on the
+ * dividend yield, against the plug-in investor, with the weights and CE yields of both.
+ */
+export default function OOSRace({ initialPredictor = 'dp', preset }: { initialPredictor?: GoyalWelchPredictorName; preset?: 'bayes' }) {
+  return preset === 'bayes' ? <BayesianRace /> : <PredictorRace initialPredictor={initialPredictor} />;
+}
+
+/**
  * Chapter 13: the running sum of squared-error gains over the historical mean, one line per
  * Goyal–Welch predictor, from the chosen first forecast year. A line that rises means the
  * predictor beat the mean in that period. One predictor is highlighted; the others are muted.
  */
-export default function OOSRace({ initialPredictor = 'dp' }: { initialPredictor?: GoyalWelchPredictorName }) {
+function PredictorRace({ initialPredictor }: { initialPredictor: GoyalWelchPredictorName }) {
   const [highlight, setHighlight] = useState<GoyalWelchPredictorName>(initialPredictor);
   const [frequency, setFrequency] = useState<Frequency>('annual');
   const [firstYear, setFirstYear] = useState(DEFAULT_FIRST_YEAR);
@@ -133,6 +143,117 @@ export default function OOSRace({ initialPredictor = 'dp' }: { initialPredictor?
         )
       }
       caption="Data: goyal-welch-annual and goyal-welch-monthly (Goyal & Welch (2008), with Amit Goyal's update to 2025). Log excess return of the CRSP S&P 500 over the risk-free rate, 1926–2025. At each date the forecast regresses $\Ret{r^e_{s+1}}$ on $\Signal{x_s}$ with only the data known then, from 20 years after the predictor's data begin; the benchmark is the mean return to date. The slope restriction uses the mean when the slope has the wrong sign (signs are our choice, in the predictor list of the chapter); the floor replaces a negative forecast by zero. Certainty-equivalent gain: mean–variance investor with $\gamma = 3$, weight in [0, 1.5], variance from the same past returns, annualised. Point estimates: the Clark–West p-value uses the normal approximation."
+    />
+  );
+}
+
+type BayesianPlot = 'race' | 'weights';
+const SAMPLE_OPTIONS: { value: InvestorSample; label: string }[] = [
+  { value: 'jkp', label: '1930–2007' },
+  { value: 'full', label: '1930–2025' },
+];
+const PLOT_OPTIONS: { value: BayesianPlot; label: string }[] = [
+  { value: 'race', label: 'forecast race' },
+  { value: 'weights', label: 'weights' },
+];
+/** A CE yield in % a year; −∞ if wealth ever reached zero. */
+const ceYield = (v: number) => (Number.isFinite(v) ? `${signed(v, 2)}% a year` : '−∞');
+
+/**
+ * Chapter 51: JKP's CV investor (Bayesian, dividend yield), CV-OLS (plug-in) and CV-CM (Bayesian, no predictor),
+ * each choosing a one-month weight every month from 1930 with γ = 4. One view races the two dp forecasts against
+ * the CV-CM mean as Chapter 13 does; the other plots the weights. The readout gives CE yields and Sharpe ratios.
+ */
+function BayesianRace() {
+  const [sample, setSample] = useState<InvestorSample>('jkp');
+  const [shown, setShown] = useState<BayesianPlot>('race');
+  const { run, investors, failed } = useBayesianInvestors(sample);
+  const races = useMemo(() => (run ? bayesianRaces(run, sample) : null), [run, sample]);
+  const x = useMemo(() => investors?.dates.map(yearPosition) ?? [], [investors]);
+  const waiting = failed ? 'The data did not load.' : 'Computing the Bayesian investor month by month…';
+
+  let plot = <p style={{ padding: '1rem', margin: 0, color: 'var(--text-muted)' }}>{waiting}</p>;
+  if (investors && races) {
+    const x1 = Math.ceil(x.at(-1)!);
+    const xTicks = niceTicks(1930, x1, 6);
+    if (shown === 'race') {
+      const [lo, hi] = extent([0, ...races.bayesian.gain, ...races.plugIn.gain]);
+      const pad = (hi - lo) * 0.08;
+      const yTicks = niceTicks(lo - pad, hi + 3 * pad, 5);
+      plot = (
+        <PlotFrame x={[1930, x1]} y={[lo - pad, hi + 3 * pad]} height={HEIGHT} xTicks={xTicks} yTicks={yTicks}
+          formatY={tickFormat(yTicks)} xLabel="year" yLabel="cumulative squared-error gain over the mean" baseline={0} marginLeft={52}>
+          <Polyline points={races.bayesian.x.map((v, t) => [v, races.bayesian.gain[t]])} color="var(--c-signal)" weight={4} fillOpacity={0} />
+          <Polyline points={races.plugIn.x.map((v, t) => [v, races.plugIn.gain[t]])} color="var(--c-model)" weight={1.5} strokeStyle="dashed" fillOpacity={0} />
+        </PlotFrame>
+      );
+    } else {
+      const [lo, hi] = extent([0, ...investors.bayesian.weights, ...investors.ols.weights, ...investors.constantMean.weights]);
+      const pad = (hi - lo) * 0.08;
+      const yTicks = niceTicks(lo - pad, hi + 3 * pad, 5);
+      const line = (weights: number[]) => weights.map((w, t) => [x[t], w] as [number, number]);
+      plot = (
+        <PlotFrame x={[1930, x1]} y={[lo - pad, hi + 3 * pad]} height={HEIGHT} xTicks={xTicks} yTicks={yTicks}
+          formatY={tickFormat(yTicks)} xLabel="year" yLabel="weight on stocks" baseline={0} marginLeft={52}>
+          <Polyline points={line(investors.constantMean.weights)} color="var(--c-return)" weight={1.5} fillOpacity={0} />
+          <Polyline points={line(investors.ols.weights)} color="var(--c-model)" weight={1.5} strokeStyle="dashed" fillOpacity={0} />
+          <Polyline points={line(investors.bayesian.weights)} color="var(--c-signal)" weight={2.5} fillOpacity={0} />
+        </PlotFrame>
+      );
+    }
+  }
+
+  const span = investors ? `${investors.dates[0].slice(0, 4)}–${investors.dates.at(-1)!.slice(0, 4)}` : '';
+  const ariaLabel = !(investors && races)
+    ? 'Real-time investors on the dividend yield. The forecasts are being computed.'
+    : shown === 'race'
+      ? `Line chart of the cumulative squared-error gain over the Bayesian mean without a predictor, monthly from ${span}. A thick line for the Bayesian forecast on the dividend yield and a dashed line for the plug-in OLS forecast lie on top of each other and end at ${signed(races.bayesian.gain.at(-1)!, 3)}, an out-of-sample R squared of ${percent(races.bayesian.r2, 2)}.`
+      : `Line chart of the monthly weight on stocks, ${span}, for three investors with risk aversion ${INVESTOR_GAMMA}: the Bayesian investor on the dividend yield (thick line, from ${investors.bayesian.weights[0].toFixed(2)} in the first month), the plug-in investor (dashed, from ${investors.ols.weights[0].toFixed(2)}) and the Bayesian investor without a predictor (thin line, from ${investors.constantMean.weights[0].toFixed(2)}).`;
+
+  return (
+    <WidgetFrame
+      title="A Bayesian investor in real time"
+      ariaLabel={ariaLabel}
+      plotHeight={HEIGHT}
+      plot={plot}
+      controls={
+        <>
+          <Segmented label="Plot" value={shown} onChange={setShown} options={PLOT_OPTIONS} />
+          <Segmented label="Sample" value={sample} onChange={setSample} options={SAMPLE_OPTIONS} />
+        </>
+      }
+      readout={
+        investors && races ? (
+          <>
+            <p style={{ margin: '0 0 0.5rem' }}>
+              <span style={{ color: 'var(--c-signal)', display: 'block' }}>— thick: Bayesian, dp</span>
+              <span style={{ color: 'var(--c-model)', display: 'block' }}>– – dashed: plug-in, dp</span>
+              {shown === 'weights' && <span style={{ color: 'var(--c-return)', display: 'block' }}>— thin: Bayesian, no predictor</span>}
+            </p>
+            <dl className="readout-grid">
+              <dt>Months</dt>
+              <dd>{investors.dates.length}, {span}</dd>
+              <dt><RichText>{'$R^2_{OS}$, both dp forecasts'}</RichText></dt>
+              <dd className={races.bayesian.r2 > 0 ? 'good' : races.bayesian.r2 < 0 ? 'bad' : undefined}>{percent(races.bayesian.r2, 2)}</dd>
+              <dt><RichText>{'$\\mathit{CE}$, Bayesian dp'}</RichText></dt>
+              <dd style={{ color: 'var(--c-signal)' }}>{ceYield(investors.bayesian.powerCeYield)}</dd>
+              <dt><RichText>{'$\\mathit{CE}$, plug-in dp'}</RichText></dt>
+              <dd style={{ color: 'var(--c-model)' }}>{ceYield(investors.ols.powerCeYield)}</dd>
+              <dt><RichText>{'$\\mathit{CE}$, no predictor'}</RichText></dt>
+              <dd style={{ color: 'var(--c-return)' }}>{ceYield(investors.constantMean.powerCeYield)}</dd>
+              <dt>Sharpe, Bayesian dp</dt>
+              <dd style={{ color: 'var(--c-signal)' }}>{investors.bayesian.sharpe.toFixed(3)} a month</dd>
+              <dt>Sharpe, plug-in dp</dt>
+              <dd style={{ color: 'var(--c-model)' }}>{investors.ols.sharpe.toFixed(3)} a month</dd>
+              <dt>Sharpe, no predictor</dt>
+              <dd style={{ color: 'var(--c-return)' }}>{investors.constantMean.sharpe.toFixed(3)} a month</dd>
+            </dl>
+          </>
+        ) : (
+          <p>{waiting}</p>
+        )
+      }
+      caption={`Data: goyal-welch-monthly (Goyal & Welch (2008), with Amit Goyal's update to 2025). Monthly log excess return of the CRSP S&P 500 over the T-bill, and its log dividend–price ratio dp. Each month from 1930 the Bayesian investor updates a regression of the return on a constant and dp, with a prior trained on 1927–1929, and holds the weight that maximises expected power utility over one month under the predictive Student t, with $\\gamma = ${INVESTOR_GAMMA}$ and the weight capped at −2 and 3, as in Johannes, Korteweg & Polson (2014). The plug-in investor treats the same regression's OLS estimates as the truth; the investor without a predictor learns only the mean. The race scores both dp forecasts against that investor's mean, as Chapter 13 does. $\\mathit{CE}$: the riskless return, in % a year (monthly ×12), with the same realised power utility. Sharpe ratio: monthly, of the portfolio's excess returns.`}
     />
   );
 }

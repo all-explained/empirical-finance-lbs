@@ -1,0 +1,430 @@
+---
+title: "Learning and portfolio choice"
+part: 14
+chapter: 51
+difficulty: 2
+prerequisites: [13, 50]
+summary: "An investor who does not know the mean return chooses from the predictive distribution, which holds less stock, much less at long horizons and in short samples, and in real time does better than one who plugs in point estimates."
+---
+
+import OOSRace from '../../components/plots/OOSRace';
+import ParameterUncertainty from '../../components/plots/ParameterUncertainty';
+import Callout from '../../components/ui/Callout.astro';
+import { Quiz } from '../../components/ui/Quiz';
+
+## <span class="section-tag">Hook</span> You know the average. Do you know the mean?
+
+Over the thirty years from January 1996 to December 2025, the stock market beat Treasury bills by 7.8% a year, in
+log terms. Should you plan on 7.8%? The same data put the true mean between 2.3% and 13.3% a year, with 95%
+probability.
+
+[Chapter 7](/empirical-finance-lbs/chapters/07-mean-variance-and-the-capm/) built portfolios from sample means
+and warned that they are noisy. In
+[Chapter 13](/empirical-finance-lbs/chapters/13-out-of-sample-predictability/), an investor who estimated the
+dividend-yield regression of [Chapter 9](/empirical-finance-lbs/chapters/09-time-varying-expected-returns/) in
+real time, and treated the estimates as the truth, lost to the historical average.
+
+What *should* you do when you know you do not know the mean? Take the thirty-year sample and a risk aversion of
+4. Treat 7.8% as the truth, and you put a weight of 0.96 on stocks for ten years. Count the uncertainty, and you
+put 0.75. The gap comes from one idea, the predictive distribution.
+
+## <span class="section-tag">Intuition</span> Average over what you might believe
+
+If you knew the mean, next month's return would be a bell curve around it, with monthly noise of about 4.4%. You
+don't, so picture one bell curve for each mean the data allow, weighted by how likely that mean is given the data.
+Average the curves. The result is the **predictive distribution**: what you should believe about next month's
+return once you admit what you don't know.
+
+Bell curves with different centres average to something wider than any one of them. If the variance is unknown
+too, you also average curves of different widths. Narrow ones pile mass near the centre and wide ones push mass far
+out, so the predictive distribution also has **fatter tails**.
+
+Over one month the extra width is small. After thirty years of data the uncertainty about the mean is about 0.23%
+a month, against 4.4% of noise. Over ten years it is not small. The noise of different months partly cancels, so
+it grows with the square root of the horizon. An error in the mean does not cancel: if your estimate is too high,
+it is too high by the same amount in every month. That error grows with the horizon itself. So the longer you
+hold, the more of your risk comes from not knowing the mean.
+
+<ParameterUncertainty client:visible />
+
+<p class="try-this"><strong>Try this:</strong> at the thirty-year sample and power utility, the dashed plug-in
+weight stays near 0.95 at every horizon, while the solid weight falls from 0.95 at one month to 0.75 at 120 months.
+Slide the sample up to 1,200 months: at 120 months the weights are 0.57 and 0.61.</p>
+
+<Callout type="key">Not knowing the mean is a risk of its own. It adds little to one month's risk, but it is the
+same in every month, so it builds up with the horizon. More data makes it smaller.</Callout>
+
+## <span class="section-tag">Formalisation</span> The predictive distribution and the weight
+
+### Beliefs about the mean and the variance
+
+Write $\Ret{r^e_{t+1}}$ for the market's log excess return in month $t+1$, as in Chapter 13. Take i.i.d. normal
+returns with unknown mean and variance, as a regression on a constant:
+$\Ret{r^e_{t+1}} = \boldsymbol b + \sigma\varepsilon_{t+1}$, $\varepsilon_{t+1} \sim N(0, 1)$. Here
+$\boldsymbol b$ has one entry, the mean; the bold letter lets the formulas carry over to the dividend-yield
+regression below.
+
+[Chapter 50](/empirical-finance-lbs/chapters/50-bayes-updating-and-priors/) learned a mean with a known
+volatility, by completing the square. Here the belief is about the pair $(\boldsymbol b, \sigma^2)$. Stack the $T$ returns in $y$ and the regression rows in $X$. Start from the prior
+$\boldsymbol b \mid \sigma^2 \sim N(\boldsymbol b_0, \sigma^2V_0)$ and
+$\sigma^2 \sim \mathrm{IG}(\nu_0/2, \nu_0s_0^2/2)$, an inverse gamma. After the data, the belief has the same form:
+
+$$
+\begin{aligned}
+\boldsymbol b \mid \sigma^2, \text{data} &\sim N(\boldsymbol b_T,\ \sigma^2 V_T), \\
+\sigma^2 \mid \text{data} &\sim \mathrm{IG}(\nu_T/2,\ \nu_T s_T^2/2),
+\end{aligned}
+$$
+
+with $V_T^{-1} = V_0^{-1} + X'X$, $\boldsymbol b_T = V_T(V_0^{-1}\boldsymbol b_0 + X'y)$, $\nu_T = \nu_0 + T$ and
+
+$$
+\begin{aligned}
+\nu_Ts_T^2 = \nu_0s_0^2 &+ (y - X\boldsymbol b_T)'(y - X\boldsymbol b_T) \\
+&+ (\boldsymbol b_T - \boldsymbol b_0)'V_0^{-1}(\boldsymbol b_T - \boldsymbol b_0).
+\end{aligned}
+$$
+
+<details>
+<summary>The steps: complete the square in the coefficients</summary>
+
+The posterior is the prior times the likelihood. Collect the terms in $\boldsymbol b$ from both exponents (each
+over $-2\sigma^2$):
+
+$$
+\begin{aligned}
+&(\boldsymbol b - \boldsymbol b_0)'V_0^{-1}(\boldsymbol b - \boldsymbol b_0) \\
+&\quad + (y - X\boldsymbol b)'(y - X\boldsymbol b) \\
+&= \boldsymbol b'(V_0^{-1} + X'X)\boldsymbol b \\
+&\quad - 2\boldsymbol b'(V_0^{-1}\boldsymbol b_0 + X'y) \\
+&\quad + \boldsymbol b_0'V_0^{-1}\boldsymbol b_0 + y'y \\
+&= (\boldsymbol b - \boldsymbol b_T)'V_T^{-1}(\boldsymbol b - \boldsymbol b_T) + Q,
+\end{aligned}
+$$
+
+with $Q = \boldsymbol b_0'V_0^{-1}\boldsymbol b_0 + y'y - \boldsymbol b_T'V_T^{-1}\boldsymbol b_T$. The first term
+is the exponent of $N(\boldsymbol b_T, \sigma^2V_T)$. The two quadratic forms of $\nu_Ts_T^2$, expanded with
+$X'y + V_0^{-1}\boldsymbol b_0 = V_T^{-1}\boldsymbol b_T$, add up to $Q$:
+
+$$
+\begin{aligned}
+&y'y - 2\boldsymbol b_T'X'y + \boldsymbol b_T'X'X\boldsymbol b_T \\
+&\quad + \boldsymbol b_T'V_0^{-1}\boldsymbol b_T - 2\boldsymbol b_T'V_0^{-1}\boldsymbol b_0 \\
+&\quad + \boldsymbol b_0'V_0^{-1}\boldsymbol b_0 \\
+&= y'y + \boldsymbol b_0'V_0^{-1}\boldsymbol b_0 \\
+&\quad + \boldsymbol b_T'V_T^{-1}\boldsymbol b_T - 2\boldsymbol b_T'V_T^{-1}\boldsymbol b_T \\
+&= Q.
+\end{aligned}
+$$
+
+Count the powers of $\sigma^2$: $(\sigma^2)^{-K/2}$ from the prior of $K$ coefficients, which the normal in
+$\boldsymbol b$ keeps; $(\sigma^2)^{-\nu_0/2 - 1}e^{-\nu_0s_0^2/(2\sigma^2)}$ from the inverse gamma; and
+$(\sigma^2)^{-T/2}e^{-Q/(2\sigma^2)}$ from the likelihood. What is left,
+$(\sigma^2)^{-(\nu_0 + T)/2 - 1}e^{-(\nu_0s_0^2 + Q)/(2\sigma^2)}$, is the inverse gamma with $\nu_T = \nu_0 + T$
+and $\nu_Ts_T^2 = \nu_0s_0^2 + Q$.
+
+</details>
+
+Take a prior that adds nothing, $V_0^{-1} = 0$ and $\nu_0 = 0$. With a column of ones, $V_T = 1/T$, $\nu_T = T$,
+$\boldsymbol b_T$ is the sample mean and $s_T^2$ the average squared deviation from it.
+
+### The predictive distribution
+
+The predictive distribution averages the model over the belief:
+
+$$
+\begin{aligned}
+&p(\Ret{r^e_{T+1}} \mid \text{data}) \\
+&\quad = \int\!\!\int p(\Ret{r^e_{T+1}} \mid \boldsymbol b, \sigma^2) \\
+&\qquad\quad \times p(\boldsymbol b, \sigma^2 \mid \text{data})\, d\boldsymbol b\, d\sigma^2.
+\end{aligned}
+$$
+
+First fix $\sigma^2$. Next month's return $\boldsymbol b + \sigma\varepsilon_{T+1}$ sums two independent
+normals, the mean $N(\boldsymbol b_T, \sigma^2 V_T)$ and the shock $N(0, \sigma^2)$, so the variances add:
+
+$$
+\Ret{r^e_{T+1}} \mid \sigma^2, \text{data} \sim N\big(\boldsymbol b_T,\ \sigma^2(1 + V_T)\big).
+$$
+
+Then average over $\sigma^2$. With $m = \boldsymbol b_T$, $c = 1 + V_T$ and $q = (r - m)^2/c$, the integrand is, up
+to constants, $(\sigma^2)^{-(\nu_T + 1)/2 - 1}e^{-(\nu_Ts_T^2 + q)/(2\sigma^2)}$, an inverse-gamma kernel whose
+integral is proportional to $(\nu_Ts_T^2 + q)^{-(\nu_T + 1)/2}$, so to
+$\big(1 + (r - m)^2/(\nu_Ts_T^2c)\big)^{-(\nu_T+1)/2}$. That is a Student t density:
+
+$$
+\Ret{r^e_{T+1}} \mid \text{data} \sim t_{\nu_T}\big(\boldsymbol b_T,\ s_T^2(1 + V_T)\big).
+$$
+
+The **plug-in** investor uses $N(\boldsymbol b_T, s_T^2)$, taking the estimates as the truth. The t is wider for two
+reasons: $1 + V_T$ from the unknown mean, and $\nu_T/(\nu_T - 2)$, the t's variance over its squared scale, from the
+unknown variance:
+
+$$
+\operatorname{Var}(\Ret{r^e_{T+1}} \mid \text{data}) = s_T^2\,(1 + V_T)\,\frac{\nu_T}{\nu_T - 2}.
+$$
+
+It also has fatter tails than the normal, as the averaged bell curves suggested.
+
+### The weight under the predictive distribution
+
+Put a weight $w$ on stocks and the rest in Treasury bills. A mean–variance investor picks $w$ to maximise
+$w\,\mathbb{E}[\Ret{r^e}] - \tfrac{\gamma}{2}w^2\operatorname{Var}(\Ret{r^e})$. Setting the derivative to zero gives
+$w = \mathbb{E}[\Ret{r^e}]/(\gamma\operatorname{Var}(\Ret{r^e}))$, the formula of Chapter 13, applied as there to the
+log excess return, which is close to the simple excess return the investor earns. The two investors put different
+moments into it:
+
+$$
+\begin{aligned}
+w_{\text{plug-in}} &= \frac{\boldsymbol b_T}{\gamma\, s_T^2}, \\
+w_{\text{Bayes}} &= \frac{\boldsymbol b_T}{\gamma\, s_T^2 (1 + V_T)} \cdot \frac{\nu_T - 2}{\nu_T}.
+\end{aligned}
+$$
+
+Divide the second by the first:
+
+$$
+\frac{w_{\text{Bayes}}}{w_{\text{plug-in}}} = \frac{\nu_T - 2}{\nu_T\,(1 + V_T)}.
+$$
+
+With thirty years of data, $\nu_T = 360$ and $V_T = 1/360$, so the ratio is $(358/360)(360/361) = 0.992$. Over one
+month, estimation risk trims the weight by less than 1%.
+
+### Why the horizon matters
+
+Now hold the weight for $k$ months:
+$\Ret{r^e_{t \to t+k}} = k\boldsymbol b + \sigma(\varepsilon_{t+1} + \dots + \varepsilon_{t+k})$. Fix $\sigma^2$.
+The $k$ independent shocks add variance $k\sigma^2$. The mean is multiplied by $k$, so its uncertainty adds
+$k^2\sigma^2V_T$:
+
+$$
+\begin{aligned}
+\Ret{r^e_{t \to t+k}} \mid \sigma^2 &\sim N\big(k\boldsymbol b_T,\ k\sigma^2 + k^2\sigma^2V_T\big) \\
+&= N\big(k\boldsymbol b_T,\ \sigma^2 k(1 + kV_T)\big).
+\end{aligned}
+$$
+
+Averaging over $\sigma^2$ as before gives $t_{\nu_T}\big(k\boldsymbol b_T,\ s_T^2k(1 + kV_T)\big)$. Its variance per
+month is $s_T^2(1 + kV_T)\nu_T/(\nu_T - 2)$, which **rises with the horizon**. The plug-in
+$N(k\boldsymbol b_T, ks_T^2)$ keeps $s_T^2$ per month. The mean–variance weight over $k$ months divides
+$k\boldsymbol b_T$ by $\gamma$ times the $k$-month variance, the $k$ cancels, and
+
+$$
+\begin{aligned}
+\frac{w_{\text{Bayes}}}{w_{\text{plug-in}}} &= \frac{\nu_T - 2}{\nu_T\,(1 + kV_T)} \\
+&= \frac{\nu_T - 2}{\nu_T\,(1 + k/T)}.
+\end{aligned}
+$$
+
+Only $k/T$ matters. When the horizon equals the sample, the variance per month about doubles and the weight is
+about halved. In the widget, choose mean–variance utility and a sample of 120 months: at a horizon of 120 months
+the weights are 0.64 and 1.31. Johannes, Korteweg & Polson (2014) find this rise in several of their models (we
+cite their working paper by pdf page: pdf p. 17).
+
+### Power utility
+
+Johannes, Korteweg & Polson use power utility of wealth (pdf p. 11), which sees the whole distribution, tails
+included. A dollar held for $k$ months grows to $W_{t+k} = e^{k\Rf{r^f_t}}(1 + w\,g)$, with
+$g = e^{\Ret{r^e_{t \to t+k}}} - 1$ the simple excess return, and $U(W) = W^{1-\gamma}/(1-\gamma)$. The derivative
+of $\mathbb{E}[U(W_{t+k})]$ with respect to $w$ is $\mathbb{E}[W_{t+k}^{-\gamma}e^{k\Rf{r^f_t}}g]$. Drop the
+positive factor $e^{k(1-\gamma)\Rf{r^f_t}}$, and the first-order condition is
+
+$$
+\mathbb{E}\big[(1 + w\,g)^{-\gamma}\, g\big] = 0.
+$$
+
+The library solves it under the predictive distribution, inside their caps $-2 \le w \le 3$ (pdf p. 11). At the
+thirty-year sample and $\gamma = 4$, the 120-month weight is 0.75 with estimation risk and 0.96 without, a ratio of
+0.79. The mean–variance weights, 0.62 and 0.83, are lower, because the mean simple return exceeds the mean log
+return by about half the variance. With 1,200 months of data the power ratio rises to 0.92.
+
+A simplification is in play. Above a weight of 1, a bad enough return costs more than all your wealth, so under
+the exact normal or t power utility rules such weights out. The library takes the expectation at 20 points and only
+asks wealth to stay positive there. At long horizons in short samples that limit can set the plug-in weight.
+
+### More data, less estimation risk
+
+$V_T = 1/T$ shrinks as the sample grows, so the two investors converge. But counting estimation risk does not
+remove it. In a simulated world (seed 2) with a known mean of 0.5% a month, a volatility of 4.5% and $\gamma = 4$,
+an investor who knew the mean would hold 0.74 for one month. After 60 months the plug-in weight is 2.01 and the
+Bayesian weight 1.92. Both are far from 0.74, because those five years of returns averaged 1.53% a month by chance.
+The Bayesian investor is more cautious, not better informed.
+
+### Learning one month at a time
+
+The predictive regression of Chapter 9 is
+$\Ret{r^e_{t+1}} = a + b\,\Signal{dp_t} + \sigma\varepsilon_{t+1}$, with $\boldsymbol b = (a, b)'$ and
+$x_t = (1, \Signal{dp_t})'$ (Johannes, Korteweg & Polson's $\alpha$ and $\beta$, pdf p. 5, which here are a
+pricing error and an exposure).
+
+Today's posterior is tomorrow's prior. When the return of month $t+1$ arrives, apply the updating rules to one
+row of data, with the belief after month $t$ as the prior:
+
+$$
+\begin{aligned}
+V_{t+1}^{-1} &= V_t^{-1} + x_t x_t', \\
+\boldsymbol b_{t+1} &= V_{t+1}\big(V_t^{-1}\boldsymbol b_t + x_t\Ret{r^e_{t+1}}\big), \\
+\nu_{t+1} &= \nu_t + 1, \\
+\nu_{t+1}s_{t+1}^2 &= \nu_ts_t^2 + \big(\Ret{r^e_{t+1}} - x_t'\boldsymbol b_{t+1}\big)^2 \\
+&\quad + (\boldsymbol b_{t+1} - \boldsymbol b_t)'V_t^{-1}(\boldsymbol b_{t+1} - \boldsymbol b_t).
+\end{aligned}
+$$
+
+The two steps of the predictive distribution, with $x_t'\boldsymbol b$ (variance $\sigma^2x_t'V_tx_t$ given
+$\sigma^2$) in place of $\boldsymbol b$, give
+
+$$
+\Ret{r^e_{t+1}} \mid \text{data}_{1:t} \sim t_{\nu_t}\big(x_t'\boldsymbol b_t,\ s_t^2(1 + x_t'V_tx_t)\big).
+$$
+
+Like $V_T$ above, $x_t'V_tx_t$ is large when the data are few. It is also large when $\Signal{dp_t}$ is far from
+its average, where the regression line is least certain.
+
+<details>
+<summary>Why x'Vx grows with the distance from the average</summary>
+
+With the trained prior (below), $V_t = (X'X)^{-1}$ for the $t$ rows $(1, \Signal{dp_s})$. With $\bar x$ the
+average of $\Signal{dp_s}$ and $S = \sum_s(\Signal{dp_s} - \bar x)^2$, $X'X$ has entries $t$, $t\bar x$, $t\bar x$
+and $S + t\bar x^2$, and determinant $tS$, so
+
+$$
+V_t = \frac{1}{tS}\begin{pmatrix} S + t\bar x^2 & -t\bar x \\ -t\bar x & t \end{pmatrix}.
+$$
+
+For $x_t = (1, x)'$,
+
+$$
+\begin{aligned}
+x_t'V_tx_t &= \frac{S + t\bar x^2 - 2t\bar x x + t x^2}{tS} \\
+&= \frac{S + t(x - \bar x)^2}{tS} \\
+&= \frac{1}{t} + \frac{(x - \bar x)^2}{S}.
+\end{aligned}
+$$
+
+The first term is the $1/T$ of before; the second grows with the squared distance of $\Signal{dp_t}$ from its
+average.
+
+</details>
+
+### A Bayesian investor in real time
+
+Johannes, Korteweg & Polson (pdf p. 13) train the prior by updating a flat prior on the 36 months of 1927–1929.
+We do the same with `goyal-welch-monthly`; the first forecast, for January 1930, is a t with 34 degrees of
+freedom. Since the prior was flat before training, $\boldsymbol b_t$ is the OLS estimate on all data since 1927.
+So the Bayesian and plug-in investors make **the same forecasts** and differ only in the variance around them.
+
+Learning is slow. The posterior mean of the slope $b$ is 0.106 after January 1930 (99% interval −0.066 to
+0.279), 0.0061 after December 2007 (−0.0041 to 0.0162) and 0.0032 after December 2025 (−0.0049 to 0.0114).
+After 96 years, a zero slope is still well inside the interval.
+
+Each month, three investors with $\gamma = 4$ choose a one-month weight by power utility, inside the caps. The
+**Bayesian** investor uses the predictive t above, the "CV" model of Johannes, Korteweg & Polson (pdf p. 8). The
+**plug-in** investor ("CV-OLS") uses a normal with variance $s_t^2$ around the same forecast. The investor
+**without a predictor** ("CV-CM") learns only the mean. The **certainty-equivalent yield** $\mathit{CE}$ is the
+riskless return, in % a year, with the same realised power utility as the strategy's monthly gross return
+$1 + R_{t+1} = 1 + \Rf{R^f_t} + w_t\Ret{R^e_{t+1}}$:
+
+$$
+\begin{aligned}
+\mathit{CE} &= 12\big(m^{1/(1-\gamma)} - 1\big), \\
+m &= \operatorname{mean}\big((1 + R_{t+1})^{1-\gamma}\big).
+\end{aligned}
+$$
+
+| Investor, 1930–2007 | Our $\mathit{CE}$ | Our Sharpe | Their $\mathit{CE}$ | Their Sharpe |
+|---|---|---|---|---|
+| Bayesian, dividend yield (CV) | 3.27 | 0.040 | −7.04 | 0.025 |
+| Plug-in OLS, dividend yield (CV-OLS) | 1.18 | 0.029 | −8.60 | 0.005 |
+| Bayesian, no predictor (CV-CM) | 4.98 | 0.097 | 4.77 | 0.089 |
+
+$\mathit{CE}$ in % a year, Sharpe ratios monthly, $\gamma = 4$, one-month horizon. The last two columns are
+**theirs**: Johannes, Korteweg & Polson, Table 1, dividend-yield data (pdf p. 23). The ranking is the same:
+no predictor beats both dividend-yield investors, and the Bayesian beats the plug-in. Our dividend-yield investors
+lose far less. Our dividend yield is the S&P 500's from Goyal and Welch's file; theirs uses CRSP dividends on all
+NYSE, AMEX and NASDAQ stocks (pdf p. 12). Prior details and data vintage differ too.
+
+The Bayesian investor gains in the early 1930s, when $t$ was small and $\Signal{dp_t}$ swung far from its
+average. In June 1932 the plug-in investor was short 1.31 times wealth and the Bayesian investor short 0.74.
+From 1940 on, their weights never differ by more than 0.01, and over 1940–2007 their $\mathit{CE}$ yields are level:
+5.96% and 5.97% a year.
+
+<Callout type="warning">Counting estimation risk helps, but here it does not rescue the dividend yield. The
+investor who ignored the predictor did best, as the historical mean did in Chapter 13.</Callout>
+
+### What Johannes, Korteweg & Polson add
+
+Our investors keep the volatility constant and the slope fixed; Johannes, Korteweg & Polson relax both. In their
+stochastic-volatility models the variance moves over time and is learned with the parameters (pdf pp. 6–7). This
+fattens the tails: predictive excess kurtosis averages 0.02 with constant volatility and 8.75 with stochastic
+volatility, near the data's 7.5 (pdf p. 17). Their drifting-coefficient models let the slope wander as a
+mean-reverting process (pdf p. 8). Both need particle filters (pdf p. 10). With stochastic volatility and the
+dividend yield, their one-month $\mathit{CE}$ at $\gamma = 4$ is 6.43%, above the 5.52% without a predictor, and
+significant at 5% in their simulations (pdf p. 23). Estimation risk, they conclude, is needed but not enough on its
+own (pdf p. 2). This chapter builds only the constant-volatility part.
+
+## <span class="section-tag">Playground</span> Race the Bayesian investor
+
+The widget races the Bayesian investor on the dividend yield, as Chapter 13 raced each predictor, and shows the
+bets behind the score. It needs a second or two to compute.
+
+<OOSRace client:visible preset="bayes" />
+
+<p class="try-this"><strong>Try this:</strong> on the forecast race, the Bayesian and plug-in lines lie on top of
+each other, both at an $R^2_{OS}$ of −2.62% over 1930–2007. Switch to "weights": the two dp investors differ only in
+the early 1930s, yet that gap is worth 2.09 points of $\mathit{CE}$ a year.</p>
+
+<p class="try-this"><strong>Try this too:</strong> switch the sample to 1930–2025. The ranking stays, and the
+$\mathit{CE}$ yields become 3.41%, 1.71% and 5.09%.</p>
+
+### What the playground can and cannot show
+
+One history, one predictor, one risk aversion, one prior. A gap of two points of $\mathit{CE}$ that comes from a
+few years in the 1930s is fragile: a prior trained on other years could move it. We report no standard errors;
+Johannes, Korteweg & Polson judge their numbers against 500 simulated histories without predictability
+(pdf p. 12). And these investors look one month ahead, with no plan for what they will learn later.
+
+## <span class="section-tag">Check yourself</span> Three questions
+
+<Quiz
+  client:visible
+  question="Returns are i.i.d., and the prior adds nothing. With $T = 240$ months of data and a horizon of $k = 240$ months, how does the mean–variance weight with estimation risk compare with the plug-in weight?"
+  options={["About the same", "About 5% smaller", "About half", "About a quarter of it"]}
+  answer={2}
+  explanation="The ratio is $(\\nu_T - 2)/(\\nu_T(1 + k/T))$. With $k = T$, $1 + k/T = 2$ and $(\\nu_T - 2)/\\nu_T$ is close to 1."
+/>
+
+<Quiz
+  client:visible
+  question="Why does estimation risk grow with the horizon $k$, when the shocks $\sigma\varepsilon$ of different months are independent?"
+  options={["Because $\\sigma^2$ rises over time", "Because the unknown mean is the same in every month, so its error adds up across the $k$ months", "Because the investor rebalances every month", "Because the t has fewer degrees of freedom at long horizons"]}
+  answer={1}
+  explanation="The $k$ shocks add variance $k\\sigma^2$, but the mean enters as $k\\boldsymbol b$, so its uncertainty adds $k^2\\sigma^2V_T$. The variance per month, $\\sigma^2(1 + kV_T)$, rises with $k$."
+/>
+
+<Quiz
+  client:visible
+  question="With the prior trained on 1927–1929, the Bayesian and plug-in investors on the dividend yield have the same $R^2_{OS}$. Why?"
+  options={["Both use the same forecast $x_t'\\boldsymbol b_t$ and differ only in the variance around it", "The race ignores the predictor", "The Bayesian prior forces the slope $b$ to zero", "Both investors hold the same weight every month"]}
+  answer={0}
+  explanation="The prior is flat before training, so $\\boldsymbol b_t$ is OLS on all data since 1927. Estimation risk changes only the bets, through $s_t^2(1 + x_t'V_tx_t)$ and the t tails."
+/>
+
+## <span class="section-tag">Recap & next up</span> What to remember
+
+- The predictive distribution averages the model over the posterior. It is wider and fatter-tailed than the
+  plug-in: $t_{\nu_T}(\boldsymbol b_T, s_T^2(1 + V_T))$ against $N(\boldsymbol b_T, s_T^2)$.
+- The unknown mean is the same in every month, so the predictive variance per month rises with the horizon, as
+  $1 + kV_T = 1 + k/T$ with a prior that adds nothing.
+- Estimation risk cuts the weight on stocks a little at one month and a lot at long horizons and in short samples.
+  Caution does not fix a sample mean that is high by chance.
+- In real time on the dividend yield, 1930–2007, the Bayesian investor beats the plug-in investor
+  ($\mathit{CE}$ 3.27% against 1.18% a year), and the investor without a predictor beats both (4.98%), as in
+  Johannes, Korteweg & Polson.
+
+**Next up:** Chapter 52, *Learning about consumption dynamics*, turns from the investor's portfolio to learning
+about the economy itself.
+
+### Further reading
+
+- Johannes, Korteweg & Polson (2014)
+- Goyal & Welch (2008)
