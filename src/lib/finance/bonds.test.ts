@@ -250,14 +250,14 @@ describe('Treasury constant-maturity yields', () => {
     expect(() => billBondEquivalent(4, 91)).toThrow(RangeError);
   });
 
-  test('treasuryCurve: December 2000, and the gap from 1987-01 to 1993-09 kept as it is', () => {
+  test('treasuryCurve: December 2000, and the months with a null GS20, 1987-01 to 1993-09, skipped', () => {
     const tr = treasuryCurve(FRED);
     expect(tr.maturities).toEqual([1, 2, 3, 5, 7, 10, 20, 30]);
     const t = tr.dates.indexOf('2000-12-01');
     [0.056, 0.0535, 0.0526, 0.0517, 0.0528, 0.0524, 0.0564, 0.0549].forEach((v, i) => expect(tr.par[t][i]).toBeCloseTo(v, 14));
     expect(tr.bill[t]).toBeCloseTo((365 * 0.0577) / (360 - 0.0577 * 91), 14); // TB3MS = 5.77
     const gap = tr.dates.indexOf('1986-12-01');
-    expect([tr.dates.length, tr.dates[gap + 1]]).toEqual([515, '1993-10-01']);
+    expect([tr.dates.length, tr.dates[gap + 1]]).toEqual([517, '1993-10-01']);
   });
 });
 
