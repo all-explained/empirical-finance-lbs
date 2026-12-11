@@ -3,7 +3,7 @@ id: TASK-045
 title: 'Plan: decompose M-19'
 milestone: M-19
 state: approved
-depends_on: [TASK-044]
+depends_on: [TASK-044, TASK-208]
 delivery: pr
 kind: plan
 ---

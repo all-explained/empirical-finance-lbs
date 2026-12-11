@@ -295,6 +295,15 @@ flowchart TD
   end
   subgraph M_18["M-18 · Part XVI: Intermediaries and frictions"]
     TASK_044["TASK-044 Plan: decompose M-18"]
+    TASK_203["TASK-203 Data: broker-dealer assets and liabilities from the Financial Accounts, and the He–Kelly–Manela capital ratio and factor"]
+    TASK_204["TASK-204 Library: the He–Krishnamurthy intermediary economy, its price–dividend ODE, state-dependent risk premia and seeded capital shocks"]
+    TASK_205["TASK-205 Library: the broker-dealer leverage factor, the capital ratio factor, and their two-pass tests on equity and Treasury portfolios"]
+    TASK_206["TASK-206 Library: margin-constrained speculators and liquidity spirals, and the price path of a supply shock when capital moves slowly"]
+    TASK_207["TASK-207 Library: covered interest parity, the cross-currency basis, the arbitrage round trip net of balance-sheet costs, and a seeded quarter-end panel"]
+    TASK_208["TASK-208 Chapter 58: Intermediary asset pricing"]
+    TASK_209["TASK-209 Chapter 59: Slow-moving capital and liquidity spirals"]
+    TASK_210["TASK-210 Chapter 60: CIP violations and capital regulation"]
+    TASK_211["TASK-211 Orchestrator reads Part XVI and signs it off"]
   end
   subgraph M_19["M-19 · Part XVII: Frontier topics"]
     TASK_045["TASK-045 Plan: decompose M-19"]
@@ -362,6 +371,7 @@ flowchart TD
   TASK_043 --> TASK_044
   TASK_199 --> TASK_044
   TASK_044 --> TASK_045
+  TASK_208 --> TASK_045
   TASK_025 --> TASK_047
   TASK_046 --> TASK_049
   TASK_046 --> TASK_050
@@ -544,6 +554,14 @@ flowchart TD
   TASK_199 --> TASK_202
   TASK_200 --> TASK_202
   TASK_201 --> TASK_202
+  TASK_203 --> TASK_205
+  TASK_204 --> TASK_208
+  TASK_205 --> TASK_208
+  TASK_206 --> TASK_209
+  TASK_207 --> TASK_210
+  TASK_208 --> TASK_211
+  TASK_209 --> TASK_211
+  TASK_210 --> TASK_211
   classDef draft stroke-dasharray: 4 3
   classDef cancelled opacity:0.45
   classDef decision fill:#f3e8ff,stroke:#7c3aed
