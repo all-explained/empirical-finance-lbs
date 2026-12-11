@@ -66,8 +66,8 @@ in `/tmp` that is not committed.
 
 ## Timing and truncation
 
-One `gormsenStrips` call over maturities 1 to 120 months takes 0.064 ms (mean of 1,000 calls after warm-up, Apple M2
-Pro, Node through Vitest). That is far below one 16 ms frame, so a widget can redraw on every slider move.
+One `gormsenStrips` call over maturities 1 to 120 months takes 0.046 ms (mean of 1,000 calls after 200 warm-up calls,
+Apple M2 Pro, Node through Vitest; an earlier run gave 0.064 ms). That is far below one 16 ms frame, so a widget can redraw on every slider move.
 
 The index sum runs explicitly to `INDEX_TRUNCATION` = 1,200 months (100 years). The rest is a geometric series in
 closed form: beyond that point the loadings have converged, so each further strip is worth $e^{\Delta A^D_\infty}$
