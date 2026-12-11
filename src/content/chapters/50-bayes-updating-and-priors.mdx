@@ -1,0 +1,408 @@
+---
+title: "Bayes updating and priors"
+part: 14
+chapter: 50
+difficulty: 2
+prerequisites: [2]
+summary: "Update a belief about the mean return with Bayes' rule, see how many years of data it takes to overrule a prior, choose and defend a prior, and track a mean that moves with the Kalman filter."
+---
+
+import BayesUpdater from '../../components/plots/BayesUpdater';
+import KalmanTracker from '../../components/plots/KalmanTracker';
+import Callout from '../../components/ui/Callout.astro';
+import { Quiz } from '../../components/ui/Quiz';
+
+<Callout type="note" title="What you need from Chapter 2">
+[Chapter 2](/empirical-finance-lbs/chapters/02-expected-return-and-risk/) estimates a mean return by the sample
+mean and measures its precision by the standard error $\sigma/\sqrt{T}$. This chapter keeps both and adds the one
+thing the standard error leaves out: what you believed before you saw the data.
+</Callout>
+
+## <span class="section-tag">Hook</span> What should a century of returns change your mind about?
+
+[Chapter 49](/empirical-finance-lbs/chapters/49-dividend-strips-and-the-equity-term-structure/) closed Part XIII
+with a question: what do investors learn from the data they watch? Start with the most watched number in finance.
+From July 1926 to August 2026, the US stock market beat one-month Treasury bills by 0.70% a month, or 8.3% a year,
+with a standard error of 1.8% a year (`ff3-monthly`, 1,202 months).
+
+That standard error is the answer of someone who knew nothing before July 1926. Nobody is like that. Picture two
+investors. Before seeing a single return, the first believed the premium was about 5% a year, and very unlikely to
+be above 10%. The second had no view at all. Both watch the same century.
+
+So here is the question. Where should each of them end up? And how many years of data does it take before the
+data outweigh what you believed?
+
+## <span class="section-tag">Intuition</span> Two beliefs and a compromise
+
+Think of a belief about the mean return $\mu$ as a curve: high where you think $\mu$ probably is, low where you
+think it is not. The width of the curve is how unsure you are. Before any data, this curve is your **prior**.
+
+Each month adds a return. The returns on their own draw a second curve, the **likelihood**. It is centred at
+the sample mean and gets narrower as the months pile up, exactly like the standard error of Chapter 2. Your new
+belief, the **posterior**, is a compromise between the two curves. It sits between their centres, closer to
+whichever curve is narrower, and it is narrower than both.
+
+The widget starts with a sceptic's prior: a premium of 2% a year, give or take 3%. The returns are simulated, and
+their true mean is 6% a year.
+
+<BayesUpdater client:visible />
+
+<p class="try-this"><strong>Try this:</strong> the widget opens after 120 months, ten years of data. The sample
+mean is 6.4% a year, but the posterior mean is only 3.2%, with a 95% interval from −1.8% to 8.2%. The prior still
+has a weight of 73.0%. Press "▶ Play". At month 324 the weight is exactly 50.0%: from there on the data count for
+more than the prior. At month 600 the posterior mean is 4.0%, and the prior still has a weight of 35.1%.</p>
+
+Now drag the prior's standard deviation $\tau_0$ up to 12%. The prior curve flattens, and the posterior jumps
+almost onto the likelihood. A vague prior gives way at once. A confident one takes decades.
+
+<Callout type="key">A belief is a distribution. Bayes' rule combines the prior and the data, and each gets a
+weight in proportion to its precision, one over its variance. A confident prior needs many years of data before
+the data outweigh it.</Callout>
+
+## <span class="section-tag">Formalisation</span> Bayes' rule for a mean, then for a mean that moves
+
+### The model and the prior
+
+Write $r_t$ for the market's excess return in month $t$, over the risk-free rate. Elsewhere in this course $r$ is a
+log return; in Part XIV, $r_t$ is simply the month's return that the learner observes, and here it is the simple
+excess return. Assume the returns are independent and normal around a fixed mean:
+
+$$
+r_t = \mu + \varepsilon_t, \qquad \varepsilon_t \sim N(0, \sigma^2).
+$$
+
+We treat $\sigma$ as known. That is a simplification, but a mild one: Chapter 2 showed that a century pins
+$\sigma$ down far better than $\mu$. The prior is $\mu \sim N(\Prob{\mu_0}, \tau_0^2)$: a centre $\mu_0$ and a
+standard deviation $\tau_0$, both per month.
+
+### Bayes' rule, by completing the square
+
+Bayes' rule says the posterior is proportional to the likelihood times the prior. Write "data" for the
+returns $r_1, \dots, r_T$:
+
+$$
+p(\mu \mid \text{data}) \propto p(\text{data} \mid \mu)\,p(\mu).
+$$
+
+Anything that does not contain $\mu$ is a constant here. The returns are independent, so the likelihood is a
+product of normal densities:
+
+$$
+\begin{aligned}
+p(r_1, \dots, r_T \mid \mu)
+&\propto \prod_{t=1}^T e^{-(r_t - \mu)^2/(2\sigma^2)} \\
+&= e^{-\sum_t (r_t - \mu)^2/(2\sigma^2)}.
+\end{aligned}
+$$
+
+Add and subtract the sample mean $\Data{\bar r} = \tfrac1T\sum_t r_t$ inside the square:
+
+$$
+\begin{aligned}
+\textstyle\sum_t (r_t - \mu)^2
+&= \textstyle\sum_t (r_t - \bar r)^2 \\
+&\quad + T(\bar r - \mu)^2 .
+\end{aligned}
+$$
+
+<details>
+<summary>Why the cross term drops out</summary>
+
+Write $r_t - \mu = (r_t - \bar r) + (\bar r - \mu)$ and square it:
+$(r_t - \bar r)^2 + 2(r_t - \bar r)(\bar r - \mu) + (\bar r - \mu)^2$. Sum over $t$. The middle term is
+$2(\bar r - \mu)\sum_t (r_t - \bar r)$, and $\sum_t (r_t - \bar r) = T\bar r - T\bar r = 0$. The last term is the
+same in every month, so it sums to $T(\bar r - \mu)^2$.
+
+</details>
+
+The first sum does not contain $\mu$, so it is part of the constant. The data enter only through $\bar r$ and $T$.
+Multiply by the prior and collect the exponent:
+
+$$
+\begin{aligned}
+p(\mu \mid \text{data}) &\propto e^{-\frac12[\,\cdot\,]}, \\
+[\,\cdot\,] &= \frac{(\mu - \mu_0)^2}{\tau_0^2} + \frac{T(\mu - \bar r)^2}{\sigma^2}.
+\end{aligned}
+$$
+
+Expand both squares and sort the bracket by powers of $\mu$:
+
+$$
+\begin{aligned}
+[\,\cdot\,] &= \mu^2\Big(\frac{1}{\tau_0^2} + \frac{T}{\sigma^2}\Big) \\
+&\quad - 2\mu\Big(\frac{\mu_0}{\tau_0^2} + \frac{T\bar r}{\sigma^2}\Big) + \text{const},
+\end{aligned}
+$$
+
+where const holds the terms without $\mu$. Give the two brackets names:
+
+$$
+\begin{aligned}
+\frac{1}{\tau_T^2} &= \frac{1}{\tau_0^2} + \frac{T}{\sigma^2}, \\
+\hat\mu_T &= \tau_T^2\Big(\frac{\Prob{\mu_0}}{\tau_0^2} + \frac{T\Data{\bar r}}{\sigma^2}\Big).
+\end{aligned}
+$$
+
+Then the bracket is $(\mu^2 - 2\mu\hat\mu_T)/\tau_T^2 + \text{const}$. Add and subtract
+$\hat\mu_T^2/\tau_T^2$ to complete the square: it becomes $(\mu - \hat\mu_T)^2/\tau_T^2$ plus a new constant,
+$\text{const} - \hat\mu_T^2/\tau_T^2$, which again has no $\mu$.
+So
+
+$$
+p(\mu \mid \text{data}) \propto e^{-(\mu - \hat\mu_T)^2/(2\tau_T^2)},
+$$
+
+which is the density of a normal. The posterior is $\mu \mid \text{data} \sim N(\Model{\hat\mu_T}, \tau_T^2)$.
+Normal in, normal out: that is why this prior is called **conjugate**.
+
+### Precisions add, and the mean is a weighted average
+
+Call one over a variance a **precision**. The first line says the posterior precision is the prior's precision
+plus the data's, $T/\sigma^2$: one over the squared standard error of $\bar r$. Precisions add, so the posterior
+is always tighter than the prior and than the data alone.
+
+The second line is a weighted average. Divide the precisions by their sum:
+
+$$
+\begin{aligned}
+\Model{\hat\mu_T} &= \frac{\sigma^2/\tau_0^2}{\sigma^2/\tau_0^2 + T}\,\Prob{\mu_0} \\
+&\quad + \frac{T}{\sigma^2/\tau_0^2 + T}\,\Data{\bar r}.
+\end{aligned}
+$$
+
+The number $\sigma^2/\tau_0^2$ has a plain meaning. It is the number of months of data that carry as much
+precision as the prior. **The prior counts as $\sigma^2/\tau_0^2$ months of data.** When $T$ equals it, each side
+gets weight one half. In the widget, $\sigma = 4.5\%$ a month and $\tau_0 = 3\%/12 = 0.25\%$ a month, so
+$\sigma^2/\tau_0^2 = 324$ months, and that is why the weight crossed 50% at month 324.
+
+The readout's "weight on prior mean" is the first fraction. It falls like one over $T$, so the data always win in
+the end, but a prior with a small $\tau_0$ holds on for a long time.
+
+### The equity premium in numbers
+
+Now use the real data. Over the 1,202 months of `ff3-monthly`, $\bar r = 0.70\%$ a month and the sample standard
+deviation is $\sigma = 5.30\%$ a month. With no prior, the 95% interval for the premium is $\bar r \pm 1.96$
+standard errors: 4.8% to 11.9% a year. Here are two priors, both stated a year.
+
+- **Prior A, vague:** $\mu_0 = 6\%$ and $\tau_0 = 6\%$ a year. It is worth $\sigma^2/\tau_0^2 = 112$ months, about
+  9.4 years of data.
+- **Prior B, economic:** $\mu_0 = 5\%$ and $\tau_0 = 2.5\%$ a year. It puts 95% of its weight between 0.1% and
+  9.9% a year. It is worth 648 months, or 54.0 years of data.
+
+| | Prior A | Prior B |
+|---|---|---|
+| Posterior mean $\hat\mu_T$, a year | 8.15% | 7.18% |
+| 95% interval, a year | 4.71% to 11.59% | 4.28% to 10.07% |
+| Posterior SD $12\,\tau_T$, a year | 1.75% | 1.48% |
+| Weight on the prior mean | 8.6% | 35.0% |
+
+A century overrules Prior A: its weight is below a tenth. It does not overrule Prior B, which still has more than
+a third of the weight and pulls the estimate down by 1.2 points, from the 8.35% of the data alone. The copy below opens on the market after all
+1,202 months, with the sceptic's prior from the Intuition. Set the prior to A or to B: the readout shows that
+row of the table, rounded to one decimal.
+
+<BayesUpdater client:visible initialSource="ff3" initialMonth={1202} />
+
+### How to choose and defend a prior
+
+Prior B is not a guess. It writes down two economic limits. First, the market is risky and investors dislike risk,
+so a negative premium is implausible. Second, the market's volatility is 18.4% a year, so a premium of 10% a year
+would be a Sharpe ratio of 0.54 for the whole market. That is a judgement: at that price, stocks would look so
+cheap that buying would push their prices up and the premium down. Put the 95% range from 0% to 10% and you get
+$\mu_0 = 5\%$ and $\tau_0 \approx 10\%/(2 \times 1.96)$, about 2.5%.
+
+A second way avoids judgement: let early data set the prior. Johannes, Korteweg & Polson (2014, working paper pdf
+p. 13) train the priors of their predictive regressions on 1927–1929. They start from a prior that says nothing, update it on those years, and
+use the result as the prior for the rest. Do the same here. With a flat start, the first 42 months, July 1926 to
+December 1929, give the prior $N(\bar r_{\text{train}}, \sigma^2/42)$: 13.95% a year with a standard deviation
+of 9.82%. The late 1920s were a boom, so this prior is optimistic and wide.
+
+Now update it on the other 1,160 months. Precisions add, and the weights are 42 and 1,160 months, so the
+posterior mean is $(42\,\bar r_{\text{train}} + 1160\,\bar r_{\text{rest}})/1202$, which is the full-sample mean. The
+posterior is exactly the flat-prior answer: 8.35% a year with a standard deviation of 1.83%. A training sample
+makes a prior honest, because it comes from data rather than opinion. It does not add information: it is the
+start of the same sample.
+
+### What a prior cannot do
+
+- **It cannot add information.** A tight prior narrows the interval only because it claims to know something. If
+  the claim is wrong, the posterior is confidently wrong, and the data take $\sigma^2/\tau_0^2$ months to undo it.
+- **It cannot learn a value it rules out.** As $\tau_0 \to 0$, the prior counts as infinitely many months, and the
+  posterior never moves. A prior with zero weight on a region keeps zero weight there for ever.
+- **It cannot rescue a wrong model.** The derivation assumed that $\mu$ never moves. Then the weight on each new
+  month falls toward zero, and learning stops. Adam & Nagel (2023, working paper pdf p. 30) note that with fixed
+  parameters, the effects of learning fade in the long run. If the true mean drifts, this learner stops
+  following it.
+- **Its tails can matter more than its centre.** Adam & Nagel (pdf p. 31) give a sharp example. Risk-neutral
+  investors price a stock while they learn the growth rate of its dividends. If their prior puts even a tiny weight
+  on growth faster than the rate at which they discount, the price is infinite. Limits on what the prior allows are
+  not a detail.
+
+### A mean that moves: the Kalman filter
+
+Suppose instead that the mean drifts. Let $\mu_t$ be the mean in month $t$, an AR(1) as in
+[Chapter 5](/empirical-finance-lbs/chapters/05-persistence-ar1-and-var/), seen through noisy returns:
+
+$$
+\begin{aligned}
+\mu_t &= \bar\mu + \phi(\mu_{t-1} - \bar\mu) + u_t, \\
+r_t &= \mu_t + \varepsilon_t,
+\end{aligned}
+$$
+
+with $u_t \sim N(0, \sigma_u^2)$ and $\varepsilon_t \sim N(0, \sigma^2)$. With $\phi = 1$ the mean is a random
+walk. The widget simulates such a mean (dashed) and the returns around it (dots). The solid line is the
+estimate that the steps below compute.
+
+<KalmanTracker client:visible />
+
+Each month has two steps. **Predict:** before month $t$, your belief about $\mu_t$ is the belief about $\mu_{t-1}$
+moved one step by the AR(1). Its mean shrinks toward $\bar\mu$, and its variance grows by the new shock:
+
+$$
+\begin{aligned}
+\hat\mu_{t\mid t-1} &= \bar\mu + \phi(\hat\mu_{t-1\mid t-1} - \bar\mu), \\
+V_{t\mid t-1} &= \phi^2 V_{t-1\mid t-1} + \sigma_u^2 .
+\end{aligned}
+$$
+
+**Update:** this is the normal prior of the last section, $N(\hat\mu_{t\mid t-1}, V_{t\mid t-1})$, with one
+return, $T = 1$. Precisions add, $1/V_{t\mid t} = 1/V_{t\mid t-1} + 1/\sigma^2$, so
+
+$$
+V_{t\mid t} = \frac{V_{t\mid t-1}\,\sigma^2}{V_{t\mid t-1} + \sigma^2} = (1 - \mathcal{K}_t)V_{t\mid t-1},
+$$
+
+where the **Kalman gain** is
+
+$$
+\mathcal{K}_t = \frac{V_{t\mid t-1}}{V_{t\mid t-1} + \sigma^2}.
+$$
+
+The weighted-average formula with $T = 1$ gives weight $1 - \mathcal{K}_t$ to the predicted mean and
+$\mathcal{K}_t$ to the new return:
+
+$$
+\begin{aligned}
+\hat\mu_{t\mid t} &= (1 - \mathcal{K}_t)\,\hat\mu_{t\mid t-1} + \mathcal{K}_t\,r_t \\
+&= \hat\mu_{t\mid t-1} + \mathcal{K}_t\,(r_t - \hat\mu_{t\mid t-1}).
+\end{aligned}
+$$
+
+The gain is the share of this month's surprise that you add to your estimate. The gain is a curly
+$\mathcal{K}$ and the variance a $V$ because, in this course, $K$ counts factors and $P$ is a price.
+
+**A fixed mean is the special case** $\phi = 1$, $\sigma_u = 0$. Then $V_{t\mid t-1} = \tau_{t-1}^2 =
+\sigma^2/(\sigma^2/\tau_0^2 + t - 1)$, and the gain is
+
+$$
+\mathcal{K}_t = \frac{1}{\sigma^2/\tau_0^2 + t}.
+$$
+
+It falls toward zero: each new month counts less than the one before, and every month ends up with the same
+weight. That is the expanding-window historical mean of
+[Chapter 13](/empirical-finance-lbs/chapters/13-out-of-sample-predictability/), with a prior in front. In the
+widget's random walk the start belief is $\pm 0.5\%$ a month, worth 81 months, so this learner's gain would be
+0.0122 in month 1 and 0.0015 in month 600.
+
+**A moving mean never lets the gain reach zero.** Each month the shock $\sigma_u^2$ adds fresh uncertainty, so
+$V_{t\mid t-1}$ settles at a steady state $\bar V$ where the predict step adds back what the update step removes.
+For a random walk, $\bar V = \bar V\sigma^2/(\bar V + \sigma^2) + \sigma_u^2$. Multiply by $\bar V + \sigma^2$:
+
+$$
+\begin{aligned}
+\bar V^2 - \sigma_u^2\,\bar V - \sigma^2\sigma_u^2 &= 0, \\
+\bar V &= \tfrac12\big(\sigma_u^2 \\
+&\quad + \sqrt{\sigma_u^4 + 4\sigma^2\sigma_u^2}\big),
+\end{aligned}
+$$
+
+and the gain settles at $\mathcal{K} = \bar V/(\bar V + \sigma^2)$. When $\sigma_u$ is small next to $\sigma$,
+$\bar V \approx \sigma\sigma_u$ and $\mathcal{K} \approx \sigma_u/\sigma$: the gain is about the signal-to-noise
+ratio. With the widget's default, $\sigma_u/\sigma = 0.01$, the gain is 0.0117 in month 12 and settles at 0.0100.
+
+### Why the estimate becomes an exponentially weighted average
+
+In the steady state of a random walk, the update reads
+$\hat\mu_{t\mid t} = (1 - \mathcal{K})\hat\mu_{t-1\mid t-1} + \mathcal{K}r_t$, because $\hat\mu_{t\mid t-1} = \hat\mu_{t-1\mid t-1}$ when $\phi = 1$. Replace
+$\hat\mu_{t-1\mid t-1}$ by the same formula a month earlier, then again:
+
+$$
+\begin{aligned}
+\hat\mu_{t\mid t} &= \mathcal{K}r_t + (1 - \mathcal{K})\mathcal{K}r_{t-1} \\
+&\quad + (1 - \mathcal{K})^2\hat\mu_{t-2\mid t-2} \\
+&= \sum_{j \ge 0}\mathcal{K}(1 - \mathcal{K})^j\,r_{t-j}.
+\end{aligned}
+$$
+
+The return $j$ months back gets weight $\mathcal{K}(1 - \mathcal{K})^j$. The weights are fixed and fall at a
+constant rate. This is an **exponentially weighted average**, as Adam & Nagel (2023, pdf p. 30) point out: a
+Bayesian who believes the mean follows a random walk discounts old data. At the default gain, a return loses half
+its weight every 69 months, and the last ten years together get 70% of the weight. The posterior standard
+deviation settles at $\sqrt{\mathcal{K}}\,\sigma$ a month, 5.39% a year, and never shrinks further. Adam & Nagel make the
+same point: this learner's uncertainty never goes away.
+
+With $|\phi| < 1$ the weights are $\mathcal{K}((1 - \mathcal{K})\phi)^j$, which fall faster, and the rest of the
+weight goes to the long-run mean $\bar\mu$.
+
+## <span class="section-tag">Playground</span> Tune the filter
+
+This copy opens on the weights view for the random walk. Switch views and models freely.
+
+<KalmanTracker client:visible initialView="weights" />
+
+<p class="try-this"><strong>Try this:</strong> drag $\sigma_u/\sigma$ down to 0.002. The weights flatten, and the
+half-life grows to 347 months: the filter now behaves almost like the fixed-mean learner. Switch to "Path" and the
+estimate lags far behind the hidden mean. Then drag $\sigma_u/\sigma$ up to 0.1. The gain is 0.0951, the
+half-life is 7 months, and the estimate chases every few months of noise.</p>
+
+<p class="try-this"><strong>Try this too:</strong> pick the AR(1) hidden mean, with $\phi = 0.98$, at the default ratio. The steady-state
+gain drops to 0.0024 and the half-life to 31 months. Why does a mean that is pulled back to $\bar\mu$ give a
+smaller gain than a random walk with the same shocks?</p>
+
+## <span class="section-tag">Check yourself</span> Three questions
+
+<Quiz
+  client:visible
+  question="Monthly returns have $\sigma = 5\%$ and your prior on the monthly mean has $\tau_0 = 0.5\%$. After how many months does the data get as much weight as the prior?"
+  options={["10", "100", "1,000", "Never"]}
+  answer={1}
+  explanation="The prior counts as $\sigma^2/\tau_0^2 = (5/0.5)^2 = 100$ months of data. After 100 months the two precisions are equal, so each gets weight one half."
+/>
+
+<Quiz
+  client:visible
+  question="A learner believes the mean return never moves. What happens to the gain $\mathcal{K}_t$ as months pass?"
+  options={["It falls toward zero, like $1/(\\sigma^2/\\tau_0^2 + t)$", "It settles at $\\sigma_u/\\sigma$", "It stays at one half", "It rises toward one"]}
+  answer={0}
+  explanation="With $\phi = 1$ and $\sigma_u = 0$, $\mathcal{K}_t = 1/(\sigma^2/\tau_0^2 + t)$. Each new month counts less, and in the end every month has the same weight. Only a mean that moves keeps the gain above zero."
+/>
+
+<Quiz
+  client:visible
+  question="You start from a flat prior, update it on the first 42 months, and use the result as the prior for the other 1,160 months. Compared with a flat prior on all 1,202 months, the posterior is:"
+  options={["The same", "Tighter", "Wider", "Pulled toward the training mean"]}
+  answer={0}
+  explanation="Precisions add, so the posterior precision is $42/\sigma^2 + 1160/\sigma^2 = 1202/\sigma^2$, and the mean weights the two sample means by 42 and 1,160 months: the full-sample mean. A training sample is the start of the data, not extra information."
+/>
+
+## <span class="section-tag">Recap & next up</span> What to remember
+
+- With a normal prior $N(\mu_0, \tau_0^2)$ and normal returns with known $\sigma$, the posterior is normal.
+  Precisions add, $1/\tau_T^2 = 1/\tau_0^2 + T/\sigma^2$, and $\hat\mu_T$ weights $\mu_0$ and $\bar r$ by their
+  precisions.
+- A prior counts as $\sigma^2/\tau_0^2$ months of data. On a century of the market, a vague prior keeps 8.6% of the
+  weight; a prior that bounds the premium between 0% and 10% keeps 35.0%.
+- Defend a prior with economic limits or with a training sample. A training sample is honest but adds no
+  information, and no prior can rescue a wrong model.
+- When the mean moves, the Kalman gain settles at a positive $\mathcal{K}$, near $\sigma_u/\sigma$. For a random
+  walk, the estimate is an exponentially weighted average with weights $\mathcal{K}(1 - \mathcal{K})^j$, and the
+  uncertainty never goes away.
+
+**Next up:** *Learning and portfolio choice* asks how to invest when the parameters are uncertain, using the
+whole posterior instead of its mean.
+
+### Further reading
+
+- Johannes, Korteweg & Polson (2014)
+- Adam & Nagel (2023)
