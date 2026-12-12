@@ -791,8 +791,8 @@ Each chapter entry lists:
   intermediary capital falls.
 - **Widgets:** `IntermediaryModel`: intermediary equity hit by a seeded shock, and the risk premium it implies.
   `SMLPlot` preset with a capital-ratio beta.
-- **Data:** `ff25-size-bm-monthly`, `ff3-monthly`, `fred-broker-dealer-quarterly`, `hkm-capital-quarterly`, `hkm-capital-monthly`, simulated (seeded).
-- **Readings:** He & Krishnamurthy (2013); Adrian, Etula & Muir (2014); He, Kelly & Manela (2018).
+- **Data:** `ff25-size-bm-monthly`, `ff3-monthly`, `fred-broker-dealer-quarterly`, `hkm-capital-quarterly`, `hkm-capital-monthly`, `gsw-svensson-parameters`, simulated (seeded).
+- **Readings:** He & Krishnamurthy (2013); Adrian, Etula & Muir (2014); He, Kelly & Manela (2017).
 - **Prereqs:** 17, 26.
 
 ### 59. Slow-moving capital and liquidity spirals
@@ -800,16 +800,17 @@ Each chapter entry lists:
   link funding to market liquidity and can feed a spiral.
 - **Key math:** the funding constraint $x^+ m^+ + x^- m^- \le W$; margins that rise with volatility; a price gap
   that decays like $e^{-\kappa t}$ as capital arrives.
-- **Widgets:** `LiquiditySpiral`: a seeded shock, rising margins, forced sales and the price path, with a slider for
-  margin sensitivity. `SlowCapital`: the recovery path for different arrival rates of capital.
-- **Data:** simulated (seeded).
+- **Widgets:** `LiquiditySpiral`: the price–quantity plane with the speculators' demand, the customers' supply, the
+  equilibria and a button that adds loops of the spiral, with a slider for margin sensitivity. `SlowCapital`: the
+  recovery path for different arrival rates of capital.
+- **Data:** model output (closed forms, no seed).
 - **Readings:** Duffie (2010); Brunnermeier & Pedersen (2009).
 - **Prereqs:** 7.
 
 ### 60. CIP violations and capital regulation
 - **Goals:** Measure deviations from covered interest parity. Explain why they persist after 2008, and why they
   spike at quarter ends, through the balance-sheet cost of arbitrage.
-- **Key math:** the cross-currency basis $x_{t,t+n} = y^{\$}_{t,t+n} - \big(y_{t,t+n} - \tfrac1n(f_{t,t+n} - s_t)\big)$;
+- **Key math:** the cross-currency basis $x_{t,t+n} = y^{\mathrm{USD}}_{t,t+n} - \big(y_{t,t+n} - \tfrac1n(f_{t,t+n} - s_t)\big)$;
   the arbitrage profit net of a balance-sheet charge.
 - **Widgets:** `CIPArbitrage`: the round trip through spot and forward markets, with its cash flows and a
   balance-sheet cost slider.

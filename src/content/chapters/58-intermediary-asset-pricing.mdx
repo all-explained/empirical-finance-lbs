@@ -26,7 +26,7 @@ value of their equity by their assets and you get their **capital ratio**. In Ju
 2009 it was 2.2%, the lowest month from 1970 to 2018 in He, Kelly & Manela's series. Their market leverage, assets over equity, rose from 14.2 in the second quarter of 2007
 to 37.7 in the first quarter of 2009.
 
-The Financial Accounts tell another story. Broker-dealers' book leverage, assets over assets minus liabilities,
+The Federal Reserve's Financial Accounts tell another story. Broker-dealers' book leverage, assets over assets minus liabilities,
 fell over the same quarters, from 45.0 to 28.1. One measure says intermediaries took on far more leverage in the
 crisis. The other says they cut it.
 
@@ -73,7 +73,7 @@ at 15%, where the premium is 3.20% a year. The default loss of 10 points moves t
 constraint is slack and the premium is only 3.24%.</p>
 
 <p class="try-this"><strong>Try this too:</strong> switch to "Shock" and press Play. With seed 1 the capital share
-climbs back as specialists earn the high premium; the constraint first stops binding after 64 months. New seeds
+climbs back as specialists earn the high premium; the constraint first stops binding after 64 months, 5.3 years. New seeds
 show paths that sink deeper first.</p>
 
 <Callout type="key">When intermediaries are the marginal investors, risk premia depend on their capital. Plentiful
@@ -184,9 +184,17 @@ $$
 \end{aligned}
 $$
 
-Over a quarter the changes are small. Use $e^x \approx 1 + x$ and $\log(1 + g) \approx g$: $\SDF{M_{t+1}}$ is, to
-first order, linear in the growth of the capital ratio and the return on wealth, the form of Chapter 26 with two
-factors. Then $\mathbb{E}[\Ret{R^e_i}\SDF{M}] = 0$ gives
+Over a quarter the changes are small. Use $e^x \approx 1 + x$ and $\log(1 + g) \approx g$:
+
+$$
+\begin{aligned}
+\SDF{M_{t+1}} \approx {} & \delta\big(1 - \gamma\log(\eta_{t+1}/\eta_t) \\
+& - \gamma\log(W_{t+1}/W_t)\big).
+\end{aligned}
+$$
+
+So $\SDF{M_{t+1}}$ is, to first order, linear in the growth of the capital ratio and the return on wealth, the form
+of Chapter 26 with two factors. Then $\mathbb{E}[\Ret{R^e_i}\SDF{M}] = 0$ gives
 
 $$
 \mathbb{E}[\Ret{R^e_{i,t+1}}] = \lambda_0 + \beta_{i,\eta}\lambda_\eta + \beta_{i,W}\lambda_W,
@@ -240,7 +248,7 @@ dealers (pdf p. 6). Over 1970–2012 the two factors correlate only 0.14.
 
 Prices of risk are per quarter, as He, Kelly & Manela report them. Each test has the factor, the market and an
 intercept, on 1970Q1–2012Q4 for the 25 portfolios and 1986Q1–2012Q4 for the Treasury zeros. In parentheses are
-the Fama–MacBeth $t$-statistic and then Shanken's (Chapter 18); their second one is from GMM. The $R^2$ intervals
+the Fama–MacBeth $t$-statistic and then Shanken's ([Chapter 18](/empirical-finance-lbs/chapters/18-errors-in-variables-and-shanken/)); their second one is from GMM. The $R^2$ intervals
 are the bootstrap of [Chapter 28](/empirical-finance-lbs/chapters/28-skeptical-look-at-asset-pricing-tests/).
 
 | Assets, factor | Ours: price of risk | Ours: $R^2$ [interval] | Theirs: price, $R^2$ |
@@ -345,8 +353,9 @@ why the price per unit of beta is so large.</p>
 **Where this fits.** [Chapter 57](/empirical-finance-lbs/chapters/57-agency-benchmarking-and-indexing/) showed
 benchmarks moving prices; Part XVI puts intermediaries' capital into the SDF.
 
-**Next up:** *Slow-moving capital and liquidity spirals* asks why prices recover slowly after a shock when capital
-arrives slowly, and how margins can turn a loss into a spiral. *CIP violations and capital regulation* follows.
+**Next up:** [Chapter 59](/empirical-finance-lbs/chapters/59-slow-moving-capital-and-liquidity-spirals/), *Slow-moving capital and liquidity spirals*, asks why
+prices recover slowly after a shock when capital arrives slowly, and how margins can turn a loss into a spiral.
+[Chapter 60](/empirical-finance-lbs/chapters/60-cip-violations-and-capital-regulation/), *CIP violations and capital regulation*, follows.
 
 ### Further reading
 
