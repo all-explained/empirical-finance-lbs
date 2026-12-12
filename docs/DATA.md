@@ -1,6 +1,6 @@
 # Public data
 
-These twenty-six datasets are small teaching extracts of public source files. They keep source units.
+These thirty datasets are small teaching extracts of public source files. They keep source units.
 Public access does not imply an open licence. The site's code and content licences do not cover third-party data.
 
 1. Install Node dependencies: `npm ci`.
@@ -10,7 +10,7 @@ Public access does not imply an open licence. The site's code and content licenc
 5. Check the results: `npm test && npm run build`.
 
 The script also needs `curl`, included with macOS. It runs from the repository root.
-Raw files stay in the ignored `data-raw/` directory. A normal run reuses this cache and rewrites all twenty-six outputs.
+Raw files stay in the ignored `data-raw/` directory. A normal run reuses this cache and rewrites all thirty outputs.
 A fresh checkout downloads all sources without API keys. A failed download exits with an error.
 Remove its raw cache file, or use `--refresh`, to try a source again.
 The script validates all datasets and their sizes before replacing any JSON file.
@@ -25,6 +25,7 @@ The annual consumption extract was retrieved on 2026-11-02.
 The macro and debt extracts (`fred-macro-monthly`, `fred-debt-gdp-annual`) were retrieved on 2026-11-20.
 The SPF extract (`spf-rates-quarterly`) was retrieved on 2026-12-11.
 The broker-dealer and He–Kelly–Manela extracts (`fred-broker-dealer-quarterly`, `hkm-capital-quarterly`, `hkm-capital-monthly`) were retrieved on 2026-12-12.
+The four extracts of the subjective-premia and zero-beta tasks (`livingston-sp500-semiannual`, `ff25-size-beta-monthly`, `fed-ebp-monthly`, `fred-unrate-monthly`) were retrieved on 2026-12-12.
 Dates identify observation periods, not publication dates. Historical values can change after a source revision.
 The source links provide the files or their download pages. Terms links give the available source notices.
 
@@ -56,8 +57,12 @@ The source links provide the files or their download pages. Terms links give the
 | `fred-broker-dealer-quarterly` | [FRED public CSV](https://fred.stlouisfed.org/graph/fredgraph.csv?id=BOGZ1FL664090005Q,BOGZ1FL664190005Q) | Board Financial Accounts data; public domain unless indicated; cite the Board and FRED. [Board terms](https://www.federalreserve.gov/disclaimer.htm), [FRED terms](https://fred.stlouisfed.org/legal/). | Board of Governors of the Federal Reserve System, Financial Accounts of the United States (Z.1), table L.130; retrieved from FRED, Federal Reserve Bank of St. Louis. | 1968-Q1–2026-Q3 |
 | `hkm-capital-quarterly` | [`He_Kelly_Manela_Factors.zip`](https://asafmanela.github.io/papers/hkm/intermediarycapitalrisk/He_Kelly_Manela_Factors.zip), from the [Data page](https://asafmanela.github.io/data/) of Asaf Manela's website | The zip's `readme.txt` says: "The data and code in this zip file may be used for non-commercial purposes free of charge. It is provided as is, without any guarantee of correctness." It asks users to cite the paper. The readme forbids no redistribution. The site's code and content licences do not cover this file. | He, Z., B. Kelly, and A. Manela (2017), Intermediary Asset Pricing: New Evidence from Many Asset Classes, *Journal of Financial Economics* 126, 1–35. | 1970-Q1–2018-Q3 (`aem_leverage_factor`: 1970-Q1–2012-Q4) |
 | `hkm-capital-monthly` | Same zip as `hkm-capital-quarterly` | Same terms as `hkm-capital-quarterly`. | Same as `hkm-capital-quarterly`. | 1970-01–2018-11 |
+| `livingston-sp500-semiannual` | [`means.xlsx`](https://www.philadelphiafed.org/-/media/FRBP/Assets/Surveys-And-Data/livingston-survey/historical-data/means.xlsx) (sheet `SPIF`) and [`SPI_Means.xls`](https://www.philadelphiafed.org/-/media/FRBP/Assets/Surveys-And-Data/livingston-survey/historical-data/SPI_Means.xls) (sheet `AMEAN`), from the Bank's [Livingston Survey Historical Data page](https://www.philadelphiafed.org/surveys-and-data/real-time-data-research/livingston-survey-historical-data) | Public download, no credentials. The Bank's [Online Terms of Use](https://www.philadelphiafed.org/about-us/privacy-notice) say some content may be copyrighted and that permission to use copyrighted material must come from the owner; the Livingston pages state no redistribution ban, no licence and no required citation. Small derived teaching extract under the assumption below. | Federal Reserve Bank of Philadelphia, Livingston Survey, mean forecasts of the S&P 500 index (`SPIF`). | 1946-06–2026-12, 162 surveys; forecasts from 1952-06, nowcasts from 1992-06 |
+| `ff25-size-beta-monthly` | [French 25 size and beta ZIP](https://mba.tuck.dartmouth.edu/pages/faculty/ken.french/ftp/25_Portfolios_ME_BETA_5x5_CSV.zip) | Public academic download; © Fama and French; no explicit open-data licence stated on the [library page](https://mba.tuck.dartmouth.edu/pages/faculty/ken.french/data_library.html). | Fama and French (1993); Kenneth French Data Library, 25 portfolios formed on size and market beta. | 1963-07–2026-10 |
+| `fed-ebp-monthly` | [`ebp_csv.csv`](https://www.federalreserve.gov/econres/notes/feds-notes/ebp_csv.csv), the permanent URL named in the FEDS Note [Updating the Recession Risk and the Excess Bond Premium](https://www.federalreserve.gov/econres/notes/feds-notes/updating-the-recession-risk-and-the-excess-bond-premium-20161006.html) | Board data: "Unless otherwise indicated, information on Board's website is in the public domain and may be copied and distributed without permission. Please cite to the Board as the source." ([Board terms](https://www.federalreserve.gov/disclaimer.htm)). Redistribution is not restricted. The Note calls the series a staff research product, "subject to delay, revision, or methodological changes without advance notice". | Gilchrist and Zakrajšek (2012), *American Economic Review* 102, 1692–1720; Favara, Gilchrist, Lewis and Zakrajšek (2016), "Updating the Recession Risk and the Excess Bond Premium," FEDS Notes, October 6, 2016; Board of Governors of the Federal Reserve System. | 1973-01–2026-11 |
+| `fred-unrate-monthly` | [FRED public CSV](https://fred.stlouisfed.org/graph/fredgraph.csv?id=UNRATE) | Series labelled "Public Domain: Citation requested"; FRED allows use with attribution of the source and FRED. [FRED terms](https://fred.stlouisfed.org/legal/). | U.S. Bureau of Labor Statistics, Unemployment Rate [UNRATE]; retrieved from FRED, Federal Reserve Bank of St. Louis. | 1948-01–2026-11 |
 
-The French, Shiller, Goyal, OSAP and SPF sources have no explicit redistribution licence located during this task.
+The French, Shiller, Goyal, OSAP, SPF and Livingston sources have no explicit redistribution licence located during this task.
 Manela's He–Kelly–Manela files carry a non-commercial licence (quoted in the table), not an open one; keep that wording with any reuse.
 These limited teaching extracts follow the goal's assumption that small derived public academic datasets may be included.
 They do not grant broader reuse rights. Preserve source attribution and notices when using them.
@@ -74,6 +79,8 @@ Full paper citations:
 - Croushore, D. (1993). “Introducing: The Survey of Professional Forecasters.” *Federal Reserve Bank of Philadelphia Business Review*, November/December, 3–15.
 - Gürkaynak, R. S., B. Sack, and J. H. Wright (2007). “The U.S. Treasury yield curve: 1961 to the present.” *Journal of Monetary Economics* 54, 2291–2304.
 - He, Z., B. Kelly, and A. Manela (2017). “Intermediary asset pricing: New evidence from many asset classes.” *Journal of Financial Economics* 126, 1–35.
+- Gilchrist, S., and E. Zakrajšek (2012). “Credit spreads and business cycle fluctuations.” *American Economic Review* 102, 1692–1720.
+- Favara, G., S. Gilchrist, K. F. Lewis, and E. Zakrajšek (2016). “Updating the recession risk and the excess bond premium.” FEDS Notes, Board of Governors of the Federal Reserve System, October 6, 2016.
 
 ## File contract and transformations
 
@@ -208,6 +215,38 @@ No gaps are filled, no returns are calculated, and no source units are converted
   Chosen because it has the longest annual history of the FRED debt-to-GDP series. The quarterly series
   `FYGFGDQ188S` starts in 1970. The ID and units were checked against the CSV header and FRED series page on
   2026-11-20; no swaps.
+- Livingston S&P 500 forecasts (`livingston-sp500-semiannual`): the survey's `SPIF` variable, mean forecasts of the S&P 500 index
+  in **index points** as published, one row per survey, dated the first day of the survey month (June and December).
+  `base` is the base-period level shown to forecasters (`SPIF_BP`), `nowcast` the zero-month mean (`SPIF_ZM`), `forecast_6m` and
+  `forecast_12m` the six- and twelve-month means. `#N/A` becomes `null`. Nagel and Xu (2023, working paper of April 2023) use
+  these means: the twelve-month to zero-month ratio from June 1992 and the twelve-month to six-month ratio before (pdf pp. 8
+  and 11), over 1952Q2–2020Q4 (Table 1, pdf p. 9). The file keeps the series to the present and computes no ratio.
+  - **Splice.** `means.xlsx`, sheet `SPIF`, covers 1946-06 to 2026-12 (162 surveys). `SPI_Means.xls`, sheet `AMEAN`
+    (`spi6`, `spi12`, Excel serial dates), covers 1952-06 to 1990-06 (77 surveys) and holds only the six- and twelve-month
+    means. Each cell takes the `means.xlsx` value; where that is `#N/A`, the old file fills `forecast_6m` and `forecast_12m`.
+    The two files overlap on these 77 dates, and `means.xlsx` has no six- or twelve-month value there, so the old file fills
+    every one of them and no value is overridden. From 1990-12 the six- and twelve-month means are `means.xlsx` values.
+    Nowcasts start in 1992-06. The `means.xlsx` base values start in 1946-06, so the rows before 1952-06 hold only `base`.
+    `base` is `null` in eight surveys (1966-06, 1983-06 to 1985-12 and 1987-12), where the old file still has forecasts.
+- Ken French 25 size and beta portfolios (`ff25-size-beta-monthly`): the first table of `25_Portfolios_ME_BETA_5x5_CSV.zip`,
+  "Average Value Weighted Returns -- Monthly", in **percent per month** as published, from 1963-07 (the file's start) to 2026-10.
+  Column names are the file's, with spaces replaced by hyphens: `SMALL-LoBETA`, `ME1-BETA2`, ..., `BIG-HiBETA`. Size runs from 1 to 5,
+  then beta from low to high within each size (5×5 sort; the four corners keep the file's `SMALL`/`BIG` names).
+  Vintage line of the file: "This file was created using the 202610 CRSP database." Portfolios form at each June end.
+  Beta is estimated from monthly returns of the past 60 months, requiring at least 24, by the Scholes–Williams method;
+  the breakpoints and portfolios include utilities and financials. Annual returns and equal-weighted tables are not kept.
+  Di Tella, Hébert, Kurlat and Wang (2024, NBER working paper 31596) need test assets with a wide spread of betas
+  (pdf pp. 18–19). No month has a missing value in the kept range.
+- Excess bond premium (`fed-ebp-monthly`): Gilchrist and Zakrajšek's credit spread (`gz_spread`), excess bond premium (`ebp`)
+  and model-implied recession probability (`est_prob`, a probability between 0 and 1), as the Board posts them, from 1973-01
+  to 2026-11. The spread and the premium are in **percentage points**. Dates are the first day of the month, as in the source.
+  The Board revises the whole history each month (revised balance-sheet data), so the file holds the vintage retrieved on the
+  date above. From the September 2026 release the Board takes a small subset of bond characteristics from another commercial
+  data provider, with the methodology unchanged and earlier data left unrevised. Di Tella et al. use the premium as an instrument
+  (pdf pp. 20–21). The Board's terms and citation are in the table.
+- Unemployment rate (`fred-unrate-monthly`): FRED `UNRATE`, civilian unemployment rate for ages 16 and over, **percent**,
+  seasonally adjusted, monthly from 1948-01 to 2026-11. Dates are the first day of the month. Di Tella et al. use it as an
+  instrument (pdf pp. 20–21). BLS revises seasonal factors each January, so past values can change.
 
 ### OSAP returns and signal documentation
 

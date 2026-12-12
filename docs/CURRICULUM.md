@@ -840,7 +840,7 @@ Each chapter entry lists:
 - **Key math:** $\tilde{\mathbb{E}}_t[\Delta d_{t+1}] = (1 - \nu)\sum_{j \ge 0} \nu^j \Delta d_{t-j}$; the subjective
   premium against the objective one implied by the model.
 - **Widgets:** `FadingMemory`: belief paths for different $\nu$ on dividend data.
-- **Data:** `shiller-monthly`.
+- **Data:** `shiller-monthly`, `livingston-sp500-semiannual`.
 - **Readings:** Nagel & Xu (2023).
 - **Prereqs:** 10, 54.
 
@@ -879,7 +879,7 @@ Each chapter entry lists:
 - **Key math:** $\mathbb{E}[R_i] = R^0 + \beta_i'\lambda$ with $R^0$ estimated in the cross-section; the spread
   $R^0 - R^f$.
 - **Widgets:** `SMLPlot` preset with a free intercept, against the T-bill rate.
-- **Data:** `ff25-size-bm-monthly`, `fred-treasury-monthly`.
+- **Data:** `ff25-size-bm-monthly`, `fred-treasury-monthly`, `ff25-size-beta-monthly`, `fed-ebp-monthly`, `fred-unrate-monthly`.
 - **Readings:** Di Tella et al. (2024).
 - **Prereqs:** 7, 17.
 
@@ -1032,7 +1032,7 @@ simulated (seeded) data or the nearest listed dataset.
 | Firm characteristics panel | Open Source Asset Pricing, or CRSP/Compustat (licensed) | 32, 33 |
 | Cross-country consumption disasters | Barro–Ursúa macroeconomic data | 39 |
 | Dividend futures or option-implied strip prices | Exchange data (licensed) or published series | 49 |
-| Survey expectations of returns and growth (the SPF part is built: `spf-rates-quarterly`) | Michigan, SPF, Graham–Harvey, Gallup/UBS | 54, 62 |
+| Survey expectations of returns and growth (the SPF and Livingston parts are built: `spf-rates-quarterly`, `livingston-sp500-semiannual`) | Michigan, SPF, Graham–Harvey, Gallup/UBS | 54, 62 |
 | Long-term growth forecasts | I/B/E/S (licensed) | 63 |
 | Mutual fund returns and assets | CRSP Mutual Fund Database (licensed) | 56 |
 | Russell 1000/2000 membership | FTSE Russell (licensed) | 57 |

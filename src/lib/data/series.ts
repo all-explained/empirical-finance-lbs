@@ -85,6 +85,16 @@ export const seriesColumns = {
   'fred-broker-dealer-quarterly': ['BOGZ1FL664090005Q', 'BOGZ1FL664190005Q'],
   'hkm-capital-quarterly': ['intermediary_capital_ratio', 'intermediary_capital_risk_factor', 'aem_leverage_factor'],
   'hkm-capital-monthly': ['intermediary_capital_ratio', 'intermediary_capital_risk_factor'],
+  'livingston-sp500-semiannual': ['base', 'nowcast', 'forecast_6m', 'forecast_12m'],
+  'ff25-size-beta-monthly': [
+    'SMALL-LoBETA', 'ME1-BETA2', 'ME1-BETA3', 'ME1-BETA4', 'SMALL-HiBETA',
+    'ME2-BETA1', 'ME2-BETA2', 'ME2-BETA3', 'ME2-BETA4', 'ME2-BETA5',
+    'ME3-BETA1', 'ME3-BETA2', 'ME3-BETA3', 'ME3-BETA4', 'ME3-BETA5',
+    'ME4-BETA1', 'ME4-BETA2', 'ME4-BETA3', 'ME4-BETA4', 'ME4-BETA5',
+    'BIG-LoBETA', 'ME5-BETA2', 'ME5-BETA3', 'ME5-BETA4', 'BIG-HiBETA',
+  ],
+  'fed-ebp-monthly': ['gz_spread', 'ebp', 'est_prob'],
+  'fred-unrate-monthly': ['UNRATE'],
 } as const;
 
 export type SeriesId = keyof typeof seriesColumns;
@@ -97,7 +107,7 @@ export interface Series<I extends SeriesId = SeriesId> {
   readonly url: string;
   readonly citation: string;
   readonly retrieved: string;
-  readonly frequency: 'daily' | 'monthly' | 'quarterly' | 'annual';
+  readonly frequency: 'daily' | 'monthly' | 'quarterly' | 'semiannual' | 'annual';
   readonly columns: readonly {
     readonly name: 'date' | ColumnName<I>;
     readonly unit: string;

@@ -711,6 +711,119 @@ def spf(refresh: bool) -> dict:
     }
 
 
+LIVINGSTON_URL = (
+    "https://www.philadelphiafed.org/-/media/FRBP/Assets/Surveys-And-Data/"
+    "livingston-survey/historical-data/"
+)
+LIVINGSTON_PAGE = (
+    "https://www.philadelphiafed.org/surveys-and-data/real-time-data-research/"
+    "livingston-survey-historical-data"
+)
+LIVINGSTON_CITATION = (
+    "Federal Reserve Bank of Philadelphia, Livingston Survey, mean forecasts of the "
+    "S&P 500 index (SPIF)."
+)
+
+
+def livingston(refresh: bool) -> dict:
+    """Splice SPI_Means.xls (1952-06 to 1990-06) under means.xlsx (SPIF, 1946-06 on).
+
+    A cell takes the means.xlsx value; only where that is #N/A does the old file fill the
+    6- and 12-month means. The two files never disagree: means.xlsx has no 6- or 12-month
+    value before 1990-12.
+    """
+    new_path = download("livingston-means.xlsx", LIVINGSTON_URL + "means.xlsx", refresh)
+    old_path = download("livingston-spi-means.xls", LIVINGSTON_URL + "SPI_Means.xls", refresh)
+    workbook = openpyxl.load_workbook(new_path, read_only=True, data_only=True)
+    try:
+        records = list(workbook["SPIF"].iter_rows(values_only=True))
+    finally:
+        workbook.close()
+    if list(records[0][:5]) != ["Date", "SPIF_BP", "SPIF_ZM", "SPIF_6M", "SPIF_12M"]:
+        raise ValueError("livingston-sp500-semiannual: SPIF layout changed")
+    old_book = xlrd.open_workbook(old_path)
+    old_sheet = old_book.sheet_by_name("AMEAN")
+    if old_sheet.row_values(0) != ["sasdate", "spi6", "spi12"]:
+        raise ValueError("livingston-sp500-semiannual: AMEAN layout changed")
+    old = {}
+    for index in range(1, old_sheet.nrows):
+        stamp, six, twelve = old_sheet.row_values(index)
+        month = xlrd.xldate_as_datetime(stamp, old_book.datemode).date().replace(day=1)
+        old[month.isoformat()] = [numeric(six), numeric(twelve)]
+    rows = {}
+    for stamp, *values in records[1:]:
+        base, nowcast, six, twelve = (numeric(value) for value in values[:4])
+        month = stamp.date().replace(day=1).isoformat()
+        fill = old.get(month, [None, None])
+        rows[month] = [
+            base,
+            nowcast,
+            six if six is not None else fill[0],
+            twelve if twelve is not None else fill[1],
+        ]
+    if not set(old) <= set(rows):
+        raise ValueError("livingston-sp500-semiannual: SPI_Means date missing from means.xlsx")
+    columns = [
+        column("base", "index points", "Base-period level of the S&P 500 shown to forecasters (SPIF_BP); null in 8 surveys"),
+        column("nowcast", "index points", "Mean zero-month forecast (SPIF_ZM); null before 1992-06"),
+        column("forecast_6m", "index points", "Mean six-month forecast (SPIF_6M); null before 1952-06"),
+        column("forecast_12m", "index points", "Mean twelve-month forecast (SPIF_12M); null before 1952-06"),
+    ]
+    for item in columns:
+        item["required"] = False
+    return series(
+        "livingston-sp500-semiannual",
+        "Livingston Survey, mean forecasts of the S&P 500 index",
+        "Federal Reserve Bank of Philadelphia, Livingston Survey",
+        LIVINGSTON_PAGE,
+        LIVINGSTON_CITATION,
+        "semiannual",
+        columns,
+        [[stamp, *values] for stamp, values in sorted(rows.items())],
+        [new_path, old_path],
+    )
+
+
+EBP_URL = "https://www.federalreserve.gov/econres/notes/feds-notes/ebp_csv.csv"
+EBP_CITATION = (
+    "Gilchrist and Zakrajšek (2012), Credit Spreads and Business Cycle Fluctuations, "
+    "American Economic Review 102, 1692–1720; Favara, Gilchrist, Lewis and Zakrajšek (2016), "
+    "Updating the Recession Risk and the Excess Bond Premium, FEDS Notes, Board of "
+    "Governors of the Federal Reserve System, October 6, 2016."
+)
+
+
+def ebp(refresh: bool) -> dict:
+    path = download("ebp.csv", EBP_URL, refresh)
+    names = ["gz_spread", "ebp", "est_prob"]
+    records = csv.DictReader(StringIO(path.read_text(encoding="utf-8-sig")))
+    if records.fieldnames != ["date", *names]:
+        raise ValueError(f"fed-ebp-monthly: unexpected header {records.fieldnames}")
+    rows = [[record["date"], *(numeric(record[name]) for name in names)] for record in records]
+    return series(
+        "fed-ebp-monthly",
+        "Gilchrist–Zakrajšek credit spread and excess bond premium",
+        "Board of Governors of the Federal Reserve System, FEDS Notes",
+        EBP_URL,
+        EBP_CITATION,
+        "monthly",
+        [
+            column("gz_spread", "percentage points", "GZ credit spread, average of corporate bond spreads over matched Treasuries"),
+            column("ebp", "percentage points", "Excess bond premium: the part of the GZ spread not explained by default risk"),
+            column("est_prob", "probability", "Model-implied probability of a recession within twelve months"),
+        ],
+        rows,
+        [path],
+    )
+
+
+FF25_BETA_NAMES = [
+    "SMALL-LoBETA", "ME1-BETA2", "ME1-BETA3", "ME1-BETA4", "SMALL-HiBETA",
+    *(f"ME{size}-BETA{beta}" for size in (2, 3, 4) for beta in range(1, 6)),
+    "BIG-LoBETA", "ME5-BETA2", "ME5-BETA3", "ME5-BETA4", "BIG-HiBETA",
+]
+
+
 HKM_URL = (
     "https://asafmanela.github.io/papers/hkm/intermediarycapitalrisk/"
     "He_Kelly_Manela_Factors.zip"
@@ -1073,6 +1186,30 @@ def build_all(refresh: bool) -> list[dict]:
     broker["rows"] = [row for row in broker["rows"] if row[0] >= "1968-01-01"]
     datasets.append(broker)
     datasets.extend(hkm(refresh))
+    datasets.append(livingston(refresh))
+    datasets.append(
+        french(
+            "25_Portfolios_ME_BETA_5x5",
+            "ff25-size-beta-monthly",
+            "Fama–French 25 portfolios formed on size and market beta",
+            FF25_BETA_NAMES,
+            refresh,
+            first_date="1963-07-01",
+        )
+    )
+    datasets.append(ebp(refresh))
+    datasets.append(
+        fred(
+            "fred-unrate-monthly",
+            "Civilian unemployment rate",
+            ["UNRATE"],
+            [column("UNRATE", "percent", "Civilian unemployment rate, ages 16 and over; SA")],
+            "monthly",
+            refresh,
+            "U.S. Bureau of Labor Statistics, Unemployment Rate [UNRATE], retrieved from "
+            "FRED, Federal Reserve Bank of St. Louis.",
+        )
+    )
     return datasets
 
 
