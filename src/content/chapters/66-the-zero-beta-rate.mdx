@@ -1,0 +1,327 @@
+---
+title: "The zero-beta rate"
+part: 17
+chapter: 66
+difficulty: 3
+prerequisites: [7, 17]
+summary: "The intercept of the security market line is the expected return of a portfolio with zero beta; estimated from stocks, it sits far above the T-bill rate and moves more than one for one with the bill yield, which reads as the convenience of safe assets."
+---
+
+import SMLPlot from '../../components/plots/SMLPlot';
+import Callout from '../../components/ui/Callout.astro';
+import { Quiz } from '../../components/ui/Quiz';
+
+<Callout type="note" title="What you need from Chapters 7 and 17">
+[Chapter 7](/empirical-finance-lbs/chapters/07-mean-variance-and-the-capm/) derives the CAPM,
+$\mathbb{E}[\Ret{R_i}] = \Rf{R^f} + \beta_i(\mathbb{E}[\Ret{R_m}] - \Rf{R^f})$, and draws the security market line.
+[Chapter 17](/empirical-finance-lbs/chapters/17-cross-sectional-regressions-and-fama-macbeth/) estimates betas by
+time-series regressions, then regresses average returns on the betas, with standard errors from Fama–MacBeth.
+</Callout>
+
+## <span class="section-tag">Hook</span> Where does the line hit zero beta?
+
+From March 1973 to December 2020, 574 months, Treasury bills paid 4.4% a year on average. The stock market paid
+11.8%. Now take Ken French's 25 portfolios sorted on size and market beta. Big stocks with low betas have a beta of
+0.65 and averaged 11.5% a year. The second size group's highest-beta stocks have a beta of 1.52 and averaged 13.6%.
+Beta more than doubles, and the average return barely moves.
+
+Draw a straight line through all 25 portfolios and follow it back to a beta of zero. It arrives at 13.1% a year,
+with a standard error of 2.2. The CAPM says it should arrive at the bill rate, 4.4%. The gap is 8.7 points a year,
+3.9 standard errors.
+
+So a portfolio of stocks with no market risk at all is priced to earn about what the market earns. If it carries no
+risk premium, why is its return three times the bill rate? And what does that say about the bill rate itself?
+
+## <span class="section-tag">Intuition</span> Two intercepts
+
+The CAPM line and the line the data draw share the same axes but not the same intercept. The CAPM line starts at the
+bill rate at a beta of zero and passes through the market's average return at a beta of one. The data line has a
+**free intercept**: it starts wherever the portfolios put it. That intercept is the average return of a portfolio
+with zero beta, the **zero-beta rate** $R^0$.
+
+The widget draws both. The dots are the portfolios, the solid line is the fit with a free intercept, and the dashed
+line is the CAPM. The bar on the vertical axis is the spread between the two intercepts.
+
+<SMLPlot client:visible zeroBeta />
+
+<p class="try-this"><strong>Try this:</strong> read the readout for the 25 size–beta portfolios: $\hat R^0 = 13.1\%$
+with a standard error of 2.2, against a bill rate of 4.4%. Then switch to "Size–value". The betas now run only from
+0.87 to 1.40, and the intercept is 17.5%, with a standard error of 5.2. Industries give 12.0% (s.e. 3.0), and all 80
+portfolios together give 12.8% (s.e. 2.5).</p>
+
+Two things stand out. The intercept is far above the bill rate for every set of portfolios. And how precisely we
+know it depends on how far the betas spread: the intercept is a point where no portfolio sits, so the line must be
+extended from the data to reach it.
+
+<Callout type="key">The intercept of the security market line is the average return of a zero-beta portfolio. Estimated
+from stocks, it is about three times the T-bill rate.</Callout>
+
+## <span class="section-tag">Formalisation</span> From Black's intercept to a conditional rate
+
+### The zero-beta CAPM
+
+Chapter 7 found the minimum-variance portfolios by minimising $\tfrac12 w'\Sigma w$ subject to $w'\mu = \mu_p$ and
+$w'\mathbf 1 = 1$, with Lagrange multipliers $\eta_1$ and $\eta_2$. Every frontier portfolio satisfies
+$\Sigma w = \eta_1\mu + \eta_2\mathbf 1$. Drop the riskless asset, and suppose only that the market portfolio $w_m$
+lies on this frontier of risky assets. Row $i$ of $\Sigma w_m$ is $\operatorname{Cov}(R_i, R_m)$, as in Chapter 7, so
+for every asset
+
+$$
+\operatorname{Cov}(R_i, R_m) = \eta_1\,\mu_i + \eta_2.
+$$
+
+<details>
+<summary>The algebra: from this line to the zero-beta CAPM</summary>
+
+A portfolio $w$ has $\operatorname{Cov}(w'R, R_m) = w'\Sigma w_m = \eta_1 w'\mu + \eta_2 w'\mathbf 1$, so the same
+line holds for any fully invested portfolio. Take a portfolio $z$ with zero covariance with the market:
+$0 = \eta_1\mu_z + \eta_2$, so $\eta_2 = -\eta_1\mu_z$. Take the market itself:
+$\operatorname{Var}(R_m) = \eta_1\mu_m + \eta_2 = \eta_1(\mu_m - \mu_z)$, so
+$\eta_1 = \operatorname{Var}(R_m)/(\mu_m - \mu_z)$, which needs $\mu_m \ne \mu_z$: the market is not the
+global minimum-variance portfolio. Now solve the line for $\mu_i$:
+
+$$
+\begin{aligned}
+\mu_i &= \mu_z + \frac{\operatorname{Cov}(R_i, R_m)}{\eta_1} \\
+&= \mu_z + \frac{\operatorname{Cov}(R_i, R_m)}{\operatorname{Var}(R_m)}(\mu_m - \mu_z).
+\end{aligned}
+$$
+
+</details>
+
+Call the zero-beta portfolio's expected return $R^0 = \mu_z$. Then
+
+$$
+\mathbb{E}[\Ret{R_i}] = R^0 + \beta_i\big(\mathbb{E}[\Ret{R_m}] - R^0\big).
+$$
+
+This is the zero-beta CAPM. Nothing in it ties $R^0$ to the bill rate: that tie comes only from assuming everyone
+can borrow and lend at $\Rf{R^f}$. Di Tella et al. (2024) trace the observation to Black: Black et al. (1972) found
+the expected return of a portfolio with zero covariance with the market well above bill yields (pdf p. 5), and the
+"beta anomaly" literature starts from Black (1972) (pdf p. 8). With $K$ factors the same logic gives $\mathbb{E}[\Ret{R_i}] = R^0 + \beta_i'\lambda$, where
+$\lambda$ is the vector of factor premia over $R^0$.
+
+### The unconditional estimate: a free intercept
+
+Chapter 17's second pass regresses the $N$ average returns on the estimated betas. Keep the constant and use raw
+returns:
+
+$$
+\Data{\bar R_i} = R^0 + \hat\beta_i'\lambda + \Err{\alpha_i}, \qquad i = 1, \dots, N.
+$$
+
+The OLS constant is $\hat R^0$. Chapter 17 ran the same regression on excess returns $\Ret{R^e_i}$; its constant
+$\lambda_0$ is then $R^0 - \bar R^f$, the spread, which is why the CAPM wants it to be zero. Chapter 17's large
+constant was this spread. The Fama–MacBeth standard error of $\hat R^0$ is the standard deviation of the monthly
+intercepts over $\sqrt T$, and Shanken's correction ([Chapter
+18](/empirical-finance-lbs/chapters/18-errors-in-variables-and-shanken/)) scales its residual part by
+$1 + \zeta$, $\zeta = \lambda'\Sigma_f^{-1}\lambda$. The mean bill rate is treated as known, so the spread has the same
+standard error as $\hat R^0$.
+
+With the market as the only factor, on the 25 size–beta portfolios over the 574 months: $\hat R^0$ is 1.09% a month,
+13.1% a year. Its standard error is 2.2 a year by Fama–MacBeth and by Shanken alike. The two agree because the
+market's estimated premium over $R^0$ is tiny, 0.8% a year, so $\zeta$ is almost zero. The mean bill is 4.4%, and the
+spread is 8.7% a year, 3.9 standard errors from zero.
+
+### Why a beta of one says nothing about $R^0$
+
+Write the first-pass regression with returns in excess of the zero-beta rate, as Di Tella et al. do (eq. 9,
+pdf p. 13), and move $R^0$ to the right:
+
+$$
+\begin{aligned}
+R_{i,t+1} - R^0 &= a_i + \beta_i(R_{m,t+1} - R^0) + \varepsilon_{i,t+1} \\
+R_{i,t+1} &= a_i + (1 - \beta_i)R^0 + \beta_i R_{m,t+1} + \varepsilon_{i,t+1}.
+\end{aligned}
+$$
+
+An asset's return loads on $R^0$ with weight $1 - \beta_i$. For a beta of one the weight is zero: its average return
+is $\mathbb{E}[R_m]$ whatever $R^0$ is. The paper makes this point to motivate beta-sorted test assets (pdf p. 19).
+
+The cross-section says the same. If the pricing errors were independent with variance $\sigma^2_\alpha$, the
+intercept of an OLS line through the points $(\hat\beta_i, \bar R_i)$ would have variance
+
+$$
+\operatorname{Var}(\hat R^0) = \sigma^2_\alpha\left(\frac1N + \frac{\bar\beta^2}{\sum_i(\hat\beta_i - \bar\beta)^2}\right),
+$$
+
+where $\bar\beta$ is the mean beta. The Fama–MacBeth standard error drops the independence, but the shape stays. Stock betas cluster
+around one, so $\bar\beta^2$ is near one, and the only way to shrink the second term is a wide spread of betas.
+The size–beta portfolios have betas from 0.65 to 1.52 and a standard error of 2.2. The size–value portfolios, from
+0.87 to 1.40, give 5.2.
+
+### The conditional rate
+
+Di Tella et al. let the rate move. It is linear in $L$ instruments known at $t$, each centred on its sample mean,
+with a constant first (eq. 12, pdf p. 14):
+
+$$
+R^0_t = \vartheta'\Signal{x_t}, \qquad \Signal{x_t} = (1, x_{1,t}, \dots, x_{L,t})'.
+$$
+
+The constant $\vartheta_0$ is then the mean rate. The paper writes $\gamma$ for $\vartheta$; here $\gamma$ is risk
+aversion. It writes $R_{0,t}$ for $R^0_t$, $Z_t$ for $\Signal{x_t}$, $R_{b,t}$ for $\Rf{R^f_t}$, $\iota$ for
+$\mathbf 1$ and $(\alpha, \beta, \gamma)$ for our $\theta = (a, \beta, \vartheta)$. The five instruments are the bill
+yield, unemployment, the excess bond premium, the term spread and twelve-month inflation (pdf pp. 18–19).
+
+The idea runs in three steps (pdf p. 15). Regress each excess return on the factors, the first of which is
+$\Factor{f_{1,t+1}} = R_{m,t+1} - R^0_t$. Use the betas to form a portfolio $w$ with $w'\mathbf 1 = 1$ and
+$w'\beta = 0$. Its expected return is $R^0_t$, so regress its return on $\Signal{x_t}$:
+$w'R_{t+1} = \vartheta'\Signal{x_t} + u_{t+1}$. Step 1 needs $R^0_t$, which only step 3 delivers, so the steps
+cannot run in order.
+
+Any zero-beta $w$ works. The paper picks the one with the least variance, because the noise $u_{t+1}$ is then
+smallest and $\vartheta$ is estimated most precisely. Minimise $\tfrac12 w'\Sigma w$ subject to $A'w = e_1$, with
+$A = [\mathbf 1\ \beta]$, the $N \times (K+1)$ matrix of a column of ones and the betas, and $e_1 = (1, 0, \dots, 0)'$.
+Here $\Sigma$ is the covariance of $R_{t+1} - \mathbf 1R^0_t$. With a vector of multipliers $\eta$, as in Chapter 7,
+the first-order condition is $\Sigma w = A\eta$, so $w = \Sigma^{-1}A\eta$. Put it in the constraint:
+$A'\Sigma^{-1}A\eta = e_1$, so $\eta = (A'\Sigma^{-1}A)^{-1}e_1$ and (eq. 15, pdf p. 17)
+
+$$
+w^0 = \Sigma^{-1}A\,(A'\Sigma^{-1}A)^{-1}e_1.
+$$
+
+### One exactly identified GMM
+
+[Chapter 26](/empirical-finance-lbs/chapters/26-gmm-for-asset-pricing-models/) estimated an SDF by GMM. Here the
+moments are those of the steps above, stacked (pdf pp. 16–17):
+
+$$
+\begin{aligned}
+\mathbb{E}\big[\varepsilon_{t+1} \otimes F_{t+1}\big] &= 0, \\
+\mathbb{E}\big[(w^{0\prime}R_{t+1} - \vartheta'\Signal{x_t})\,\Signal{x_t}\big] &= 0,
+\end{aligned}
+$$
+
+where $F_{t+1} = (1, \Factor{f_{t+1}}')'$. The first block has $N(K+1)$ moments for the $N$ intercepts $a_i$ and the
+$NK$ betas. The second has $L + 1$ moments for $\vartheta$. There are as many moments as parameters, so the system is
+**exactly identified**: GMM sets every sample moment to zero, and the weighting matrix of [Chapter
+24](/empirical-finance-lbs/chapters/24-generalized-method-of-moments/) does not matter. Given $\vartheta$, the betas
+are plain OLS; given the betas, $\vartheta$ is OLS. Iterating the two finds the joint solution. The GMM standard
+errors of $\vartheta$ include the error in the betas and in $w^0$.
+
+Our version uses public data. The paper's test assets are CRSP–Compustat sorts on beta, size and value, investment
+or profitability, plus 49 industries, 130 in all (pdf pp. 16–17). We use Ken French's public 25 size–beta, 25
+size–value and 30 industry portfolios instead, 80 in all. The factors are the five Fama–French factors and two bond
+factors, so $K = 7$, and there are $80 \times 8 + 6 = 646$ moments. Our covariance shrinks the sample covariance
+toward a scaled identity with the intensity of Ledoit & Wolf (2004), here $\delta_{\mathrm{LW}} = 0.011$; the paper
+uses their nonlinear 2017 estimator (pdf p. 17). The solution took 24 iterations.
+
+### The estimates beside the paper's
+
+Same 574 months. The bill yield and inflation are per month, the term spread and the excess bond premium per year,
+unemployment a fraction, as in the paper's footnote 18 (pdf p. 24). The constant is % a month. Standard errors are in
+parentheses. "Theirs" is their Table 1, column 1 (pdf p. 23).
+
+| $\vartheta$ on | Ours | Theirs |
+|---|---|---|
+| Bill yield | 2.45 (0.80) | 2.747 (0.706) |
+| Unemployment | 0.05 (0.13) | 0.0629 (0.0820) |
+| Excess bond premium | −0.51 (0.32) | −0.993 (0.256) |
+| Term spread | 0.08 (0.14) | 0.297 (0.0966) |
+| Inflation | −2.28 (1.04) | −2.196 (0.909) |
+| Constant, % a month | 1.07 (0.13) | 1.002 (0.112) |
+| Wald test, slopes zero | 13.1, $p$ = 0.022 | 35.74, $p$ = 1.1e-06 |
+
+Rates are % a year, monthly values ×12 as in the paper (footnote 17, pdf p. 22); the real rate subtracts inflation
+fitted on the same instruments. The paper's figures are on pdf p. 22 and, for the Sharpe ratio, p. 24.
+
+| Summary | Ours | Theirs |
+|---|---|---|
+| Mean zero-beta rate | 12.9 | 12.0 |
+| Mean inflation | 3.8 | 3.7 |
+| Mean real zero-beta rate | 9.1 | 8.3 |
+| Its standard deviation | 6.8 | 9.3 |
+| Mean spread over the bill | 8.4 | about 7.6 |
+| Sharpe ratio of $w^{0\prime}R$ over bills | 0.87 | about 0.8 |
+
+The signs and levels match. Our slopes on the excess bond premium and the term spread are about half of theirs or less,
+and our Wald statistic is smaller. A likely reason: only 25 of our portfolios are sorted on beta, so our betas spread
+less and $w^0$ leans more on noisy residuals, the risk the paper names for the 25 size–value portfolios alone
+(pdf p. 19).
+
+### More than one for one with the bill
+
+The spread is $R^0_t - \Rf{R^f_t}$, and the bill yield is one of the instruments. If the bill rate moves point for
+point with the bill yield, the spread moves by $\vartheta_{\text{bill}} - 1$ for each point: 1.45 on our estimate. Our $\vartheta_{\text{bill}}$ of 2.45 is
+1.8 standard errors above one, suggestive but not decisive at 5%. Their 2.747 is 2.5 of their standard errors above
+one. Our spread has a mean of 8.4% and a standard deviation of 5.8% a year.
+
+[Chapter 46](/empirical-finance-lbs/chapters/46-the-convenience-yield-of-treasuries/) priced the convenience of
+Treasuries: investors accept a lower yield for their safety and liquidity. Di Tella et al. read the spread the same
+way, as the convenience of bills and other safe assets, and a spread that grows with the bill yield as a sign that
+bills are money-like (pdf p. 24, after Nagel (2016)). When rates are high, holding money costs more, so a close
+substitute for money is worth more. They treat the spread as a residual and offer no theory for its size (pdf
+pp. 6 and 24).
+
+<Callout type="warning">The zero-beta rate is only as good as the factor model. If a priced factor is missing, a
+"zero-beta" portfolio still carries that factor's premium, and the spread would be a risk premium, not convenience.
+The paper uses seven factors for this reason; it cannot rule the risk out.</Callout>
+
+## <span class="section-tag">Playground</span> Test assets and samples
+
+Here the widget starts with all 80 portfolios. Change the test assets and the sample, and watch two numbers: the
+spread, and its standard error.
+
+<SMLPlot client:visible zeroBeta initialAssets="all" />
+
+<p class="try-this"><strong>Try this:</strong> choose 2001–2025 with the size–beta portfolios. The bill averaged only
+1.7%, the intercept falls to 7.3% (s.e. 3.0) and the spread to 5.6%, 1.85 standard errors. A smaller spread when
+bills pay less fits a spread that grows with the bill yield, but the two samples overlap and the errors are
+wide.</p>
+
+<p class="try-this"><strong>Try this too:</strong> keep 2001–2025 and switch to "Size–value". The intercept is 12.1%
+with a standard error of 5.4: narrow betas, from 0.87 to 1.40, leave the intercept loose.</p>
+
+## <span class="section-tag">Check yourself</span> Three questions
+
+<Quiz
+  client:visible
+  question="A portfolio has a market beta of exactly one. What does its average return tell you about the zero-beta rate $R^0$?"
+  options={["Nothing: its expected return is $\\mathbb{E}[R_m]$ whatever $R^0$ is", "Its average return equals $R^0$", "It gives an upper bound on $R^0$", "It equals $R^0 + R^f$"]}
+  answer={0}
+  explanation="The return loads on $R^0$ with weight $1 - \beta_i$, which is zero at $\beta_i = 1$. Only assets with betas far from one pin down the intercept."
+/>
+
+<Quiz
+  client:visible
+  question="On our data $\hat\vartheta_{\text{bill}} = 2.45$. If the bill yield rises by one point, by how much does the predicted spread $R^0_t - R^f_t$ change?"
+  options={["By 2.45 points", "By 1.45 points", "By 0 points", "By −1 point"]}
+  answer={1}
+  explanation="The rate rises by 2.45 points and the bill by one, so the spread rises by $2.45 - 1 = 1.45$ points. A coefficient above one means the spread grows with the bill yield."
+/>
+
+<Quiz
+  client:visible
+  question="Every portfolio with $w'\mathbf{1} = 1$ and $w'\beta = 0$ has expected return $R^0_t$. Why does the estimator use the one with the least variance, $w^0$?"
+  options={["It has the highest Sharpe ratio", "Its return is the least noisy, so $\\vartheta$ is estimated most precisely", "It is the only portfolio with zero beta", "It makes the system overidentified"]}
+  answer={1}
+  explanation="The regression of $w'R_{t+1}$ on $x_t$ has error $u_{t+1}$. The least-variance zero-beta portfolio makes that error smallest, so the estimate of $\vartheta$ is the most precise."
+/>
+
+## <span class="section-tag">Recap & next up</span> What to remember
+
+- The intercept of the security market line is the expected return $R^0$ of a zero-beta portfolio. Without a
+  riskless asset the CAPM becomes $\mathbb{E}[R_i] = R^0 + \beta_i(\mathbb{E}[R_m] - R^0)$, and nothing ties $R^0$
+  to the bill rate.
+- As the free intercept of the cross-sectional regression, on 25 size–beta portfolios from 1973 to 2020, $\hat R^0$
+  is 13.1% a year (s.e. 2.2), 8.7 points above the bill.
+- A portfolio with a beta of one says nothing about $R^0$, so the test assets need a wide spread of betas.
+- The conditional rate $R^0_t = \vartheta'x_t$ comes from one exactly identified GMM over betas, $w^0$ and
+  $\vartheta$. Our mean spread is 8.4% a year, theirs about 7.6%; both bill coefficients are above one.
+- Di Tella et al. read the spread as the convenience of safe assets, the theme of Chapter 46.
+
+**Where this fits.** Part XVII looked at frontier questions with the tools of the course.
+[Chapter 63](/empirical-finance-lbs/chapters/63-belief-overreaction-and-the-stock-market/) priced the market with
+forecasts that overreact. [Chapter 65](/empirical-finance-lbs/chapters/65-does-peer-review-help-predict-returns/)
+measured how much of a predictor's mean survives after its sample. This chapter asked which riskless rate stocks
+are priced against.
+
+**The end of the course.** From the returns of Part I, through predictability, factor tests, GMM, consumption,
+bonds, learning, fund managers and intermediaries, the course has asked one question of the data again and again:
+what sets expected returns, and how sure can we be? This last chapter turned the question around and asked what sets the
+rate the premia are measured from.
+
+### Further reading
+
+- Di Tella et al. (2024)
