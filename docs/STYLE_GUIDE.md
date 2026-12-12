@@ -589,6 +589,20 @@ points, as in the paper's tables.
 
 ### Part XVII: frontier topics (Chapters 61–66)
 
+Chapter 62's beliefs, survey premia, predictive regressions and real-time forecasts come from
+`src/lib/finance/subjectivePremia.ts`. Returns, yields and premia are decimals a year, and Nagel & Xu's tables report
+100 times them. A regression slope is a decimal a year per standard deviation of the predictor. Dividend growth is log
+growth per quarter, and the memory $\nu$ is a weight a quarter.
+
+| Symbol | Macro | Meaning |
+|---|---|---|
+| $\nu$ | — | Memory of a fading-memory belief (Chapter 62): $\tilde{\mathbb{E}}_t[\Delta d_{t+1}] = (1 - \nu)\sum_{j \ge 0}\nu^j\Delta d_{t-j}$, with effective memory $1/(1 - \nu)$ and half-life $\log 0.5/\log\nu$ periods; Nagel & Xu use $\nu = 0.982$ a quarter, a half-life of 9.5 years, and the same weight on past data in real-time forecasts. The curriculum's symbol. Nagel & Xu write $\lambda$, which here is a risk premium. Bare, so it never reads as Part XIV's degrees of freedom $\nu_0$, $\nu_T$ or Chapter 30's penalties $\nu_1$, $\nu_2$; the Student t $t_\nu$ of Chapter 51 does not appear in Part XVII |
+| $\tilde{\mathbb{E}}_t R^e_{t+1}$ | — | Subjective risk premium, eq. (1) of Nagel & Xu: $\tilde{\mathbb{E}}_t R_{t+1} - R^f_t$, the expected one-year return over the one-year Treasury yield $R^f_t$ at the survey date (Chapter 62). The paper's symbol. The objective premium $\mathbb{E}_t R^e_{t+1}$ has no tilde; a fitted value of a predictive regression is $\hat{\mathbb{E}}_t R^e_{t+1}$, a hat marking an estimate as in §3 |
+| $\tilde{\mathbb{E}}_t(D_{t+1}/D_t) = 1.064$ | — | Expected gross dividend growth in the Livingston return, $\tilde{\mathbb{E}}_t R_{t+1} = \tilde{\mathbb{E}}_t(P_{t+1}/P_t) + (D_t/P_t)\,\tilde{\mathbb{E}}_t(D_{t+1}/D_t) - 1$, fixed at the mean S&P growth of 1946–2020 (Chapter 62; Nagel & Xu's footnote 3). The paper's symbol. A gross ratio of levels, so it never reads as the log growth $\Delta d_{t+1}$, which the fading-memory belief forecasts |
+| $\hat{\mathbb{E}}_{k,t}R^e_{t+1}$ | — | Real-time forecast from predictor $k$ (Chapter 62): an expanding-window regression on data known at $t$, shrunk toward the historical mean, eq. (12) of Nagel & Xu. They index predictors by $i$; here $i$ is an asset, so predictors take $k$, as factors do in §3 |
+| $b_k$, $\tilde b_k$, $b^{\mathrm{OOS}}_k$ | — | Slopes on standardised predictor $k$ (Chapter 62): of the one-year realised excess return (bias-adjusted), of the survey premium, and of the real-time forecasts. Nagel & Xu write $\beta_k$, $\tilde\beta_k$, $\beta^{\mathrm{OOS}}_k$; here $\beta$ is only an exposure and predictive slopes are $b$ (§3) |
+| $\mathit{Cyc}_1$, $\mathit{Cyc}_2$; $\mathit{Cyc}^*_1$, $\mathit{Cyc}^*_2$ | — | Cyclicality ratios (Chapter 62): $\mathit{Cyc}_1 = \sum_k\operatorname{sgn}(b_k)\tilde b_k/\sum_k\lvert b_k\rvert$ and $\mathit{Cyc}_2 = \sum_k\lvert\tilde b_k\rvert/\sum_k\lvert b_k\rvert$, eqs. (7)–(8), and the starred ratios with $b^{\mathrm{OOS}}_k$ in place of $\tilde b_k$, eq. (15). $\mathit{Cyc}_1$ is 1 when the survey moves with the predictors as much as the objective premium and 0 when it does not move. Nagel & Xu write $M_1$, $M_2$, $M_1^*$, $M_2^*$; renamed because $M$ is the SDF of §3. Italic letters, as in $\mathit{Lev}_t$ |
+
 Chapter 63 prices the market under distorted long-term growth forecasts with `src/lib/finance/beliefOverreaction.ts`,
 after Bordalo, Gennaioli, La Porta & Shleifer (2024). A period is a year; growth, returns and forecasts are decimals a
 year, and prices are logs. The paper writes the Campbell–Shiller constants $\alpha$ and $k$ and the persistence of
@@ -611,9 +625,6 @@ the rest. The library's code keeps readable names (`phiD`, `phiEpsilon`, `theta`
 | $\tilde p_t$; $p^{\text{RE}}_t$; $p^*_t$ | — | Log prices of Chapter 63: under subjective beliefs, $\tilde p_t = d_t + \tfrac{\kappa - \bar r}{1 - \rho} + \sum_{s \ge 0}\rho^s\tilde{\mathbb{E}}_t(\Delta d_{t+1+s})$ (eq. 3); under rational beliefs, the same with $\mathbb{E}_t$; and Shiller's ex-post rational price, discounted realised dividends at $\bar r$ from a terminal Gordon price (footnote 8). The paper writes $p^{\text{RE}}_t$ for Shiller's price; here it is $p^*_t$, Shiller's own symbol, so that $p^{\text{RE}}_t$ is the model's price under rational expectations |
 | $b_1$, $b_2$ | — | Slopes on $\Delta\mathit{LTG}_t$ and $\mathit{LTG}_{t-1}$ (Chapter 63) in the error regression $\tfrac15\sum_{s=1}^5\Delta d_{t+s} - \mathit{LTG}_t = a + b_1\Delta\mathit{LTG}_t + b_2\mathit{LTG}_{t-1} + e_{t+5}$ (eq. 8 as Table 5 estimates it) and in the return regression of $\sum_{j=1}^5\rho^{j-1}r_{t+j}$ on the same two. The paper writes $\beta_0$, $\beta_1$, $\beta_2$ and $z_{t+s}$; $\beta$ is only an exposure (§3), and $a$, $b$, $e$ are the regression letters of Part XIV |
 
-
-### Part XVII: frontier topics (Chapters 61–66)
-
 Chapter 65 compares published predictors with data-mined signals in `src/lib/finance/peerReview.ts`, after Chen,
 Lopez-Lira & Zimmermann (2024). Means are decimals per month. A strategy is normalised when it is scaled so that its
 in-sample mean is 100 bps a month; its post-sample mean on that scale is then 100 times its retention
@@ -628,6 +639,7 @@ $\bar R^{\text{PS}}_i/\bar R^{\text{IS}}_i$.
 | $\bar\mu$, $\sigma_\mu$; $\sigma_e$ | — | Prior mean and standard deviation of the stable means across signals, $\mu_i \sim N(\bar\mu, \sigma_\mu^2)$, and the sampling standard deviation of $\bar R^{\text{IS}}_i$, $\sigma_e = \sigma/\sqrt T$ (Chapter 65), the curriculum's symbols. Shrinkage gives $\mathbb{E}[\mu_i \mid \bar R^{\text{IS}}_i] = \bar\mu + (1 - \tfrac{\sigma_e^2}{\sigma_e^2 + \sigma_\mu^2})(\bar R^{\text{IS}}_i - \bar\mu)$. This is Chapter 50's update with $\mu_0 = \bar\mu$, $\tau_0 = \sigma_\mu$ and one observation of noise $\sigma_e$: Part XIV's prior describes one mean, this one the spread of means across signals. The bar is not the long-run mean $\bar\mu$ of Chapter 50's drifting mean, and the $e$ is a label, not the regression error $e$ of Part XIV |
 | $\mathcal{P}$, $\mathcal{D}$ | — | The set of peer-reviewed (published) signals and the set of data-mined signals (Chapter 65), the paper's symbols. Calligraphic, so they never read as a price $P_t$, a dividend $D_t$ or the measure $\mathbb{P}$; Chapter 39's disaster factors $\mathcal{D}_0$, $\mathcal{D}_i$ always carry a subscript |
 | $R^a_{i,t}$; $\hat\beta^{\text{IS}}_i$, $\hat\beta^{\text{PS}}_i$ | — | Abnormal return of signal $i$ in month $t$ (Chapter 65, eq. 2): $R^a_{i,t} = R_{i,t} - \hat\beta^{\text{IS}\prime}_i f_t$ in the original sample and $R_{i,t} - \hat\beta^{\text{PS}\prime}_i f_t$ after it, with betas from a regression on a constant and the factors in that period, so its mean there is the period's alpha. The paper writes $r^a_{i,t} = r_{i,t} - \hat\beta^{(s)}_i f_t$; here a lower-case $r$ is a log return, and a superscript in parentheses is a bond maturity. The superscript $a$ is a label, not the intercept $a_i$ |
+
 
 ### Probability and statistics
 
