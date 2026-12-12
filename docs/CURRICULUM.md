@@ -749,8 +749,8 @@ Each chapter entry lists:
   performance and returns that fall with fund size.
 - **Key math:** fund size $q_t$ with costs $C(q_t)$; competitive flows set $\mathbb{E}_t[R_{t+1} - R^B_{t+1}] = 0$
   net of fees; Bayesian learning about skill $\alpha$ from past returns; flow sensitivity to returns.
-- **Widgets:** `BerkGreen`: a seeded fund whose skill investors learn, with its size growing and net alpha
-  shrinking to zero.
+- **Widgets:** `BerkGreen`: a seeded fund whose skill investors learn, with its size growing, and the share run
+  actively and the frozen-size gap shrinking while the expected net return stays zero.
 - **Data:** simulated (seeded).
 - **Readings:** Berk & Green (2004).
 - **Prereqs:** 50.
@@ -761,8 +761,8 @@ Each chapter entry lists:
 - **Key math:** value added $V_{it} = q_{i,t-1}(R^G_{it} - R^B_{it})$; gross and net alpha; the benchmark as the
   return of the closest index-fund portfolio.
 - **Widgets:** `ValueAdded`: two seeded funds with the same alpha and different sizes. `AlphaBars` preset with
-  CAPM, FF3, FF5 and momentum benchmarks.
-- **Data:** `ff3-monthly`, `ff5-monthly`, `mom-monthly`, simulated (seeded).
+  CAPM, FF3, Carhart and FF5 benchmarks.
+- **Data:** `ff3-monthly`, `ff5-monthly`, `mom-monthly`, `ff25-size-bm-monthly`, simulated (seeded).
 - **Readings:** Berk & van Binsbergen (2015).
 - **Prereqs:** 16, 55.
 
