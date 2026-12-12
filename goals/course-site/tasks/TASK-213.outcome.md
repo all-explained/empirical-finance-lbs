@@ -3,7 +3,7 @@
 ## Acceptance
 
 - [x] Every exported function has a test against a reference value, and `npm test` passes, including the KaTeX
-  macro check. Evidence: NPM_TEST_EVIDENCE. `src/lib/finance/demandSystem.test.ts` holds 33 tests and runs in about
+  macro check. Evidence: after `npm ci` (exit 0), `npm test` exits 0 with "Test Files 133 passed (133)" and "Tests 1777 passed (1777)", including `tests/notation.test.ts`. `src/lib/finance/demandSystem.test.ts` holds 33 tests and runs in about
   1.5 s. Each exported function and its reference:
   - `demandWeights`: eqs. (10)–(12) by hand on two assets, $w = (1, 2e)/(2 + 2e)$ and $w(0) = 1/(2 + 2e)$, to 1e-14;
     weights plus the outside weight sum to 1 to 1e-12 for every investor of the default economy, with zeros outside
@@ -41,13 +41,13 @@
   - `varianceDecomposition`: the shares add to 1 to 1e-10, the five steps add to the returns to 1e-12, and
     $\Delta p(s) = -\Delta s$ to 1e-10 (shares outstanding never move market equity, see Deviations); the shares on
     the default seed are pinned.
-- [x] `npm run build` passes (`astro check` reports 0 errors). Evidence: NPM_BUILD_EVIDENCE.
+- [x] `npm run build` passes (`astro check` reports 0 errors). Evidence: exit 0. `astro check` prints "Result (369 files): 0 errors, 0 warnings, 1 hint", and the build reports "61 page(s) built". The hint is the unused `Matrix` import in `src/lib/finance/news.ts` (issue #88), which this task does not touch. An earlier hint in `demandSystem.ts` (an unused argument) is fixed.
 - [x] The outcome states the market-clearing method and its limits, the iteration counts, and the bias of the naive
   estimator against the GMM estimate on the default seed. Evidence: the sections "Market clearing" and "Estimation"
   below.
 - [x] `docs/STYLE_GUIDE.md` §3 has the Part XVII table with a row for each new symbol, and the outcome lists each
   with the clash it avoids. Evidence: the new section "Part XVII: frontier topics (Chapters 61–66)" sits after the
-  Part XVI table with 14 rows; `origin/main` had no Part XVII table when I rebased (REBASE_EVIDENCE). All 152 inline
+  Part XVI table with 14 rows; `origin/main` had no Part XVII table when I rebased onto it at `b3fffc1` (TASK-212, which does not touch the style guide). All 152 inline
   formulas of the section render with KaTeX in `strict: 'error'` mode (a scratch script in `/tmp`). See "Notation".
 - [x] `git status --short` shows only `src/lib/finance/demandSystem.ts`, its test, `docs/STYLE_GUIDE.md` and this
   task's outcome file. Evidence: before the commit it printed exactly `M docs/STYLE_GUIDE.md`,
@@ -200,7 +200,7 @@ the own elasticities run from 0.428 to 0.599, and the aggregate price impact (di
 
 ### Verified revision
 
-VERIFIED_REVISION
+The commit that adds this file, rebased onto `origin/main` at `b3fffc1`. I ran `npm ci`, `npm test`, `npm run build` and `git status --short` on the final tree. One run of `npm test` before the rebase reported 2 failed files out of 133 while the machine was busy (217 s). The run on the rebased tree passed every file, and so did each later run of `demandSystem.test.ts` and `tests/notation.test.ts`.
 
 ### Where jobs ran
 

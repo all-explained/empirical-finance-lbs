@@ -183,7 +183,7 @@ export function demandElasticity(economy: DemandEconomy, prices: readonly number
   const w = demandWeights(inv, logMarketEquity(economy, prices), economy.characteristics, inv.latent, inv.universe).weights;
   const assets = w.flatMap((value, n) => (value > 0 ? [n] : []));
   const b = inv.beta0;
-  const matrix = assets.map((n, r) => assets.map((m, c) => (r === c ? 1 - b : 0) + b * w[m]));
+  const matrix = assets.map((_, r) => assets.map((m, c) => (r === c ? 1 - b : 0) + b * w[m]));
   return { assets, matrix, diagonal: matrix.map((row, r) => row[r]) };
 }
 
