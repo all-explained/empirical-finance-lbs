@@ -1,0 +1,356 @@
+---
+title: "Slow-moving capital and liquidity spirals"
+part: 16
+chapter: 59
+difficulty: 3
+prerequisites: [7]
+summary: "When few investors are present to absorb a trade, prices overshoot and recover slowly; when traders fund positions with margins that rise as prices move, a small loss can tip a market into an illiquid equilibrium and a spiral."
+---
+
+import LiquiditySpiral from '../../components/plots/LiquiditySpiral';
+import SlowCapital from '../../components/plots/SlowCapital';
+import Callout from '../../components/ui/Callout.astro';
+import { Quiz } from '../../components/ui/Quiz';
+
+<Callout type="note" title="What you need from Chapters 5 and 7">
+[Chapter 7](/empirical-finance-lbs/chapters/07-mean-variance-and-the-capm/) showed that a mean–variance investor
+holds $\tfrac{1}{\gamma}\Sigma^{-1}\mu$ of the risky assets. With one asset, that is the expected excess payoff
+over risk aversion times variance. [Chapter 5](/empirical-finance-lbs/chapters/05-persistence-ar1-and-var/)
+measured persistence by the half-life: a gap that shrinks by a factor $\phi$ each period is half gone after
+$\log(1/2)/\log\phi$ periods.
+</Callout>
+
+## <span class="section-tag">Hook</span> Why does a price fall and then come back?
+
+Duffie (2010) opens with prices that fall without news and then climb back. His first example is the 61 stocks deleted
+from the S&P 500 from December 1990 to July 2002. For a similar sample, he cites Chen, Noronha & Singhal (2004):
+deleted stocks lost about 8% on the announcement day and another 6% by the deletion date, and the loss was gone 60
+days later (pdf pp. 2–3). Index funds must sell, and few buyers are watching. In an electronic order book, new bids
+refill the book within seconds of a large sale (pdf pp. 3–4). After a large hurricane, catastrophe insurance premiums
+jump, then drift down for months as insurers rebuild their capital (pdf pp. 4–5).
+
+In the crisis of 2007–2009, a corporate bond's yield spread and the rate on a credit default swap on the same firm,
+which should be almost equal, came far apart. Closing the gap needed dealers' balance sheets, and it closed only as
+dealers rebuilt their capital (pdf pp. 9–10).
+
+If a price is too low and you can see that it will come back, why don't you, or anyone else, buy at once? And why can
+a small loss to traders push a price far from its value?
+
+Part XVI opens with *Intermediary asset pricing*, which prices assets with intermediaries' wealth. This chapter asks
+what happens when capital is scarce, with two stylised models: Duffie's, where investors look at the market only now
+and then, and Brunnermeier & Pedersen's (2009), where traders borrow to fund positions. Every number below comes from
+these models, not from data.
+
+## <span class="section-tag">Intuition</span> Who is there to buy?
+
+Picture a market where most investors, perhaps you among them, look at their portfolios only now and then, and a
+seller arrives with a large block. Only the few investors who happen to be present can take the other side, and they
+must be paid to bear the extra risk: the price falls. Over the next periods, more investors come back, see a cheap
+asset and buy. Early buyers hold on until their next look, and newcomers buy hard, so the price rises a little above
+where it will settle. Then it rings down in smaller and smaller ripples.
+
+<SlowCapital client:visible />
+
+<p class="try-this"><strong>Try this:</strong> at Duffie's settings, 80% of investors trade only once every 32
+periods, so a share 0.225 of all investors can trade at once. The price falls 6.64 below its new steady state, then
+overshoots it by 0.75 at date 26. The gap shrinks at a decay rate $\kappa = 0.074$ a period (not the Campbell–Shiller
+constant of Part II), a half-life of 9.3 periods. The dotted path has $k = 8$: its first gap is only 1.50, and its
+$\kappa$ is 0.296. Now drag the share of inattentive investors, $q$, to 0.95.</p>
+
+Scarce capital matters another way. A dealer who buys a bond can borrow against it, but not its full price. The
+difference, the **margin**, must come from the dealer's own capital. Suppose lenders set margins from recent price
+moves. A large fall makes the asset look riskier, so margins rise just when the dealer should buy. The dealer can hold
+less, and the price falls further: a **margin spiral**. If the dealer already holds the asset, the fall also destroys
+capital: a **loss spiral**.
+
+<LiquiditySpiral client:visible />
+
+<p class="try-this"><strong>Try this:</strong> the widget opens at Brunnermeier & Pedersen's example, with three
+equilibria: perfect liquidity at a price of 120, equal to value; an unstable one at 119.64; and an illiquid one at
+86.53. The market sits at 120. Drag the wealth shock $\eta_1$, in dollars (not a ratio), to −5: nothing happens. At −6
+the liquid equilibrium is gone and the price jumps to 86.14, 28.2% lower, after a loss of 0.8% of the speculators'
+capital. Then press "Add loop" a few times.</p>
+
+<Callout type="key">When few investors can trade, a price recovers only as capital arrives. When margins rise with
+price moves, a small loss can tip the price into an illiquid equilibrium.</Callout>
+
+## <span class="section-tag">Formalisation</span> Margins, spirals and slow capital
+
+### The funding constraint
+
+Brunnermeier & Pedersen's asset pays $v$ at time 3, and the risk-free rate is zero. Its fundamental value is
+$v_t = \mathbb{E}_t[v]$, and its volatility clusters: $\Delta v_{t+1} = \sigma_{t+1}\varepsilon_{t+1}$ with
+$\varepsilon_{t+1} \sim N(0, 1)$ and $\sigma_{t+1} = \sigma + \theta|\Delta v_t|$. Here $\theta$ is this ARCH loading,
+not a GMM parameter. **Illiquidity** is the gap $\Lambda_t = P_t - v_t$, and $|\Lambda_1|$ measures how illiquid the
+market is at time 1. This $\Lambda_1$ is a gap, not the matrix of prices of risk of Part XII.
+
+Risk-neutral speculators hold $x^+_t \ge 0$ shares long and $x^-_t \ge 0$ short, a net position $x_t = x^+_t - x^-_t$;
+here $x_t$ is a position, not a predictor. A lender asks a dollar **margin** $m^+_t$ per share held long and $m^-_t$
+per share short: the part of the position that cannot be borrowed against it. A short also needs margin (pdf p. 3). So
+total margin cannot exceed the speculators' capital $W_t$:
+
+$$
+x^+_t m^+_t + x^-_t m^-_t \le W_t.
+$$
+
+At time 1, capital is $W_1 = W_0 + (P_1 - P_0)x_0 + \eta_1$, where $x_0$ is the position carried from time 0 and
+$\eta_1$ is a shock from the speculators' other business (pdf p. 17).
+
+### Value-at-risk margins
+
+At time 2 every customer is in the market, so $P_2 = v_2$. If you lend to the speculators, you set $m^+_1$ so that a
+price fall larger than the margin has probability $\pi$: $\Pr(-\Delta P_2 > m^+_1) = \pi$. **Informed** lenders know
+$v_1$, so $-\Delta P_2 = -(v_2 - P_1) = -\sigma_2\varepsilon_2 + \Lambda_1$. Then
+
+$$
+\begin{aligned}
+\pi &= \Pr\big(\varepsilon_2 < (\Lambda_1 - m^+_1)/\sigma_2\big) \\
+&= \Phi\big((\Lambda_1 - m^+_1)/\sigma_2\big).
+\end{aligned}
+$$
+
+Apply $\Phi^{-1}$, use $\Phi^{-1}(\pi) = -\Phi^{-1}(1 - \pi)$, and solve. The short side is the mirror image, and a
+margin cannot be negative (pdf pp. 20–21):
+
+$$
+\begin{aligned}
+m^\pm_1 &= \max\{\Phi^{-1}(1 - \pi)\,\sigma_2 \pm \Lambda_1,\ 0\}, \\
+\sigma_2 &= \sigma + \theta|\Delta v_1|.
+\end{aligned}
+$$
+
+Below value, $\Lambda_1 < 0$, so the long margin falls: the expected rebound cushions the lender. Informed margins are
+**stabilising**.
+
+**Uninformed** lenders see only prices. Customers arrive one by one with a small probability $a$ (here a probability,
+not an intercept). As $a \to 0$, the lender reads every price move as a move in value, $\Lambda_1 = 0$ and
+$\Delta v_1 = \Delta P_1$, and sets one margin for both sides (pdf p. 22):
+
+$$
+m^\pm_1 = \Phi^{-1}(1 - \pi)\,\big(\sigma + \theta|\Delta P_1|\big).
+$$
+
+Now any price move, even one caused only by selling pressure, raises the margin, just when the speculators should buy:
+these margins are **destabilising**. With $\pi = 1\%$, $\Phi^{-1}(0.99) = 2.326$. In the example below the margin is
+11.63 at $P_1 = P_0 = 130$, 18.61 at 120 and 41.97 at 86.53.
+
+### Customers' supply and speculators' demand
+
+Each customer has risk aversion $\gamma$. Customers 0 and 1 are in the market at time 1; customer 2 comes at time 2.
+Customer 0 will receive $z_0$ shares at time 3. Holding $x^{\mathrm{cu}}_1$ shares now, customer 0 carries
+$x^{\mathrm{cu}}_1 + z_0$ shares from time 1 to 2, with mean gain $(x^{\mathrm{cu}}_1 + z_0)(v_1 - P_1)$ and variance
+$(x^{\mathrm{cu}}_1 + z_0)^2\sigma_2^2$. As in Chapter 7, maximise the mean minus $\tfrac{\gamma}{2}$ times the
+variance. The first-order condition is $v_1 - P_1 - \gamma(x^{\mathrm{cu}}_1 + z_0)\sigma_2^2 = 0$, so
+
+$$
+x^{\mathrm{cu}}_1 = \frac{v_1 - P_1}{\gamma\sigma_2^2} - z_0.
+$$
+
+Customer 1 is the same with $z_1$. Add the two and change the sign. With $Z_1 = z_0 + z_1$, the shares the market must
+absorb (a number, not the characteristics matrix of Chapter 32), the customers' supply is
+
+$$
+Z_1 - \frac{2(v_1 - P_1)}{\gamma\sigma_2^2}.
+$$
+
+It slopes up and equals $Z_1$ at $P_1 = v_1$.
+
+Below value, each dollar of margin earns $(v_1 - P_1)/m^+_1 > 0$ in expectation, so risk-neutral speculators put all
+their capital in margin: $x_1 = W_1/m^+_1$. Above value they short $W_1/m^-_1$ shares. At $P_1 = v_1$ any position in
+between is optimal. The positions the budget allows form what the paper calls a "star" (pdf p. 24), widest at $P_0$,
+where the uninformed margin is smallest. A dollar of capital is worth
+$\phi_1 = 1 + \max\{(v_1 - P_1)/m^+_1,\ (P_1 - v_1)/m^-_1\}$ at time 2, the shadow cost of capital.
+
+The market clears when the speculators' demand $x_1$ equals the customers' supply. An equilibrium is **stable** if a
+small price drop creates excess demand, which pushes the price back up (pdf p. 23).
+
+### Two stable equilibria, and the jump
+
+Brunnermeier & Pedersen's example (pdf p. 23) has $\sigma = 5$, $\theta = 0.3$, $\pi = 1\%$, $P_0 = 130$, $Z_1 = 40$
+shares, $\gamma = 0.025$, $x_0 = 0$, capital 750 and $v_1 = 120$, with uninformed lenders. The paper does not state
+$v_0$; $v_0 = 140$, so $\Delta v_1 = -20$ and $\sigma_2 = 11$, reproduces its figures.
+
+- **Perfect liquidity at 120.** The speculators hold 40 shares at a margin of 18.61, which takes 744.4 of their 750.
+- **Illiquid at 86.53.** The price is 43.47 below $P_0$, so the margin is 41.97, and 750 funds only 17.87 shares.
+  $|\Lambda_1| = 33.47$ and $\phi_1 = 1.80$. The paper reports "about 86.5" (pdf p. 25).
+- **Unstable at 119.64,** between the two.
+
+Below value, a lower price means a higher margin, so demand *falls* with the price and can cross supply three times.
+
+Perfect liquidity needs $40 \times 18.61 \le W_1$, that is $\eta_1 \ge -5.57$. Below that only the illiquid
+equilibrium is left, and the price jumps from 120 to about 86. The paper calls this **fragility**: a small shock can
+cause a large jump in illiquidity (pdf p. 22). The ARCH loading matters as much: at $\eta_1 = 0$, the liquid
+equilibrium exists at $\theta = 0.30$ and is gone at $\theta = 0.31$, where the price is 83.19.
+
+### The margin spiral and the loss spiral
+
+At an illiquid equilibrium below value, with customers selling ($Z_1, x_1 > 0$), clearing reads
+
+$$
+\frac{W_1}{m^+_1} + \frac{2(v_1 - P_1)}{\gamma\sigma_2^2} - Z_1 = 0.
+$$
+
+Differentiate in $\eta_1$: $W_1$ moves by $1 + x_0\,\partial P_1/\partial\eta_1$, and $m^+_1$ by
+$(\partial m^+_1/\partial P_1)\,\partial P_1/\partial\eta_1$. Multiply by $m^+_1$ and use $x_1 = W_1/m^+_1$:
+
+$$
+\begin{aligned}
+0 &= 1 + x_0\frac{\partial P_1}{\partial\eta_1} \\
+&\quad - x_1\frac{\partial m^+_1}{\partial P_1}\frac{\partial P_1}{\partial\eta_1} \\
+&\quad - \frac{2m^+_1}{\gamma\sigma_2^2}\frac{\partial P_1}{\partial\eta_1}.
+\end{aligned}
+$$
+
+Solve for $\partial P_1/\partial\eta_1$, then divide top and bottom by $2m^+_1/(\gamma\sigma_2^2)$:
+
+$$
+\frac{\partial P_1}{\partial\eta_1} = \frac{\gamma\sigma_2^2/(2m^+_1)}{1 - g_m - g_x},
+$$
+
+$$
+\begin{aligned}
+g_m &= -\frac{\partial m^+_1}{\partial P_1}\,\frac{x_1\gamma\sigma_2^2}{2m^+_1}, \\
+g_x &= \frac{x_0\gamma\sigma_2^2}{2m^+_1}.
+\end{aligned}
+$$
+
+This is the paper's Proposition 4 (pdf pp. 27–28). Its $k$ and $l$ are $2m^+_1/(\gamma\sigma_2^2)$ and $k(g_m + g_x)$;
+our $k$ is Duffie's inattention period.
+
+The **direct** effect $\gamma\sigma_2^2/(2m^+_1)$ holds margins fixed with no old position: a dollar lost cuts the
+position by $1/m^+_1$ shares, and two customers, each with slope $1/(\gamma\sigma_2^2)$, absorb them. The **margin
+spiral** $g_m$ is positive when the margin rises as the price falls. The **loss spiral** $g_x$ is positive when the
+speculators already hold the asset. When $|g_m + g_x| < 1$,
+
+$$
+\begin{aligned}
+\frac{1}{1 - g_m - g_x} &= 1 + (g_m + g_x) \\
+&\quad + (g_m + g_x)^2 + \cdots .
+\end{aligned}
+$$
+
+Each term, times the direct effect, is one loop: a loss forces sales, the price falls, margins rise and old positions
+lose value.
+
+At the illiquid equilibrium of the example, the direct effect is 0.0360: each dollar lost lowers the price by 3.6
+cents with fixed margins. The margin spiral has $g_m = 0.449$, so the full effect is 0.0655, nearly double. One loop
+takes it to 0.0522, two to 0.0595. Informed lenders have $\partial m^+_1/\partial P_1 = 1$, so $g_m < 0$ and the
+spiral damps: the example's one equilibrium is then 114.89, with a direct effect of 0.0739 but a full effect of only
+0.0199. There $g_m = -2.70$, so the loop series diverges, but the formula holds.
+
+### Slow-moving capital
+
+Duffie's market has one risky asset with dividends $D_t$, independent over time with mean 0 and variance $\sigma_D^2$,
+and a risk-free gross return $1 + R^f$ a period. A share $q$ of investors trade once every $k$ periods, a share $1/k$
+of them each period; the other $1 - q$ trade every period. Risk aversions are $\gamma_{\mathrm{in}}$ and
+$\gamma_{\mathrm{fr}}$ (Duffie's $\theta$ and $\phi$). Prices are measured from the price before the shock.
+
+Supply is 0 until date 1, then $Z$ for ever, a surprise (pdf p. 16). The mass of investors who can trade at date 1 is
+$1 - q + q/k$. After date 1 only dividends are uncertain, so the price path is known. A frequent investor's excess
+payoff from $t$ to $t + 1$ has mean $P_{t+1} - (1 + R^f)P_t$ and variance $\sigma_D^2$. The cohort that trades at $t$,
+of mass $q/k$, holds for $k$ periods and reinvests dividends, so its payoff
+$P_{t+k} + \sum_{i=1}^{k}(1 + R^f)^{k-i}D_{t+i}$ has mean $P_{t+k} - (1 + R^f)^kP_t$ over financing and variance
+$V_k = \sigma_D^2\sum_{j=0}^{k-1}(1 + R^f)^{2j}$. The mean–variance demands of Chapter 7 are
+
+$$
+x^{\mathrm{fr}}_t = (1 - q)\frac{P_{t+1} - (1 + R^f)P_t}{\gamma_{\mathrm{fr}}\sigma_D^2},
+$$
+
+$$
+x^{\mathrm{in}}_t = \frac{q}{k}\,\frac{P_{t+k} - (1 + R^f)^kP_t}{\gamma_{\mathrm{in}}V_k}.
+$$
+
+The $k - 1$ cohorts that traded before $t$ hold their shares off the market, so clearing is
+
+$$
+x^{\mathrm{in}}_t + x^{\mathrm{fr}}_t + \sum_{j=1}^{k-1}x^{\mathrm{in}}_{t-j} = Z, \quad t \ge 1,
+$$
+
+with $x^{\mathrm{in}}_s = 0$ for $s \le 0$: one linear equation per date, solved together. Duffie states the model
+more generally (pdf pp. 14–15); this reduction is ours. In the steady state the price is a constant $P_\infty$. Each
+of the $k$ cohorts then holds $\tfrac{q}{k}(1 - (1 + R^f)^k)P_\infty/(\gamma_{\mathrm{in}}V_k)$, and frequent
+investors hold $-(1 - q)R^fP_\infty/(\gamma_{\mathrm{fr}}\sigma_D^2)$. Set the sum to $Z$:
+
+$$
+\begin{aligned}
+P_\infty &= -Z\Big/\Big(\frac{R^f(1 - q)}{\gamma_{\mathrm{fr}}\sigma_D^2} \\
+&\qquad + \frac{((1 + R^f)^k - 1)q}{\gamma_{\mathrm{in}}V_k}\Big).
+\end{aligned}
+$$
+
+Duffie's example has $Z = 2$, $\gamma_{\mathrm{in}} = \gamma_{\mathrm{fr}} = 1$, $R^f = 1\%$, $\sigma_D^2 = 0.1$,
+$q = 0.8$ and $k = 32$ (pdf p. 16). If everyone traded every period, $P_\infty$ would be $-20$. With inattention it is
+$-22.80$: holders who cannot sell for 32 periods need a larger discount. At date 1 only 0.225 of investors are
+present, the price falls to $-29.44$, and frequent investors take 1.90 of the 2 shares. Early cohorts hold their cheap
+shares for $k$ periods, and each new cohort buys hard, expecting the recovery. So by date 26 the price is 0.75 above
+$P_\infty$, the **overshoot** Duffie describes (pdf p. 17). Smaller ripples follow as early cohorts come back to sell.
+Our gaps match the shape and timing of his Figures 5 and 6, but not the price levels his Figure 5 prints, so the
+widget plots the gap $P_t - P_\infty$.
+
+**The decay rate.** The peaks of the gap shrink like $|P_t - P_\infty| \approx Ce^{-\kappa t}$. We fit $\kappa$ by
+least squares to the log size of the gap at its peaks. With $q = 0.8$, $\kappa$ is 0.296 at $k = 8$, 0.149 at $k = 16$
+and 0.074 at $k = 32$: $\kappa k$ is 2.37, 2.38 and 2.38, so $\kappa$ rises in step with the arrival rate $1/k$. Since
+$e^{-\kappa}$ plays the role of Chapter 5's $\phi$, the half-life is $\log(1/2)/\log e^{-\kappa} = (\log 2)/\kappa$:
+2.3, 4.7 and 9.3 periods. Duffie fixes $k$; he notes that if investors chose when to look, the overshoot would shrink
+but not vanish (pdf p. 17).
+
+## <span class="section-tag">Playground</span> Old positions and the loss spiral
+
+This copy gives the speculators 2 shares bought at time 0 at $P_0 = 130$, so a lower price also costs them capital.
+
+<LiquiditySpiral client:visible initialX0={2} />
+
+<p class="try-this"><strong>Try this:</strong> at $\eta_1 = 0$ the market is already illiquid, at 81.03. The response
+to a further loss is 0.0545: the direct part is 0.0330, the margin spiral adds 0.0161 and the loss spiral 0.0023.
+Together the two spirals add 0.0030 more than each alone, as the paper notes (pdf p. 29). Drag $\eta_1$ up to 50 and
+the liquid equilibrium is back. Then pick "Informed".</p>
+
+<p class="try-this"><strong>Try this too:</strong> set $\theta$ to 0. The margin is then 11.63 at every price, and the
+market stays at 120 for every $\eta_1$.</p>
+
+## <span class="section-tag">Check yourself</span> Three questions
+
+<Quiz
+  client:visible
+  question="Uninformed lenders set $m^\pm_1 = \Phi^{-1}(1 - \pi)(\sigma + \theta|\Delta P_1|)$ with $\theta > 0$. Why can this margin destabilise the market?"
+  options={["A large price fall raises the margin just when speculators should buy", "It falls when the price is below value", "It ignores the probability $\\pi$", "It is the same on long and short positions"]}
+  answer={0}
+  explanation="A fall in $P_1$ raises $|\Delta P_1|$ and so the margin. Demand $W_1/m^+_1$ then falls with the price, which can create several equilibria and a margin spiral."
+/>
+
+<Quiz
+  client:visible
+  question="At an illiquid equilibrium, the direct effect is 0.036, $g_m = 0.45$ and $x_0 = 0$. What is $\partial P_1/\partial\eta_1$?"
+  options={["0.036", "About 0.052", "About 0.065", "About 0.080"]}
+  answer={2}
+  explanation="With $x_0 = 0$, $g_x = 0$, so $\partial P_1/\partial\eta_1 = 0.036/(1 - g_m) = 0.036/0.55 \approx 0.065$. One loop alone gives $0.036 + 0.036 \times 0.45 \approx 0.052$."
+/>
+
+<Quiz
+  client:visible
+  question="At $k = 32$, Duffie's price gap decays at $\kappa = 0.074$ a period. Roughly what is the half-life at $k = 16$?"
+  options={["About 2.3 periods", "About 4.7 periods", "About 9.3 periods", "About 18.6 periods"]}
+  answer={1}
+  explanation="The half-life is $(\log 2)/\kappa$, 9.3 periods at $k = 32$. $\kappa$ rises in step with the arrival rate $1/k$, so halving $k$ doubles $\kappa$ and halves the half-life, to about 4.7 periods."
+/>
+
+## <span class="section-tag">Recap & next up</span> What to remember
+
+- Margins must be funded with capital, $x^+_tm^+_t + x^-_tm^-_t \le W_t$, so capital caps the liquidity traders
+  supply.
+- Margins set from price moves make demand slope the wrong way, so a liquid and an illiquid equilibrium can both be
+  stable.
+- A small loss can make the liquid equilibrium vanish: a loss of 6 out of 750 moves the example's price from 120 to
+  86.14.
+- At an illiquid equilibrium, $\partial P_1/\partial\eta_1$ is the direct effect over $1 - g_m - g_x$: the
+  spirals amplify it loop by loop.
+- When few investors are present, a supply shock's price gap closes in overshooting ripples, at a rate $\kappa$
+  that rises with the arrival rate $1/k$.
+
+**Next up:** *CIP violations and capital regulation* shows prices that break an arbitrage relation in currency
+markets, and asks what balance-sheet costs keep banks from closing the gap.
+
+### Further reading
+
+- Brunnermeier & Pedersen (2009)
+- Duffie (2010)
