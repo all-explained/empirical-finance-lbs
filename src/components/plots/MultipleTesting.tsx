@@ -1,4 +1,4 @@
-import { Line, MovablePoint, Point } from 'mafs';
+import { Line, MovablePoint, Point, useTransformContext, vec } from 'mafs';
 import { useMemo, useState } from 'react';
 import { discoveryCounts } from '../../lib/stats/multipleTesting';
 import { Button, Segmented, Slider } from '../ui/controls';
@@ -10,6 +10,11 @@ import {
   COUNT_RANGE, DEFAULT_COUNT, DEFAULT_SEED, DEFAULT_TRUE_SHARE, MONTHS, Q, RULES, ruleLine, strategySearch,
   TRUE_SHARE_RANGE, TRUE_SHARPE, type Rule,
 } from './multipleTestingSample';
+import {
+  DEFAULT_LOST_SHARE, DEFAULT_VOLATILITY, LOST_SHARE_RANGE, minedView, MODELS, PEER_REVIEW_SEED, published, publishedPoints,
+  SHOWN_MINED, shrinkageView, usePeerReviewData, VOLATILITY_RANGE, type MeanPoint,
+} from './peerReviewSample';
+import { defaultPrior, type DecayModel } from '../../lib/finance/peerReview';
 
 const HEIGHT = 300;
 const X: [number, number] = [-4.5, 8.5];
@@ -27,11 +32,17 @@ const pct = (v: number) => `${(v * 100).toFixed(0)}%`;
 const minus = (v: number, digits: number) => `${v < 0 ? '−' : ''}${Math.abs(v).toFixed(digits)}`;
 
 /**
- * Chapter 29: a seeded search over many strategies, a few with a true alpha. Each strategy is a point at its
+ * Default (Chapter 29): a seeded search over many strategies, a few with a true alpha. Each strategy is a point at its
  * t-statistic, in the top row if its alpha is real and in the bottom row if not. A line on |t| splits
  * discoveries (filled) from the rest (hollow); the reader drags it, slides it or snaps it to a rule.
+ * `preset="peer-review"` (Chapter 65): published predictors against seeded data-mined signals, each at its in-sample
+ * and post-sample mean (`PublishedAgainstMined`).
  */
-export default function MultipleTesting() {
+export default function MultipleTesting({ preset }: { preset?: 'peer-review' }) {
+  return preset === 'peer-review' ? <PublishedAgainstMined /> : <StrategySearch />;
+}
+
+function StrategySearch() {
   const [n, setN] = useState(DEFAULT_COUNT);
   const [share, setShare] = useState(DEFAULT_TRUE_SHARE);
   const [seed, setSeed] = useState(DEFAULT_SEED);
@@ -127,6 +138,140 @@ export default function MultipleTesting() {
         </>
       }
       caption={`Simulated (seeded): $n$ strategies with ${MONTHS} months of independent normal returns and a volatility of 15% a year. The strategies with a true alpha have a Sharpe ratio of ${TRUE_SHARPE} a year; the others have a mean of zero. $t = \\bar R/(s/\\sqrt T)$, $p_i = 2\\Phi(-|t_i|)$, the expected false count is $n_0 \\times 2\\Phi(-|t|)$ at the line, and Bonferroni, Holm and BHY run at $q = ${Q * 100}\\%$. Points beyond the axis sit at its edge.`}
+    />
+  );
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// Chapter 65: published predictors against data-mined signals.
+
+const PR_HEIGHT = 340;
+/** In-sample mean across, post-sample mean up, both in bps per month. */
+const PR_X: [number, number] = [0, 250];
+const PR_Y: [number, number] = [-100, 250];
+const MODEL_NAMES: Record<DecayModel, string> = { raw: 'raw returns', capm: 'CAPM abnormal returns', 'ff3-mom': 'FF3 + momentum abnormal returns' };
+
+const pct1 = (v: number) => `${minus(v * 100, 1)}%`;
+
+function usePixels() {
+  const { viewTransform, userTransform } = useTransformContext();
+  const matrix = vec.matrixMult(viewTransform, userTransform);
+  return (x: number, y: number) => vec.transform([clamp(x, ...PR_X), clamp(y, ...PR_Y)], matrix);
+}
+
+/** Published predictors as squares, so shape as well as colour sets them apart from the mined circles. */
+function Squares({ points }: { points: MeanPoint[] }) {
+  const toPixels = usePixels();
+  return (
+    <g>
+      {points.map((p, i) => {
+        const [cx, cy] = toPixels(p.inSample, p.postSample);
+        return <rect key={i} x={cx - 3.5} y={cy - 3.5} width={7} height={7} style={{ fill: 'var(--c-signal)', fillOpacity: 0.85, stroke: 'var(--bg)', strokeWidth: 0.8 }} />;
+      })}
+    </g>
+  );
+}
+
+/** The line y = slope × x from the origin to the edge of the plot, with its own dash pattern. */
+function Ray({ slope, color, width, dash }: { slope: number; color: string; width: number; dash?: string }) {
+  const toPixels = usePixels();
+  const end = slope > 0 ? Math.min(PR_X[1], PR_Y[1] / slope) : slope < 0 ? Math.min(PR_X[1], PR_Y[0] / slope) : PR_X[1];
+  const [x1, y1] = toPixels(0, 0);
+  const [x2, y2] = toPixels(end, slope * end);
+  return <line x1={x1} y1={y1} x2={x2} y2={y2} style={{ stroke: color, strokeWidth: width, strokeDasharray: dash, strokeLinecap: 'round' }} />;
+}
+
+/**
+ * Each published OSAP predictor (square) and a sample of the selected seeded data-mined signals (circle) at its
+ * in-sample and post-sample mean, with the 45-degree line, each group's retention line and the line shrinkage alone
+ * implies. Everything is computed in peerReviewSample.ts through peerReview.ts.
+ */
+function PublishedAgainstMined() {
+  const [model, setModel] = useState<DecayModel>('raw');
+  const [volatility, setVolatility] = useState(DEFAULT_VOLATILITY);
+  const [lostShare, setLostShare] = useState(DEFAULT_LOST_SHARE);
+  const [seed, setSeed] = useState(PEER_REVIEW_SEED);
+  const { data, failed } = usePeerReviewData();
+
+  const decay = useMemo(() => (data ? published(data, model) : null), [data, model]);
+  const points = useMemo(() => (decay ? publishedPoints(decay) : []), [decay]);
+  const mined = useMemo(() => (decay ? minedView(decay, seed, volatility, lostShare) : null), [decay, seed, volatility, lostShare]);
+  const shrinkage = useMemo(() => (decay ? shrinkageView(decay, volatility) : null), [decay, volatility]);
+
+  const ticks = [0, 50, 100, 150, 200, 250];
+  const plot = decay && mined && shrinkage ? (
+    <PlotFrame
+      x={PR_X}
+      y={PR_Y}
+      height={PR_HEIGHT}
+      xTicks={ticks}
+      yTicks={[-100, -50, ...ticks]}
+      formatX={(v) => minus(v, 0)}
+      formatY={(v) => minus(v, 0)}
+      xLabel="in-sample mean, bps a month"
+      yLabel="post-sample mean, bps a month"
+      baseline={0}
+    >
+      {mined.points.map((p, i) => (
+        <Point key={i} x={clamp(p.inSample, ...PR_X)} y={clamp(p.postSample, ...PR_Y)} color="var(--c-prob)" svgCircleProps={{ r: 2.4, style: { fillOpacity: 0.45 } }} />
+      ))}
+      <Squares points={points} />
+      <Ray slope={1} color="var(--text-muted)" width={1.2} />
+      <Ray slope={shrinkage.retention} color="var(--c-model)" width={2.5} dash="2 5" />
+      <Ray slope={mined.retention} color="var(--c-prob)" width={2.5} dash="9 6" />
+      <Ray slope={decay.meanRetention} color="var(--c-signal)" width={2.5} />
+      <Label x={205} y={215} attach="w" attachDistance={10} size={12} color="var(--text-muted)">45°: no decay</Label>
+    </PlotFrame>
+  ) : (
+    <p style={{ padding: '1rem', margin: 0, color: 'var(--text-muted)' }}>{failed ? 'The data did not load.' : 'Loading the data…'}</p>
+  );
+
+  return (
+    <WidgetFrame
+      title="Published predictors against data-mined signals"
+      ariaLabel={decay && mined && shrinkage
+        ? `A scatter of mean returns in bps a month, in sample across and after the sample up, on ${MODEL_NAMES[model]}. Squares: ${decay.predictors.length} published predictors with in-sample t above 2, whose solid line through the origin has slope ${pct1(decay.meanRetention)}, their mean retention. Circles: a sample of the ${count(mined.selected)} seeded data-mined signals with |t| above 2, out of ${count(mined.drawn)}, whose dashed line has slope ${pct1(mined.retention)}. A dotted line at ${pct1(shrinkage.retention)} is what shrinkage of the in-sample mean alone implies, and a thin 45-degree line is no decay.`
+        : 'A scatter of in-sample against post-sample mean returns of published and data-mined signals, still loading.'}
+      plotHeight={PR_HEIGHT}
+      plot={plot}
+      controls={
+        <>
+          <Segmented<DecayModel> label="Returns" value={model} onChange={setModel} options={MODELS} />
+          <Slider label="Noise of mined signals $\sigma$, a year" value={volatility} min={VOLATILITY_RANGE[0]} max={VOLATILITY_RANGE[1]} step={0.01} onChange={setVolatility} format={(v) => `${(v * 100).toFixed(0)}%`} color="var(--c-prob)" />
+          <Slider label="Mean lost after the sample $-\Delta\mu_i/\mu_i$" value={lostShare} min={LOST_SHARE_RANGE[0]} max={LOST_SHARE_RANGE[1]} step={0.01} onChange={setLostShare} format={pct} color="var(--c-prob)" />
+          <Button onClick={() => setSeed((s) => s + 1)}>New seed</Button>
+        </>
+      }
+      readout={
+        <>
+          <p style={{ margin: '0 0 0.5rem' }}>
+            <span style={{ color: 'var(--c-signal)' }}>■ published, solid line</span> · ● mined, dashed line ·{' '}
+            <span style={{ color: 'var(--c-model)' }}>dotted: shrinkage alone</span>. Retention: post-sample mean per
+            100 bps in sample.
+          </p>
+          {decay && mined && shrinkage ? (
+            <dl className="readout-grid">
+              <dt>■ Published kept</dt>
+              <dd>{decay.predictors.length} predictors</dd>
+              <dt>● Mined drawn</dt>
+              <dd>{count(mined.drawn)} signals</dd>
+              <dt>● Mined kept, |t| &gt; 2</dt>
+              <dd>{count(mined.selected)} signals</dd>
+              <dt>■ Published retention</dt>
+              <dd>{pct1(decay.meanRetention)}</dd>
+              <dt>● Mined retention</dt>
+              <dd>{pct1(mined.retention)}</dd>
+              <dt>Shrinkage alone</dt>
+              <dd>{pct1(shrinkage.retention)}</dd>
+              <dt>Seed</dt>
+              <dd>{seed}</dd>
+            </dl>
+          ) : (
+            <p style={{ margin: 0 }}>{failed ? 'The data did not load.' : 'Loading the data…'}</p>
+          )}
+        </>
+      }
+      caption={`Published: Chen & Zimmermann's Open Source Asset Pricing predictors (osap-ls-monthly and osap-signals, October 2025 release, 1963–2024), each in its original paper's construction, at most two per paper, with nine or more post-sample years and in-sample $t > 2$; abnormal returns subtract the betas on ff3-monthly and mom-monthly estimated in each period. Mined: seeded from the model of Chen, Lopez-Lira & Zimmermann (2024, Appendix A), 1,000 signals with each published predictor's sample lengths, kept if $|t| > 2$ and signed so the in-sample mean is positive; a sample of at most ${SHOWN_MINED} is drawn. The noise slider sets their volatility, so $\\sigma_e = \\sigma/\\sqrt T$, and the other slider their $\\Delta\\mu_i$. Each group's line has its mean retention as slope; the dotted line uses $\\sigma_\\mu = ${(1e4 * defaultPrior.sd).toFixed(0)}$ bps and each predictor's $\\sigma_e$. Points beyond the axes sit at the edge.`}
     />
   );
 }

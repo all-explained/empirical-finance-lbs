@@ -1,0 +1,328 @@
+---
+title: "Does peer review help predict returns?"
+part: 17
+chapter: 65
+difficulty: 3
+prerequisites: [21, 29]
+summary: "Published predictors and predictors found by data mining both keep about half of their in-sample mean after the sample; this chapter measures that decay on our data, splits it into noise picked by the t-filter and a mean that changes, and asks what peer review adds."
+---
+
+import MultipleTesting from '../../components/plots/MultipleTesting';
+import Callout from '../../components/ui/Callout.astro';
+import { Quiz } from '../../components/ui/Quiz';
+
+## <span class="section-tag">Hook</span> A journal or a spreadsheet?
+
+You hold a trading signal with an in-sample $t$-statistic above 2. How much of its in-sample mean should you expect
+to earn after the sample ends? Now suppose it came from a paper that took years to publish, with a theory, referees
+and an editor behind it. Should you expect more than from a signal that a computer found by trying thousands of
+ratios?
+
+Start with the published side. Our published predictors are Chen & Zimmermann's Open Source Asset Pricing data, the
+165 predictors you met in [Chapter 21](/empirical-finance-lbs/chapters/21-anomalies-and-the-factor-zoo/). Keep the
+132 that pass the filters of this chapter, among them $t > 2$ in the original paper's sample. Scale each one so that
+its in-sample mean is 100 basis points (bps) a month. After the sample, the average predictor earns 50.3 bps, with a
+standard error of 7.0 bps. Half the mean is gone.
+
+Chen, Lopez-Lira & Zimmermann (2024) asked what a computer would have kept. They mined 29,000 accounting ratios and
+applied the same $t > 2$ filter. Their mined strategies also decay to about 50% of the in-sample mean (pdf p. 2).
+This chapter asks why both decay by half, and what that says about peer review.
+
+## <span class="section-tag">Intuition</span> Two clouds and a 45-degree line
+
+The widget puts each strategy at its in-sample mean (across) and its post-sample mean (up), both in bps a month. A
+strategy on the thin 45-degree line kept all of its mean. A strategy on the zero line kept nothing.
+
+The squares are the published predictors. The circles are data-mined signals. The 29,000 mined strategies of the
+paper are not in our repository, so we draw them from the paper's own model (its Appendix A, pdf p. 28), with a
+seed. For each published predictor we draw 1,000 signals with the same in-sample and post-sample lengths. We keep
+the ones with $|t| > 2$ and flip the sign of those with a negative mean, because you can trade a signal either way.
+That is how the paper treats its mined ratios too (pdf p. 13).
+
+The solid line has the published predictors' average retention as its slope: the post-sample mean per 100 bps in
+sample. The dashed line does the same for the mined signals. The dotted line is what the next section derives: the
+retention you would expect from luck alone.
+
+<MultipleTesting client:visible preset="peer-review" />
+
+<p class="try-this"><strong>Try this:</strong> read the readout. The published predictors keep 50.3%, the 26,946 mined
+signals that pass keep 51.2%, and the dotted line says 60.7%. Now move "Mean lost after the sample" to 0%. The mined
+retention rises to 60.5%, right on the dotted line. Then push the noise to 30% a year: fewer signals pass, and the
+mined retention falls to 23.8%.</p>
+
+Two forces pull a point below the 45-degree line.
+
+1. **Luck picked by the filter.** A signal's in-sample mean is its true mean plus noise. The $t > 2$ filter keeps
+   signals whose noise happened to be positive more often than signals whose noise was negative. After the sample,
+   the noise starts afresh, so the kept signals fall back toward their true means. This is the selection problem of
+   [Chapter 29](/empirical-finance-lbs/chapters/29-multiple-testing/), now measured in returns, not in counts.
+2. **A mean that changes.** Even the true mean can shrink. Traders may read the paper and trade the pattern away, or
+   the pattern may fade for other reasons.
+
+The surprise is how close the two clouds sit. How does a computer with no theory match the literature? The paper's
+miner is simple (pdf p. 7). It takes 242 accounting variables and builds every ratio $X/Y$ and every scaled change
+$\Delta X/\text{lag}(Y)$, which gives 29,315 signals. Each June it sorts stocks on each signal into a long–short
+decile portfolio. Accounting data is the most common source of published predictors too: about half of them use it
+(pdf pp. 7–8). So the miner searches the same ground as the researchers. Mining only 1963–1980, its strongest ratios
+are about investment, debt issuance, equity issuance, accruals, inventory growth and earnings surprises (pdf p. 2).
+Each of these is the theme of a published paper, and the authors note that mining could have found most of them
+before they were published.
+
+<Callout type="key">A signal with $t > 2$ has been chosen partly for its luck. Published and mined signals both lose
+about half of their in-sample mean after the sample, so the journal's stamp tells you little more than the
+$t$-statistic already did.</Callout>
+
+## <span class="section-tag">Formalisation</span> Selection, shrinkage and a mean that moves
+
+### The question as a conditional expectation
+
+Write $\bar R^{\text{IS}}_i$ for the mean long–short return of signal $i$ in its original sample, and
+$\bar R^{\text{PS}}_i$ for its mean after that sample (post-sample), both per month. Let $\mathcal{P}$ be the set
+of peer-reviewed signals and $\mathcal{D}$ the set of data-mined ones. The paper's question is a conditional
+expectation of post-sample performance, given $t > 2$ in sample and the signal's origin (its eq. 1, pdf p. 2):
+
+$$
+\begin{aligned}
+&\mathbb{E}\big[\bar R^{\text{PS}}_i \,\big|\, t_i > 2,\ i \in \mathcal{P}\big] \\
+&\text{against}\ \ \mathbb{E}\big[\bar R^{\text{PS}}_i \,\big|\, t_i > 2,\ i \in \mathcal{D}\big].
+\end{aligned}
+$$
+
+Signals differ in scale, so each is normalised: divided by its own $\bar R^{\text{IS}}_i$ and multiplied by 100
+bps. The post-sample mean on that scale is 100 times the **retention** $\bar R^{\text{PS}}_i/\bar R^{\text{IS}}_i$.
+The **decay** $d$ is the share lost:
+
+$$
+\mathbb{E}\big[\bar R^{\text{PS}}_i \,\big|\, \bar R^{\text{IS}}_i\big] = (1 - d)\,\bar R^{\text{IS}}_i .
+$$
+
+The letter $d$ here never carries a date, so it is not a log dividend $d_t$.
+
+### Measuring retention on our data
+
+We follow the paper's filters (pdf pp. 12–13), in order.
+
+1. Drop predictors with fewer than nine years of post-sample returns: 3 of our 165.
+2. Keep at most two predictors per paper, those with the largest in-sample $t$: 24 more go. We identify a paper by
+   its authors and year.
+3. Keep $t > 2$ in the original sample on the return being measured: 6 more go for raw returns.
+
+That leaves 132 predictors. Their average retention is the mean of the 132 ratios, each predictor weighted equally.
+Its standard error is clustered by calendar month, because predictors that trade in the same month share shocks.
+There are 576 such months.
+
+Raw returns mix a predictor's own reward with exposure to known factors. The paper also uses the abnormal return
+(its eq. 2, pdf p. 13):
+
+$$
+\begin{aligned}
+R^a_{i,t} &= R_{i,t} - \hat\beta^{\text{IS}\prime}_i \Factor{f_t} \ \text{ in sample,} \\
+R^a_{i,t} &= R_{i,t} - \hat\beta^{\text{PS}\prime}_i \Factor{f_t} \ \text{ after.}
+\end{aligned}
+$$
+
+Each $\hat\beta$ comes from a regression of the predictor's returns on a constant and the factors $f_t$ within that
+period, so the mean of $R^a_{i,t}$ there is the period's alpha. The $t > 2$ filter is then applied to the abnormal
+return. Here is ours beside theirs. Ours use `osap-ls-monthly`, from January 1963 to December 2024, with `ff3-monthly`
+and `mom-monthly` for the factors.
+
+| Return | Ours: retention (s.e.) | Kept | Theirs |
+|---|---|---|---|
+| Raw | 50.3% (7.0) | 132 | about 50% (p. 2); 56 bps (p. 19) |
+| CAPM alpha | 57.1% (5.4) | 129 | 60%, against 52% for mined (p. 13) |
+| FF3 + momentum alpha | 60.8% (4.4) | 117 | 68 bps (p. 19) |
+
+Each gap between our column and theirs is within two of our standard errors. Their universe holds 212 predictors
+and ours 165, their data release is a year older, and our paper key is only a proxy for theirs.
+
+The paper also follows the decay through time (its Figure 1, pdf p. 3). Take each normalised predictor's mean over
+the trailing five years, line the predictors up by months since their sample ended, and average. On our raw returns
+the path averages 98.6 bps before the sample ends, close to 100 by construction. It reads 112 bps at month 0, the
+last in-sample month. Over the next five years the trailing window fills with post-sample months, and the path falls
+to 67 bps at month 60 and 48 bps at month 120. The decay is not a slow fade over decades. Most of it arrives as soon
+as the window leaves the sample.
+
+### A model of the two means
+
+The paper's Appendix A (eqs. 3–4, pdf p. 28) writes each mean as a stable part, a change and noise:
+
+$$
+\begin{aligned}
+\bar R^{\text{IS}}_i &= \mu_i + \bar\varepsilon^{\text{IS}}_i, \\
+\bar R^{\text{PS}}_i &= \mu_i + \Delta\mu_i + \bar\varepsilon^{\text{PS}}_i .
+\end{aligned}
+$$
+
+Here $\mu_i$ is the stable expected return, $\Delta\mu_i$ the change after the sample, and the two noise terms are
+time averages of shocks that nobody can predict. Take the expectation of the second line given the in-sample mean and
+the origin. The post-sample noise is unpredictable, so its expectation is zero:
+
+$$
+\begin{aligned}
+&\mathbb{E}\big[\bar R^{\text{PS}}_i \,\big|\, \bar R^{\text{IS}}_i, i \in \mathcal{P}\big] \\
+&\quad = \mathbb{E}\big[\mu_i \,\big|\, \bar R^{\text{IS}}_i, i \in \mathcal{P}\big] \\
+&\quad\quad + \mathbb{E}\big[\Delta\mu_i \,\big|\, \bar R^{\text{IS}}_i, i \in \mathcal{P}\big].
+\end{aligned}
+$$
+
+The same holds with $\mathcal{D}$ in place of $\mathcal{P}$. The difference between the two origins is the
+paper's eqs. (5)–(7): peer review beats mining only if it finds signals with a larger stable mean given the same
+$\bar R^{\text{IS}}_i$, or with a less negative change. These are the two forces of the Intuition. The first term
+lies between $\bar R^{\text{IS}}_i$ and the average signal whenever part of the in-sample mean may be noise. The second is negative if the
+mean shrinks.
+
+### Shrinkage: Chapter 50's update, across signals
+
+How far below? Treat the stable means as draws from a distribution across signals,
+$\mu_i \sim N(\bar\mu, \sigma_\mu^2)$. Given $\mu_i$, the in-sample mean is $N(\mu_i, \sigma_e^2)$. Its noise is
+$\sigma_e = \sigma/\sqrt T$ for a signal with monthly volatility $\sigma$ and $T$ in-sample months. This is the update
+of [Chapter 50](/empirical-finance-lbs/chapters/50-bayes-updating-and-priors/), with prior mean $\mu_0 = \bar\mu$,
+prior standard deviation $\tau_0 = \sigma_\mu$, and one observation with noise $\sigma_e$. One difference: in
+Chapter 50 the prior described one unknown mean, here it describes the spread of means across signals. Precisions
+add, and the posterior mean is the precision-weighted average:
+
+$$
+\mathbb{E}\big[\mu_i \,\big|\, \bar R^{\text{IS}}_i\big]
+= \frac{\bar\mu/\sigma_\mu^2 + \bar R^{\text{IS}}_i/\sigma_e^2}{1/\sigma_\mu^2 + 1/\sigma_e^2}.
+$$
+
+Multiply the numerator and the denominator by $\sigma_\mu^2\sigma_e^2$:
+
+$$
+\mathbb{E}\big[\mu_i \,\big|\, \bar R^{\text{IS}}_i\big]
+= \frac{\sigma_e^2\,\bar\mu + \sigma_\mu^2\,\bar R^{\text{IS}}_i}{\sigma_\mu^2 + \sigma_e^2}.
+$$
+
+Write $\sigma_e^2\bar\mu = (\sigma_\mu^2 + \sigma_e^2)\bar\mu - \sigma_\mu^2\bar\mu$ and collect the terms in
+$\sigma_\mu^2$:
+
+$$
+\mathbb{E}\big[\mu_i \,\big|\, \bar R^{\text{IS}}_i\big]
+= \bar\mu + \frac{\sigma_\mu^2}{\sigma_\mu^2 + \sigma_e^2}\big(\bar R^{\text{IS}}_i - \bar\mu\big).
+$$
+
+The weight is $\sigma_\mu^2/(\sigma_\mu^2 + \sigma_e^2) = 1 - \sigma_e^2/(\sigma_e^2 + \sigma_\mu^2)$, so
+
+$$
+\begin{aligned}
+\Model{\mathbb{E}\big[\mu_i \,\big|\, \bar R^{\text{IS}}_i\big]}
+&= \bar\mu + \Big(1 - \frac{\sigma_e^2}{\sigma_e^2 + \sigma_\mu^2}\Big) \\
+&\quad \times \big(\Data{\bar R^{\text{IS}}_i} - \bar\mu\big).
+\end{aligned}
+$$
+
+The estimate is pulled toward the average signal $\bar\mu$. The pull is strong when the noise $\sigma_e$ is large
+next to the true spread $\sigma_\mu$.
+
+<details>
+<summary>Why the $t > 2$ filter does not appear in the formula</summary>
+
+The filter keeps a signal when $|\bar R^{\text{IS}}_i|/\sigma_e > 2$. That event is a function of
+$\bar R^{\text{IS}}_i$ alone. Once you condition on the exact value of $\bar R^{\text{IS}}_i$, also knowing that it
+passed the filter adds nothing, so the posterior mean above holds for every kept signal. The filter matters through
+which values of $\bar R^{\text{IS}}_i$ you get to see: it keeps the large ones, and those are the ones shrinkage
+pulls back the most in bps.
+
+</details>
+
+Now take $\bar\mu = 0$. The sign of a mined ratio is arbitrary, so the average signal earns nothing. Then the posterior
+mean is the fixed share $\sigma_\mu^2/(\sigma_\mu^2 + \sigma_e^2)$ of $\bar R^{\text{IS}}_i$ for every signal. With no
+change in means, that share is the expected retention, and shrinkage alone implies the decay
+
+$$
+d = \frac{\sigma_e^2}{\sigma_e^2 + \sigma_\mu^2}.
+$$
+
+Put in numbers. Our seeded universe has $\sigma_\mu = 29$ bps a month. A signal with a volatility of 15% a year and
+336 in-sample months, the median length of our published predictors, has $\sigma_e = 23.6$ bps. So shrinkage keeps
+60.2% of its in-sample mean: a signal that earned 60 bps in sample is worth 36 bps after it. Averaged over the
+published predictors' own sample lengths, shrinkage alone implies a retention of 60.7%, or a decay of 39.3%. The
+measured raw decay is 49.7%. The other 10.4 percentage points must come from $\Delta\mu_i$.
+
+Be honest about where $\sigma_\mu$ comes from. We set it so that $|t| > 2$ keeps 6,000 of 29,000 signals, as in
+the paper's mining (pdf p. 13), at 336 months; our seeded universe of 29,000 keeps 20.8%. We set the change to
+$\Delta\mu_i = -15.2\%$ of $\mu_i$, so that the mined signals keep the paper's 51 bps: the 56 bps of its published
+predictors minus their 5-bps edge over mining (Table 4, pdf p. 19). So the mined line near 51% checks the
+calibration; it is not a finding. The finding is on the published side: 50.3% on our data, which nothing was tuned
+to.
+
+The paper's model does not say that $\Delta\mu_i$ comes from publication. It notes that McLean & Pontiff (2016)
+find decay beyond what statistics alone explain, and that publicising mispricing could make $\Delta\mu_i$ more
+negative for published signals (pdf pp. 5 and 29). Yet the mined signals were never published, and in the paper
+they decay as much.
+
+### What the paper finds by theory
+
+Peer review differs from paper to paper, so the paper sorts 173 predictor-papers by their stated explanation (pdf
+p. 17). These are their results, which our data cannot reproduce, because our files do not record the categories.
+Peer review attributes 20% of the findings to risk, 61% to mispricing, and 20% to no stated mechanism, which the
+paper calls agnostic. Only 14.5% come with a mathematical model of any kind (pdf p. 18).
+
+In Table 4 (pdf p. 19), the post-sample raw mean is 65 bps for agnostic papers, 55 bps for mispricing papers and 43
+bps for risk papers, per 100 in sample. Against data mining, the edges are small: 9, 4 and 5 bps. With FF3 +
+momentum alphas, agnostic papers beat mining by 31 bps, and mispricing and risk papers trail it by 17 and 21 bps.
+The paper itself warns that 31 is the largest of many estimates and should be shrunk toward the average of about
+zero (pdf p. 20). That is the shrinkage of this section, applied to the paper's own table.
+
+## <span class="section-tag">Playground</span> Pull the two forces apart
+
+The widget again, for free play. The noise slider moves $\sigma_e$ and with it the dotted shrinkage line. The other
+slider moves only $\Delta\mu_i$, and only for the mined signals: the published squares are data and do not move.
+
+<MultipleTesting client:visible preset="peer-review" />
+
+<p class="try-this"><strong>Try this:</strong> switch to "CAPM". The published predictors now keep 57.1% and the
+mined signals 50.9%, the same ordering as the paper's 60% against 52%. Switch to "FF3 + Mom": the published side
+keeps 60.8%. Then set the noise to 5% a year. Almost every mined signal is now real, and the dotted line rises to
+92.5%. What is left between the dotted and the dashed lines is $\Delta\mu_i$ alone.</p>
+
+## <span class="section-tag">Check yourself</span> Three questions
+
+<Quiz
+  client:visible
+  question="Published predictors keep about 50% of their in-sample mean after the sample, and data-mined signals with the same $t > 2$ filter keep about as much. What does this say about peer review?"
+  options={["Given the in-sample $t$, knowing that a signal was published adds little to the forecast", "Published predictors were all luck", "Data mining finds no real predictability", "Peer review makes $\\Delta\\mu_i$ positive"]}
+  answer={0}
+  explanation="Both sets are selected on $t > 2$ and both lose about half. So the origin of a signal changes the conditional expectation of its post-sample mean very little. Neither set is pure luck: each keeps about half of its mean."
+/>
+
+<Quiz
+  client:visible
+  question="Take $\bar\mu = 0$, $\Delta\mu_i = 0$ and $\sigma_\mu = \sigma_e$. What retention does shrinkage imply for a signal with $\bar R^{\text{IS}}_i = 80$ bps?"
+  options={["$50\\%$: it is worth 40 bps", "$100\\%$: it is worth 80 bps", "$0\\%$: it is worth nothing", "It depends on whether $t > 2$"]}
+  answer={0}
+  explanation="The retention is $\sigma_\mu^2/(\sigma_\mu^2 + \sigma_e^2) = 1/2$. The filter does not change it: given $\bar R^{\text{IS}}_i$, also knowing that $t > 2$ adds nothing."
+/>
+
+<Quiz
+  client:visible
+  question="On our raw returns, shrinkage alone implies a decay of 39.3%, but the measured decay is 49.7%. What does the model say the gap of 10.4 points is?"
+  options={["A change in the stable mean, $\\Delta\\mu_i < 0$", "More noise in $\\bar R^{\\text{IS}}_i$", "Post-sample noise $\\bar\\varepsilon^{\\text{PS}}_i$", "An error in the $t$-statistic"]}
+  answer={0}
+  explanation="Shrinkage already accounts for the in-sample noise, and the post-sample noise averages to zero. In eqs. (3)–(4) the only other term is $\Delta\mu_i$, so the extra decay is a mean that fell after the sample."
+/>
+
+## <span class="section-tag">Recap & next up</span> What to remember
+
+- The question is $\mathbb{E}[\bar R^{\text{PS}}_i \mid t_i > 2, \text{origin}]$. On Chen & Zimmermann's data,
+  published predictors keep 50.3% of their in-sample mean (s.e. 7.0), 57.1% as CAPM alphas and 60.8% as FF3 +
+  momentum alphas. The paper's mined strategies keep about as much.
+- Decay has two sources: noise that the $t$-filter selected, and a change $\Delta\mu_i$ in the true mean.
+- Shrinkage, $\mathbb{E}[\mu_i \mid \bar R^{\text{IS}}_i] = \bar\mu + (1 - \sigma_e^2/(\sigma_e^2 + \sigma_\mu^2))(\bar R^{\text{IS}}_i - \bar\mu)$,
+  is Chapter 50's update across signals. On our numbers it explains a decay of 39.3% of the 49.7%.
+- By the paper's count, theory does not buy better post-sample returns; only agnostic papers show an edge, and it is
+  the largest of many estimates.
+
+The previous chapter, *Asset embeddings*, built predictors from who holds what. This one asked how much any
+predictor keeps once its sample ends. [Chapter 30](/empirical-finance-lbs/chapters/30-shrinking-the-cross-section/)
+applied the same idea, a prior that pulls noisy means toward zero, to the weights of a portfolio of many factors.
+
+**Next up:** *The zero-beta rate* estimates the riskless rate that the cross-section of stock returns implies, and
+asks why it differs from the T-bill rate.
+
+### Further reading
+
+- Chen, Lopez-Lira & Zimmermann (2024)
+- Chen & Zimmermann (2022)
+- McLean & Pontiff (2016)
+- Harvey, Liu & Zhu (2016)
