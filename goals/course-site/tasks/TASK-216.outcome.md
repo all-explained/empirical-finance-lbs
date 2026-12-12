@@ -39,9 +39,11 @@
   numbers read off a figure. Evidence: the sections "Estimation method and its limits", "Recovery error" and
   "Benchmarks beside the paper" below. The paper's side gives only directions, as its text describes them.
 - [x] `docs/STYLE_GUIDE.md` §3 Part XVII table has rows for the new symbols, and the outcome lists each with the clash
-  it avoids. Evidence: TASK-217 created "Part XVII: frontier topics (Chapters 61–66)" on `origin/main` (9b38f1c)
-  while this task ran. I rebased and merged my 14 rows and one intro paragraph into that table, before its Chapter 65
-  rows, and kept all 7 of them. The section "Notation" below lists my rows.
+  it avoids. Evidence: while this task ran, TASK-217 (9b38f1c) and then TASK-215 (78fb227) each added a section
+  "Part XVII: frontier topics (Chapters 61–66)" to `origin/main`, so `main` had the heading twice. After rebasing
+  onto 78fb227 I merged them into one section: one heading, the intro paragraphs of Chapters 63, 64 and 65 in order,
+  and one table with TASK-215's 13 rows, my 14 and TASK-217's 7. A sorted diff of the table rows against
+  `origin/main` shows 14 added and none removed. The section "Notation" below lists my rows.
 - [x] `git status --short` shows only `src/lib/finance/assetEmbeddings.ts`, its test, `docs/STYLE_GUIDE.md` and this
   task's outcome file. Evidence: before the first commit it listed ` M docs/STYLE_GUIDE.md`,
   `?? src/lib/finance/assetEmbeddings.test.ts` and `?? src/lib/finance/assetEmbeddings.ts`. The outcome file came
@@ -191,7 +193,8 @@ Where the seeded economy agrees with the paper and where it does not:
 1 second), `npm run build` and the exploration runs of the library on seeded data (seconds). Nothing reads CRSP,
 option or tick data, and nothing went to the cluster or the CEMFI PC.
 
-**Verified revision.** The commit that adds this outcome, on top of db9058c (the library, rebased onto 9b38f1c).
+**Verified revision.** `npm ci`, `npm test` and `npm run build` passed on db9058c plus this outcome (rebased onto
+9b38f1c). After the rebase onto 78fb227 (TASK-215), the Verify commands ran again on the final commit of this PR.
 
 **Proposed follow-ups.** TASK-222 (Chapter 64) can draw `EmbeddingMap` from `simulateHoldings(1)` and
 `fitEmbeddings(…, 2)` and quote the numbers above. Its widget may want K and the noise as sliders; one default fit

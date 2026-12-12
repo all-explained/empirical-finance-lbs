@@ -595,6 +595,16 @@ year, and prices are logs. The paper writes the Campbell–Shiller constants $\a
 fundamentals $\mu$; Chapter 63 writes §3's $\rho$, $\kappa$ and an AR(1) persistence $\phi$, and the rows below map
 the rest. The library's code keeps readable names (`phiD`, `phiEpsilon`, `theta`, `sigmaTau`, `sigmaEta`).
 
+Chapter 64's asset embeddings come from `src/lib/finance/assetEmbeddings.ts`, after Gabaix, Koijen, Richmond & Yogo
+(2024). Holdings data are licensed, so the economy is seeded: by default 60 investors and 40 assets in four named
+clusters, with $K = 2$ embedding dimensions. $K$ keeps §3's meaning, a number of factors: the embedding dimensions are
+the factors of the holdings matrix. Log prices $p_a$ keep §3's meaning, with an asset index instead of a date.
+
+Chapter 65 compares published predictors with data-mined signals in `src/lib/finance/peerReview.ts`, after Chen,
+Lopez-Lira & Zimmermann (2024). Means are decimals per month. A strategy is normalised when it is scaled so that its
+in-sample mean is 100 bps a month; its post-sample mean on that scale is then 100 times its retention
+$\bar R^{\text{PS}}_i/\bar R^{\text{IS}}_i$.
+
 | Symbol | Macro | Meaning |
 |---|---|---|
 | $\mathit{LTG}_t$, $\Delta\mathit{LTG}_t$ | — | Long-term growth forecast (Chapter 63): the median analyst forecast of annual earnings growth over the next three to five years, value-weighted over the S&P 500 (the paper's eq. 5), and in the model the mean believed dividend growth over the next five years, $\mathit{LTG}_t = \tfrac15\sum_{s=1}^5\tilde{\mathbb{E}}_t(\Delta d_{t+s})$; and its one-year revision $\Delta\mathit{LTG}_t = \mathit{LTG}_t - \mathit{LTG}_{t-1}$. The paper's symbol, in italic letters as $\mathit{FR}_{t,h}$, so it never reads as a product $L \cdot T \cdot G$ |
@@ -610,22 +620,6 @@ the rest. The library's code keeps readable names (`phiD`, `phiEpsilon`, `theta`
 | $\tilde{\mathbb{E}}_t$ | — | Subjective expectation at $t$, the market's possibly distorted beliefs (Chapters 62–63), the paper's symbol; $\mathbb{E}_t$ stays the rational expectation, and the tilde never marks anything else on $\mathbb{E}$ |
 | $\tilde p_t$; $p^{\text{RE}}_t$; $p^*_t$ | — | Log prices of Chapter 63: under subjective beliefs, $\tilde p_t = d_t + \tfrac{\kappa - \bar r}{1 - \rho} + \sum_{s \ge 0}\rho^s\tilde{\mathbb{E}}_t(\Delta d_{t+1+s})$ (eq. 3); under rational beliefs, the same with $\mathbb{E}_t$; and Shiller's ex-post rational price, discounted realised dividends at $\bar r$ from a terminal Gordon price (footnote 8). The paper writes $p^{\text{RE}}_t$ for Shiller's price; here it is $p^*_t$, Shiller's own symbol, so that $p^{\text{RE}}_t$ is the model's price under rational expectations |
 | $b_1$, $b_2$ | — | Slopes on $\Delta\mathit{LTG}_t$ and $\mathit{LTG}_{t-1}$ (Chapter 63) in the error regression $\tfrac15\sum_{s=1}^5\Delta d_{t+s} - \mathit{LTG}_t = a + b_1\Delta\mathit{LTG}_t + b_2\mathit{LTG}_{t-1} + e_{t+5}$ (eq. 8 as Table 5 estimates it) and in the return regression of $\sum_{j=1}^5\rho^{j-1}r_{t+j}$ on the same two. The paper writes $\beta_0$, $\beta_1$, $\beta_2$ and $z_{t+s}$; $\beta$ is only an exposure (§3), and $a$, $b$, $e$ are the regression letters of Part XIV |
-
-
-### Part XVII: frontier topics (Chapters 61–66)
-
-Chapter 64's asset embeddings come from `src/lib/finance/assetEmbeddings.ts`, after Gabaix, Koijen, Richmond & Yogo
-(2024). Holdings data are licensed, so the economy is seeded: by default 60 investors and 40 assets in four named
-clusters, with $K = 2$ embedding dimensions. $K$ keeps §3's meaning, a number of factors: the embedding dimensions are
-the factors of the holdings matrix. Log prices $p_a$ keep §3's meaning, with an asset index instead of a date.
-
-Chapter 65 compares published predictors with data-mined signals in `src/lib/finance/peerReview.ts`, after Chen,
-Lopez-Lira & Zimmermann (2024). Means are decimals per month. A strategy is normalised when it is scaled so that its
-in-sample mean is 100 bps a month; its post-sample mean on that scale is then 100 times its retention
-$\bar R^{\text{PS}}_i/\bar R^{\text{IS}}_i$.
-
-| Symbol | Macro | Meaning |
-|---|---|---|
 | $i$, $a$; $I$, $A$ | — | Investor and asset indices, $i = 1, \dots, I$ and $a = 1, \dots, A$ (Chapter 64), the paper's letters. In Chapter 64, $i$ is an investor, not §3's asset $i$; the chapter says so where it first appears. $a$ is only ever a subscript beside $i$ or on $x_a$, $\delta_a$, $p_a$, so it never reads as §3's intercept $a$, the first-pass intercept $a_i$ of Chapters 17–18 or Chapter 60's fixed effect $a_i$; Chapter 64 writes no intercept $a$. $I$ always counts investors there, never an identity matrix |
 | $H_{ia}$; $h_{ia}$ | — | Dollar holding of asset $a$ by investor $i$, $H_{ia} = P_aQ_{ia}$ with $Q_{ia}$ shares and shares outstanding normalised to one, and its log $h_{ia} = \log H_{ia}$ (Chapter 64). The paper's symbols. Always with two indices, so it never reads as the rotation $H$ of Chapters 31 and 34 or Chapter 58's household money $H_t$, which is dated; a demand-system matrix $H$ of Chapter 61 would carry no indices |
 | $x_a$ | — | Asset embedding (Chapter 64): the $K$-vector of everything investors know about asset $a$, the paper's symbol. It carries an asset index and never a date, so it never reads as §3's predictor $x_t$, Part XII's state $x_t$ or Chapter 38's $x_t$. Chapter 61 writes Koijen & Yogo's characteristics $x(n)$ with the asset in parentheses; Chapter 64 calls observed proxies "characteristics" in words. Not coloured: it is neither a signal nor a factor |
