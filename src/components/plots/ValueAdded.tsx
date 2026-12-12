@@ -223,7 +223,7 @@ export default function ValueAdded({ initialView = 'funds' }: { initialView?: Vi
                 <dd style={{ color: 'var(--c-error)' }}>{signedPct(annualiseMean(fund.net.alpha), 2)} a year</dd>
                 <dt><RichText>{'Gross $\\alpha^g_i$'}</RichText></dt>
                 <dd style={{ color: 'var(--c-error)' }}>{signedPct(annualiseMean(fund.gross.alpha), 2)} a year</dd>
-                <dt><RichText>{'Value added $\\hat S_i$'}</RichText></dt>
+                <dt><RichText>{'Mean value added $\\hat S_i$'}</RichText></dt>
                 <dd>{signedMillions(fund.skill, 3)} a month</dd>
               </dl>
             </div>
@@ -234,7 +234,7 @@ export default function ValueAdded({ initialView = 'funds' }: { initialView?: Vi
           <dl className="readout-grid">
             <dt><RichText>{'Horizon $h$'}</RichText></dt>
             <dd>{yearsLabel(years)}</dd>
-            <dt>{sortOn === 'valueAdded' ? 'Top decile' : 'Top, net alpha'}</dt>
+            <dt>{sortOn === 'valueAdded' ? 'Top decile, value added' : 'Top, net alpha'}</dt>
             <dd style={{ color: measure.color }}>{topText}</dd>
             <dt>Its std. error</dt>
             <dd>{topSE}</dd>

@@ -136,7 +136,7 @@ export default function BenchmarkDemand({ initialMembership = 'in' }: { initialM
             <dd style={{ color: 'var(--c-return)' }}>{pct(now.expectedReturn, 2)}</dd>
             <dt>Managers hold</dt>
             <dd>{pct(now.managerShare)} of shares</dd>
-            <dt>Price, in vs out</dt>
+            <dt>Price gap, in over out</dt>
             <dd>{signed(gap.priceChange)}</dd>
           </dl>
         </>

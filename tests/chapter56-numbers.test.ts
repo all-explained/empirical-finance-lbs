@@ -13,6 +13,7 @@ import ff25Json from '../src/data/series/ff25-size-bm-monthly.json';
 import type { Series } from '../src/lib/data/series';
 import { annualiseMean } from '../src/lib/stats/moments';
 import { factorTest } from '../src/components/plots/factorTestSample';
+import { benchmarkReturns, skillRatio, valueAdded } from '../src/lib/finance/skill';
 import {
   DEFAULT_SEED, HORIZON_YEARS, panelSummary, persistence, seededPanel, TWO_FUNDS, twoFunds,
 } from '../src/components/plots/skillSample';
@@ -81,6 +82,41 @@ describe('chapter 56 prose numbers', () => {
     expect(value.map((r) => pct(r.topBeatsBottom))).toEqual(['63.1', '65.1', '58.2']);
     const net = [3, 5, 10].map((years) => persistence(panel, years, 'netAlpha'));
     expect(net.map((r) => (r.spread.mean / r.spread.standardError).toFixed(2))).toEqual(['-0.76', '-0.28', '-0.29']);
+  }, 60000);
+
+  test('playground: at 5 years the bottom decile beats deciles 2 to 5, because half of it closes', () => {
+    const value = persistence(panel, 5, 'valueAdded').deciles.map((d) => d.mean);
+    expect(value[0].toFixed(3)).toBe('0.055');
+    expect(Math.max(...value.slice(1, 5))).toBeLessThan(value[0]);
+    // persistenceSort's ranking at each sort date, redone to follow the bottom decile's funds over the 5 years.
+    const horizon = 60;
+    const bottom = { funds: 0, closed: 0, alpha: 0, survivorAlpha: 0, survivorGrowth: 0 };
+    for (let start = panel.months - horizon; start >= 24; start -= horizon) {
+      const ranked = panel.funds
+        .filter((fund) => start - fund.open >= 24 && fund.open + fund.sizePrev.length > start)
+        .map((fund) => {
+          const [gross, size] = [fund.gross.slice(0, start - fund.open), fund.sizePrev.slice(0, start - fund.open)];
+          const { benchmark } = benchmarkReturns(gross, panel.indexReturns.map((series) => series.slice(fund.open, start)));
+          return { fund, signal: skillRatio(valueAdded(size, gross, benchmark)) };
+        })
+        .sort((x, y) => x.signal - y.signal);
+      for (const { fund } of ranked.slice(0, Math.ceil(ranked.length / 10))) {
+        bottom.funds += 1;
+        bottom.alpha += fund.alpha;
+        const life = fund.open + fund.sizePrev.length;
+        if (life < start + horizon) {
+          bottom.closed += 1;
+        } else {
+          bottom.survivorAlpha += fund.alpha;
+          bottom.survivorGrowth += fund.sizePrev[start + horizon - 1 - fund.open] / fund.sizePrev[start - fund.open];
+        }
+      }
+    }
+    const survivors = bottom.funds - bottom.closed;
+    expect(pct(bottom.closed / bottom.funds, 0)).toBe('52');
+    // The survivors are more skilled than the decile as a whole, and their funds grow as investors learn.
+    expect(bottom.survivorAlpha / survivors).toBeGreaterThan(bottom.alpha / bottom.funds);
+    expect(bottom.survivorGrowth / survivors).toBeGreaterThan(1.5);
   }, 60000);
 
   test('playground: at every horizon the top decile is highest and every decile adds value; net alpha sorts split', () => {

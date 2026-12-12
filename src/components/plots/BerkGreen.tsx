@@ -252,7 +252,7 @@ export default function BerkGreen({ initialView = 'fund', initialYear = OPEN_YEA
             <dd>{millions(now.size)}</dd>
             <dt>Share active</dt>
             <dd>{now.share === null ? 'none (closed)' : pct(now.share, 0)}</dd>
-            <dt>Mean net return</dt>
+            <dt>Mean net return so far</dt>
             <dd style={{ color: 'var(--c-return)' }}>{now.runningMean === null ? 'no years yet' : signed(now.runningMean)}</dd>
             <dt>Fund</dt>
             <dd>{status}</dd>
