@@ -13,8 +13,9 @@ import { Quiz } from '../../components/ui/Quiz';
 
 <Callout type="note" title="What you need from Chapters 6 and 61">
 [Chapter 6](/empirical-finance-lbs/chapters/06-principal-components/) finds the $K$ directions that keep the most
-variance of a data matrix, and shows that they are fixed only up to a rotation. From Chapter 61, *Demand systems*,
-this chapter needs only one thing: the form of a demand curve for stocks, which it writes out below.
+variance of a data matrix, and shows that they are fixed only up to a rotation.
+[Chapter 61](/empirical-finance-lbs/chapters/61-demand-systems/) gives each investor a demand curve in a stock's price
+and characteristics, and clears the market with those curves.
 </Callout>
 
 ## <span class="section-tag">Hook</span> Which stocks are like this one?
@@ -42,7 +43,7 @@ group. On seed 1, the nearest neighbour of 39 of the 40 stocks is in the same gr
 Count how often each word appears in each of many documents: a matrix with a row per document and a column per word.
 Words that mean similar things turn up in the same documents, so their columns look alike. Principal components of
 this matrix summarise each word by a short vector, its **word embedding**, and words with similar meanings get similar
-vectors (pdf pp. 10–11). Recommender systems do the same with viewers and films (pdf p. 12).
+vectors (pdf pp. 10–11).
 
 Now replace documents by portfolios and words by stocks. Each row is a fund, each column a stock, and each entry the
 log of the money the fund holds in that stock. Funds that like one tech stock like the others, so the tech columns
@@ -75,22 +76,22 @@ h_{ia} &= \kappa_i + (1 - \zeta_i)\,p_a + \nu_{ia}, \qquad (1) \\
 \end{aligned}
 $$
 
-In words:
-
 1. $\kappa_i$ grows with the investor's wealth $V_i$; we set $\kappa_i = \log V_i$.
 2. $\zeta_i$ is the price elasticity of demand for one stock: log shares held, $h_{ia} - p_a$, fall by $\zeta_i$
-   when $p_a$ rises by one. With $\zeta_i = 0$ the fund holds a fixed number of shares.
+   when $p_a$ rises by one. With $\zeta_i = 0$ the fund holds a fixed number of shares, as Chapter 61's index fund
+   nearly does.
 3. $\nu_{ia}$ is the demand shifter, with a **factor structure**: $x_a$ is a $K$-vector of everything investors know
-   about asset $a$, from database characteristics to text and private research, and $\Lambda_i$ is how strongly
-   investor $i$ responds to each entry.
+   about asset $a$, and $\Lambda_i$ is how strongly investor $i$ responds to each entry.
 4. $\xi_{ia}$ is the rest of $i$'s demand for $a$, idiosyncratic to the pair.
 
-Gabaix et al. note that Koijen & Yogo (2019) derive this form from portfolio choice (pdf p. 9). The key assumption is
-that $x_a$ holds *all* that investors use; nothing says a researcher observes it.
+This is Chapter 61's demand in logs. There, with one share outstanding so that $\mathit{me}(n) = p(n)$, log holdings
+are $\log(W_iw_i(0)) + \xi_{0,i}\,p(n) + \xi_i'z(n) + \log\mathit{ld}_i(n)$. So $1 - \zeta_i$ is Chapter 61's
+$\xi_{0,i}$, wealth $V_i$ is its $W_i$, and $\Lambda_i'x_a$ takes the place of observed characteristics and latent
+demand alike: $x_a$ holds *all* that investors use, whether a researcher sees it or not.
 
 ### From demand to holdings that reveal $x_a$
 
-Markets must clear. With one share each, $P_a = \sum_i H_{ia}$. Write $S_i = V_i/\sum_j V_j$ for investor $i$'s share
+With one share each, markets clear when $P_a = \sum_i H_{ia}$. Write $S_i = V_i/\sum_j V_j$ for investor $i$'s share
 of wealth, and a subscript $S$ for a wealth-weighted mean: $\zeta_S = \sum_i S_i\zeta_i$, $\Lambda_S = \sum_i
 S_i\Lambda_i$, $\xi_{Sa} = \sum_i S_i\xi_{ia}$. Linearise the market-clearing condition (the steps are in the box
 below); then the log price is the wealth-weighted mean log holding plus a constant. Put (1) and (2) into it:
@@ -226,9 +227,8 @@ first dimension mostly onto the planted second, with weight 0.968.
 
 ### Three tests on the seeded economy
 
-The paper judges embeddings on three tasks that need only one quarter of data (pdf p. 4). The library runs each on
-our economy. "Characteristics" are four noisy observed proxies of $x_a$, and the "placebo" is $K$ random normal numbers
-per asset (Table 1, pdf p. 25).
+The paper judges embeddings on three tasks that need only one quarter of data (pdf p. 4). "Characteristics" are four
+noisy observed proxies of $x_a$, and the "placebo" is $K$ random normal numbers per asset (Table 1, pdf p. 25).
 
 **Valuation.** Each quarter, regress log market value $p_a$ on log book value $b_a$ across assets; the residual
 $p^\perp_a$ is a valuation, a generalised market-to-book. Then fit $p^\perp_a = \text{const} + \beta'x_a + \varepsilon_a$
@@ -254,7 +254,7 @@ direction only:
 
 - **Valuation:** four-dimensional embeddings beat the four characteristics, ten dimensions do better still, and the
   placebo explains nothing (Figure 4, pdf p. 27). Adding the characteristics gains little (Figure 5, pdf p. 28).
-- **Comovement:** characteristics selected over decades for this job are a high bar: ten-dimensional embeddings fall
+- **Comovement:** decades of selection make characteristics a high bar: ten-dimensional embeddings fall
   short of six of them (Figure 8, pdf p. 31); adding the embeddings to the characteristics helps (Figure 9,
   pdf p. 32), and embeddings of many more dimensions overtake them (Figure 10, pdf pp. 32–33).
 - **Masked holding:** Word2Vec beats both the characteristics and the recommender fits (Figure 11, pdf pp. 32–33), and
@@ -272,7 +272,7 @@ stocks in the portfolio, as "cold" means different things in "a cold drink" and 
 
 ## <span class="section-tag">Playground</span> Make the investors alike
 
-This copy opens on the fit: the variance of log holdings by part, and the valuation and comovement scores.
+This copy opens on the Fit view.
 
 <EmbeddingMap client:visible initialView="fit" />
 
@@ -316,8 +316,7 @@ but the groups stay together.</p>
 - With every position held and no penalty, the fit is PCA of the double-demeaned holdings matrix. It fixes $x_a$ only
   up to a rotation, but cosine similarities and nearest neighbours survive.
 - On our seeded economy the embeddings beat noisy characteristics and a placebo on all three tests. In the paper they
-  win on valuation, characteristics stay hard to beat on comovement, and language-model methods win on the masked
-  holding.
+  win on valuation, characteristics stay hard to beat on comovement, and language models win on the masked holding.
 
 **Next up:** Chapter 65, *Does peer review help predict returns?*: published predictors against predictors found by
 data mining.
