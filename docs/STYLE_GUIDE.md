@@ -595,6 +595,17 @@ year, and prices are logs. The paper writes the Campbell–Shiller constants $\a
 fundamentals $\mu$; Chapter 63 writes §3's $\rho$, $\kappa$ and an AR(1) persistence $\phi$, and the rows below map
 the rest. The library's code keeps readable names (`phiD`, `phiEpsilon`, `theta`, `sigmaTau`, `sigmaEta`).
 
+Chapter 65 compares published predictors with data-mined signals in `src/lib/finance/peerReview.ts`, after Chen,
+Lopez-Lira & Zimmermann (2024). Means are decimals per month. A strategy is normalised when it is scaled so that its
+in-sample mean is 100 bps a month; its post-sample mean on that scale is then 100 times its retention
+$\bar R^{\text{PS}}_i/\bar R^{\text{IS}}_i$.
+
+Chapter 66 estimates the zero-beta rate with `src/lib/finance/zeroBeta.ts`, after Di Tella, Hébert, Kurlat & Wang
+(2024). Returns, rates and the bill yield are decimals per month; the term spread and the excess bond premium are
+decimals a year and unemployment a fraction, as in the paper, so the slopes read like its Table 1. A row of the panel
+is a return month $t+1$, priced by quantities known at $t$: $R^0_t$, $R^f_t$ and $x_t$. The code keeps Ledoit & Wolf's
+letters $m$, $d^2$ and $b^2$ inside `shrinkCovariance`.
+
 | Symbol | Macro | Meaning |
 |---|---|---|
 | $\mathit{LTG}_t$, $\Delta\mathit{LTG}_t$ | — | Long-term growth forecast (Chapter 63): the median analyst forecast of annual earnings growth over the next three to five years, value-weighted over the S&P 500 (the paper's eq. 5), and in the model the mean believed dividend growth over the next five years, $\mathit{LTG}_t = \tfrac15\sum_{s=1}^5\tilde{\mathbb{E}}_t(\Delta d_{t+s})$; and its one-year revision $\Delta\mathit{LTG}_t = \mathit{LTG}_t - \mathit{LTG}_{t-1}$. The paper's symbol, in italic letters as $\mathit{FR}_{t,h}$, so it never reads as a product $L \cdot T \cdot G$ |
@@ -610,17 +621,6 @@ the rest. The library's code keeps readable names (`phiD`, `phiEpsilon`, `theta`
 | $\tilde{\mathbb{E}}_t$ | — | Subjective expectation at $t$, the market's possibly distorted beliefs (Chapters 62–63), the paper's symbol; $\mathbb{E}_t$ stays the rational expectation, and the tilde never marks anything else on $\mathbb{E}$ |
 | $\tilde p_t$; $p^{\text{RE}}_t$; $p^*_t$ | — | Log prices of Chapter 63: under subjective beliefs, $\tilde p_t = d_t + \tfrac{\kappa - \bar r}{1 - \rho} + \sum_{s \ge 0}\rho^s\tilde{\mathbb{E}}_t(\Delta d_{t+1+s})$ (eq. 3); under rational beliefs, the same with $\mathbb{E}_t$; and Shiller's ex-post rational price, discounted realised dividends at $\bar r$ from a terminal Gordon price (footnote 8). The paper writes $p^{\text{RE}}_t$ for Shiller's price; here it is $p^*_t$, Shiller's own symbol, so that $p^{\text{RE}}_t$ is the model's price under rational expectations |
 | $b_1$, $b_2$ | — | Slopes on $\Delta\mathit{LTG}_t$ and $\mathit{LTG}_{t-1}$ (Chapter 63) in the error regression $\tfrac15\sum_{s=1}^5\Delta d_{t+s} - \mathit{LTG}_t = a + b_1\Delta\mathit{LTG}_t + b_2\mathit{LTG}_{t-1} + e_{t+5}$ (eq. 8 as Table 5 estimates it) and in the return regression of $\sum_{j=1}^5\rho^{j-1}r_{t+j}$ on the same two. The paper writes $\beta_0$, $\beta_1$, $\beta_2$ and $z_{t+s}$; $\beta$ is only an exposure (§3), and $a$, $b$, $e$ are the regression letters of Part XIV |
-
-
-### Part XVII: frontier topics (Chapters 61–66)
-
-Chapter 65 compares published predictors with data-mined signals in `src/lib/finance/peerReview.ts`, after Chen,
-Lopez-Lira & Zimmermann (2024). Means are decimals per month. A strategy is normalised when it is scaled so that its
-in-sample mean is 100 bps a month; its post-sample mean on that scale is then 100 times its retention
-$\bar R^{\text{PS}}_i/\bar R^{\text{IS}}_i$.
-
-| Symbol | Macro | Meaning |
-|---|---|---|
 | $\bar R^{\text{IS}}_i$, $\bar R^{\text{PS}}_i$ | — | Mean long–short return of signal $i$ in its original (in-sample) period and after it (post-sample), per month (Chapter 65). The paper writes $\bar r^{\text{IS}}_i$ and $\bar r^{\text{PS}}_i$; here a lower-case $r$ is a log return and these returns are simple, so they take the capital $R$ and the bar of §3's sample mean $\bar R_i$. The curriculum writes $\hat\mu^{\text{IS}}$ and $\mu^{\text{OOS}}$, replaced by this pair: a hat is a posterior mean in Part XIV, and OOS labels the out-of-sample $R^2$ of Chapters 13 and 53 |
 | $\mu_i$, $\Delta\mu_i$ | — | Stable and unstable parts of signal $i$'s expected return (Chapter 65), the paper's symbols: $\bar R^{\text{IS}}_i = \mu_i + \bar\varepsilon^{\text{IS}}_i$ and $\bar R^{\text{PS}}_i = \mu_i + \Delta\mu_i + \bar\varepsilon^{\text{PS}}_i$ (eqs. 3–4). §3's mean $\mu$ with a signal index; the drifting mean $\mu_t$ of Part XIV carries a date instead. $\Delta$ marks a change, as in $\Delta d_{t+1}$ |
 | $\bar\varepsilon^{\text{IS}}_i$, $\bar\varepsilon^{\text{PS}}_i$ | — | Sampling noise in the two means of signal $i$ (Chapter 65), the paper's symbols: the time average of §3's shock $\varepsilon$, with mean zero and standard deviation $\sigma_e$ in sample |
@@ -628,6 +628,20 @@ $\bar R^{\text{PS}}_i/\bar R^{\text{IS}}_i$.
 | $\bar\mu$, $\sigma_\mu$; $\sigma_e$ | — | Prior mean and standard deviation of the stable means across signals, $\mu_i \sim N(\bar\mu, \sigma_\mu^2)$, and the sampling standard deviation of $\bar R^{\text{IS}}_i$, $\sigma_e = \sigma/\sqrt T$ (Chapter 65), the curriculum's symbols. Shrinkage gives $\mathbb{E}[\mu_i \mid \bar R^{\text{IS}}_i] = \bar\mu + (1 - \tfrac{\sigma_e^2}{\sigma_e^2 + \sigma_\mu^2})(\bar R^{\text{IS}}_i - \bar\mu)$. This is Chapter 50's update with $\mu_0 = \bar\mu$, $\tau_0 = \sigma_\mu$ and one observation of noise $\sigma_e$: Part XIV's prior describes one mean, this one the spread of means across signals. The bar is not the long-run mean $\bar\mu$ of Chapter 50's drifting mean, and the $e$ is a label, not the regression error $e$ of Part XIV |
 | $\mathcal{P}$, $\mathcal{D}$ | — | The set of peer-reviewed (published) signals and the set of data-mined signals (Chapter 65), the paper's symbols. Calligraphic, so they never read as a price $P_t$, a dividend $D_t$ or the measure $\mathbb{P}$; Chapter 39's disaster factors $\mathcal{D}_0$, $\mathcal{D}_i$ always carry a subscript |
 | $R^a_{i,t}$; $\hat\beta^{\text{IS}}_i$, $\hat\beta^{\text{PS}}_i$ | — | Abnormal return of signal $i$ in month $t$ (Chapter 65, eq. 2): $R^a_{i,t} = R_{i,t} - \hat\beta^{\text{IS}\prime}_i f_t$ in the original sample and $R_{i,t} - \hat\beta^{\text{PS}\prime}_i f_t$ after it, with betas from a regression on a constant and the factors in that period, so its mean there is the period's alpha. The paper writes $r^a_{i,t} = r_{i,t} - \hat\beta^{(s)}_i f_t$; here a lower-case $r$ is a log return, and a superscript in parentheses is a bond maturity. The superscript $a$ is a label, not the intercept $a_i$ |
+| $R^0$, $R^0_t$ | — | Zero-beta rate (Chapter 66): the expected return of any portfolio with zero beta to every factor. $R^0$ is the curriculum's unconditional rate, the free intercept of $\mathbb{E}[R_i] = R^0 + \beta_i'\lambda$ on raw returns; $R^0_t = \vartheta'x_t$ is the conditional rate, known at $t$ and dated $t$ like $R^f_t$. The paper writes $R_{0,t}$, which here would read as the return of an asset $i = 0$. On excess returns the same intercept is Chapter 17's $\lambda_0 = R^0 - R^f$ |
+| $R^f_t$ (Chapter 66) | `\Rf` | The Treasury bill rate, §3's symbol; the spread is $R^0_t - R^f_t$. The paper writes $R_{b,t}$ |
+| $\vartheta$ (Chapter 66) | — | Coefficients of the zero-beta rate on the instruments, $R^0_t = \vartheta'x_t$ (Chapter 66, the paper's eq. 12), an $(L+1)$-vector with the constant first, so $\vartheta_0$ is the mean rate. The paper writes $\gamma$, which is risk aversion in §3. Chapter 42's forecasting weights $\vartheta$ play the same role; Chapter 28's mimicking weights do not appear in Part XVII |
+| $x_t$ (Chapter 66) | `\Signal` | Instruments known at $t$ (Chapter 66): the vector $(1, x_{1,t}, \dots, x_{L,t})'$ of the bill yield, unemployment, the excess bond premium, the term spread and twelve-month inflation, each centred on its sample mean. §3's predictor $x_t$, here a vector. The paper writes $Z_t$, which here is Chapter 32's characteristics matrix and Chapter 59's supply |
+| $f_{k,t+1}$ (Chapter 66) | `\Factor` | §3's factors; the first is the market over the zero-beta rate, $f_{1,t+1} = R_{m,t+1} - R^0_t$, the others zero-investment returns (five Fama–French and two bond factors). The paper writes $F_{j,t+1}$ |
+| $M_{t+1}$ (Chapter 66) | `\SDF` | §3's SDF, linear for pricing stocks: $M_{t+1} = (1 + R^0_t)^{-1} - b_t'(f_{t+1} - \mathbb{E}_tf_{t+1}) + \varepsilon^M_{t+1}$ (the paper's eq. 10). The paper writes $\Lambda_{t+1}/\Lambda_t$; here $\Lambda_t$ is Chapter 58's marginal value of wealth and Chapter 59's illiquidity |
+| $b_t$ (Chapter 66) | — | Prices of risk of the factors at $t$, §3's SDF loadings $b$ with a date because they vary freely over time; the estimator never identifies them. The paper writes $\omega_{j,t}$ with the opposite sign; here $\omega$ is a wealth share (Chapter 14), a lag weight (Chapter 48) and Chapter 63's news in the return |
+| $\varepsilon^M_{t+1}$ | — | The part of the SDF that no stock return loads on, $\mathbb{E}_t[\varepsilon^M_{t+1}R_{i,t+1}] = 0$ (Chapter 66). The paper writes $\zeta_{t+1}$, which in §3 is the Shanken factor. §3's residual $\varepsilon$ with the superscript $M$ of the SDF |
+| $\mathbf{1}$ (Chapter 66) | — | The $N$-vector of ones, §3's convention. The paper writes $\iota$, which in Chapter 58 is labour income |
+| $\Pi_\beta$ | — | Projection onto zero-beta weights, $\Pi_\beta = I_N - \beta\beta^+$ with $\beta^+$ the Moore–Penrose pseudo-inverse (Chapter 66): $\Pi_\beta w$ has zero beta for any $w$. The paper writes $H(\theta)$; here $H$ is the rotation of Chapters 31 and 34, $H(n)$ horizon dependence (Chapter 48) and $H_t$ households' money (Chapter 58) |
+| $w^0$ | — | Minimum-variance unit-investment zero-beta portfolio (Chapter 66, the paper's eq. 15): the least $w'\Sigma w$ with $w'\mathbf{1} = 1$ and $w'\beta = 0$, $w^0 = \Sigma^{-1}A(A'\Sigma^{-1}A)^{-1}e_1$ with $A = [\mathbf{1}\ \beta]$ and $\Sigma$ the covariance of $R_{t+1} - \mathbf{1}R^0_t$. Its return $w^{0\prime}R_{t+1}$ has mean $R^0$. The paper writes $w(\theta)$ and $R_{p,t+1}$; the superscript ties $w^0$ to $R^0$ |
+| $\theta = (a, \beta, \vartheta)$ | — | §3's GMM parameter vector in Chapter 66: first-pass intercepts, betas and the coefficients of $R^0_t$. The paper writes $(\alpha, \beta, \gamma)$; here $\alpha$ is a pricing error and $\gamma$ risk aversion |
+| $\delta_{\mathrm{LW}}$ | — | Shrinkage intensity of the covariance (Chapter 66), from 0 to 1: $\Sigma^* = \delta_{\mathrm{LW}}\,mI + (1 - \delta_{\mathrm{LW}})\hat\Sigma$ with $m$ the mean variance, at the intensity of Ledoit & Wolf (2004). The subscript keeps it apart from the time-discount factor $\delta$; not $\rho$, the Campbell–Shiller constant |
+
 
 ### Probability and statistics
 
