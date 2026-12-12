@@ -14,7 +14,8 @@ import { Quiz } from '../../components/ui/Quiz';
 
 <Callout type="note" title="What you need from Chapters 5 and 7">
 [Chapter 7](/empirical-finance-lbs/chapters/07-mean-variance-and-the-capm/) showed that a mean–variance investor
-holds $\tfrac{1}{\gamma}\Sigma^{-1}\mu$ of the risky assets. With one asset, that is the expected excess payoff
+holds the risky assets in the proportions $\Sigma^{-1}\mu^e$. With risk aversion $\gamma$, the amount is
+$\tfrac{1}{\gamma}\Sigma^{-1}\mu^e$. With one asset, that is the expected excess payoff
 over risk aversion times variance. [Chapter 5](/empirical-finance-lbs/chapters/05-persistence-ar1-and-var/)
 measured persistence by the half-life: a gap that shrinks by a factor $\phi$ each period is half gone after
 $\log(1/2)/\log\phi$ periods.
@@ -36,7 +37,7 @@ dealers rebuilt their capital (pdf pp. 9–10).
 If a price is too low and you can see that it will come back, why don't you, or anyone else, buy at once? And why can
 a small loss to traders push a price far from its value?
 
-Part XVI opens with *Intermediary asset pricing*, which prices assets with intermediaries' wealth. This chapter asks
+Part XVI opens with [Chapter 58](/empirical-finance-lbs/chapters/58-intermediary-asset-pricing/), *Intermediary asset pricing*, which prices assets with intermediaries' wealth. This chapter asks
 what happens when capital is scarce, with two stylised models: Duffie's, where investors look at the market only now
 and then, and Brunnermeier & Pedersen's (2009), where traders borrow to fund positions. Every number below comes from
 these models, not from data.
@@ -82,7 +83,8 @@ Brunnermeier & Pedersen's asset pays $v$ at time 3, and the risk-free rate is ze
 $v_t = \mathbb{E}_t[v]$, and its volatility clusters: $\Delta v_{t+1} = \sigma_{t+1}\varepsilon_{t+1}$ with
 $\varepsilon_{t+1} \sim N(0, 1)$ and $\sigma_{t+1} = \sigma + \theta|\Delta v_t|$. Here $\theta$ is this ARCH loading,
 not a GMM parameter. **Illiquidity** is the gap $\Lambda_t = P_t - v_t$, and $|\Lambda_1|$ measures how illiquid the
-market is at time 1. This $\Lambda_1$ is a gap, not the matrix of prices of risk of Part XII.
+market is at time 1. This $\Lambda_1$ is a gap, not Chapter 58's marginal value of wealth $\Lambda_t$ nor the matrix of prices of risk of
+Part XII.
 
 Risk-neutral speculators hold $x^+_t \ge 0$ shares long and $x^-_t \ge 0$ short, a net position $x_t = x^+_t - x^-_t$;
 here $x_t$ is a position, not a predictor. A lender asks a dollar **margin** $m^+_t$ per share held long and $m^-_t$
@@ -347,7 +349,7 @@ market stays at 120 for every $\eta_1$.</p>
 - When few investors are present, a supply shock's price gap closes in overshooting ripples, at a rate $\kappa$
   that rises with the arrival rate $1/k$.
 
-**Next up:** *CIP violations and capital regulation* shows prices that break an arbitrage relation in currency
+**Next up:** [Chapter 60](/empirical-finance-lbs/chapters/60-cip-violations-and-capital-regulation/), *CIP violations and capital regulation*, shows prices that break an arbitrage relation in currency
 markets, and asks what balance-sheet costs keep banks from closing the gap.
 
 ### Further reading
