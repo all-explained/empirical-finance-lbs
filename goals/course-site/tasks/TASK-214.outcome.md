@@ -136,9 +136,11 @@ because the Livingston survey's N-IP and DEFAULT slopes are large and there are 
 
 ## Notation
 
-`docs/STYLE_GUIDE.md` §3 now has one Part XVII section. Chapter 62's table comes first, before the tables of TASK-215
-(Chapter 63) and TASK-217 (Chapter 65). Those two tasks had merged with two `### Part XVII` headings. The rebase
-merged them under one heading and kept every row.
+`docs/STYLE_GUIDE.md` §3 now has one Part XVII section: one heading, one paragraph per library (Chapters 61, 62, 63,
+65 and 66) and one table with its rows in chapter order. Merging `origin/main` after TASK-213 (Chapter 61) and
+TASK-218 (Chapter 66) kept all 47 rows of main and added Chapter 62's six; no symbol has two rows. Two rows gained a
+clause: Chapter 61's $\mathcal{P}(\cdot)$ row says it never reads as Chapter 65's bare set $\mathcal{P}$, and Chapter
+62's $\hat{\mathbb{E}}_{k,t}$ row says that in Part XVII $i$ also indexes investors and signals.
 
 | Symbol | Meaning | Clash it avoids |
 | --- | --- | --- |
@@ -201,8 +203,8 @@ unshrunk forecasts of the predictors past their ten-year burn-in.
   1977; Shiller dividends per index unit, not per capita; N-IP from 1968; CAY from public FRED inputs. F1, VIX² and the
   individual-investor and CFO surveys are left out.
 
-**Verified revision.** `npm ci`, `npm test`, `npm run build` and `git status --short` passed on commit `0f4ab4b`, rebased
-on `origin/main` at `78fb227`. This outcome file is the only later change.
+**Verified revision.** `npm test`, `npm run build` and `git status --short` passed again after merging `origin/main`
+at `330d461` into the branch (the merge commit of this PR).
 
 **Follow-ups.**
 - A longer industrial production series (FRED `INDPRO` runs from 1919) would let N-IP cover the paper's sample.
