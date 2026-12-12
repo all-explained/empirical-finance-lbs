@@ -370,6 +370,12 @@ function CapitalBetaPlot() {
             <dd>{num(view.beta[j])}</dd>
             <dt><RichText>{'Its average $\\Data{\\bar R^e_i}$'}</RichText></dt>
             <dd style={{ color: 'var(--c-data)' }}>{pct(view.meanExcess[j])} a year</dd>
+            {withMarket === 'market' && (
+              <>
+                <dt>Its dot, average less market part</dt>
+                <dd style={{ color: 'var(--c-data)' }}>{pct(view.y[j])} a year</dd>
+              </>
+            )}
             <dt><RichText>{'Pricing error $\\Err{\\hat\\alpha_i}$'}</RichText></dt>
             <dd style={{ color: 'var(--c-error)' }}>{pct(view.alpha[j])} a year</dd>
             <dt>Quarters</dt>
