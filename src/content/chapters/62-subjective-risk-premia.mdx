@@ -46,8 +46,8 @@ risk premium**. The dashed line is the regression's fitted premium. Ignore the s
 <FadingMemory client:visible initialView="premia" />
 
 <p class="try-this"><strong>Try this:</strong> point at June 1982 and at December 2002 to find the hook's numbers.
-Then look at the whole picture: the dashed line climbs and falls with the dividend yield over decades, while the dots
-jump from survey to survey without following it. The readout's row "Survey slope ÷ $\hat b_k$" is −0.09: the
+Then look at the whole picture: the dashed line follows the dividend yield over decades, while the dots jump from
+survey to survey without following it. The readout's row "Survey slope ÷ $\hat b_k$" is −0.09: the
 survey's slope on the dividend–price ratio is minus 0.09 times the regression's.</p>
 
 The regression has an unfair advantage: its premium for 1982 uses returns up to 2020, which nobody in 1982 had seen.
@@ -328,13 +328,16 @@ quarter of 1950: the years 1930 to 1939 still carry 23.4% of the belief's weight
 
 - The Livingston forecasts give a subjective premium: expected price growth plus the dividend yield times 1.064, minus
   1 and the one-year yield. From 1952 to 2020 it averages 4.22%.
-- The objective premium is the fitted value of an in-sample regression. A one-standard-deviation move in a valuation
-  predictor moves it by 2.6 to 5.0 points a year in our data, and the survey premium by about 1 point at most.
+- The objective premium is an in-sample fitted value. A one-standard-deviation move in a valuation predictor moves it
+  by 2.6 to 5.0 points a year here, and the survey premium by about 1 point at most.
 - $\mathit{Cyc}_1$ sums the gap: 0.32 for the Livingston Survey here, 0.16 for Nagel & Xu's three surveys.
 - A fading-memory belief is $(1 - \nu)\sum_j \nu^j\Delta d_{t-j}$, with memory $1/(1 - \nu)$ and half-life
   $\log 0.5/\log\nu$; at $\nu = 0.982$ a quarter these are 13.9 and 9.5 years.
 - Forecasts learned in real time are far less cyclical than the in-sample fit, and more so with fading memory:
   $\mathit{Cyc}^*_1$ is 0.27 with equal weights and −0.02 at $\nu = 0.982$ here, 0.46 and 0.25 in the paper.
+
+[Chapter 61](/empirical-finance-lbs/chapters/61-demand-systems/), *Demand systems*, modelled what each investor holds;
+this chapter turned to what investors expect.
 
 **Next up:** [Chapter 63](/empirical-finance-lbs/chapters/63-belief-overreaction-and-the-stock-market/),
 *Belief overreaction and the stock market*, turns from expected returns to expected growth, and asks what beliefs

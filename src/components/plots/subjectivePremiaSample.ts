@@ -50,7 +50,7 @@ export interface InSampleFit {
  * quarter-end months for CAY and EXPD, the panel's sample) refitted with `ols` for its intercept, which the library
  * does not return; the chapter's test checks that the slope equals the library's.
  */
-export function inSampleFit(panel: PredictorPanel, returns: OneYearExcessReturns, name: PredictorName): InSampleFit {
+function inSampleFit(panel: PredictorPanel, returns: OneYearExcessReturns, name: PredictorName): InSampleFit {
   const x = panel.predictors[name];
   const quarterly = quarterlyPredictors.includes(name);
   const rows = panel.dates.flatMap((date, t) => (date >= panel.start && date <= panel.end && x[t] != null
