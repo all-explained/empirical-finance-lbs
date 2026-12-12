@@ -3,8 +3,10 @@
 ## Acceptance
 
 - [x] Every exported function has a test against a reference value, and `npm test` passes, including the KaTeX macro
-  check. Evidence: `npm test` exit 0, "Test Files 133 passed (133)", "Tests 1747 passed (1747)", with
-  `tests/notation.test.ts` green. `src/lib/finance/beliefOverreaction.test.ts` has 19 tests and runs in under
+  check. Evidence: on the tree rebased on `origin/main` at b3fffc1, `npm test` exit 0, "Test Files 133 passed (133)",
+  "Tests 1763 passed (1763)", with `tests/notation.test.ts` green. One earlier run under a load average of 125 on
+  12 cores timed out in `tests/chapter32-numbers.test.ts` and `src/lib/finance/crossSection.test.ts`. This task
+  does not touch them. Run alone, they passed in 16 s, and the full rerun above passed. `src/lib/finance/beliefOverreaction.test.ts` has 19 tests and runs in under
   1 second. The reference values: `campbellShillerPrice` against the Gordon ratio (κ − r + g)/(1 − ρ) =
   3.2385962620127966 to 1e-10 for H = 0, 1, 10 and 100, against meanPd at the steady growth 6.194…%, and against
   ρ² for a belief three years out; `simulateOverreaction` against eq. (9) to 1e-5 in every year, with the news
