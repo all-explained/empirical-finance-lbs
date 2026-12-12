@@ -1,0 +1,346 @@
+---
+title: "Subjective risk premia"
+part: 17
+chapter: 62
+difficulty: 3
+prerequisites: [10, 54]
+summary: "The premium that professional forecasters expect barely moves with the predictors that make the premium of an in-sample regression swing, and forecasts learned in real time with fading memory close much of that gap."
+---
+
+import FadingMemory from '../../components/plots/FadingMemory';
+import Callout from '../../components/ui/Callout.astro';
+import { Quiz } from '../../components/ui/Quiz';
+
+<Callout type="note" title="What you need from Chapters 9, 10, 13 and 54">
+[Chapter 9](/empirical-finance-lbs/chapters/09-time-varying-expected-returns/) regresses future excess returns on a
+predictor such as the dividend–price ratio.
+[Chapter 10](/empirical-finance-lbs/chapters/10-campbell-shiller-decomposition/) shows that a high price relative to dividends means high expected dividend growth or low expected returns.
+[Chapter 13](/empirical-finance-lbs/chapters/13-out-of-sample-predictability/) refits the regression on past data only.
+[Chapter 54](/empirical-finance-lbs/chapters/54-experience-expectations-and-overreaction/) reads surveys of
+expectations and weighs past years unequally.
+</Callout>
+
+## <span class="section-tag">Hook</span> Forecasters who did not follow the regression
+
+In May 1982 the S&P 500's dividends were 5.82% of its price. A predictive regression on the dividend–price ratio,
+fitted on returns from 1926 to 2020 as in Chapter 9, says that stocks were then expected to beat the one-year
+Treasury yield by 13.97% over the next year. Call that number the **objective risk premium**: the expected excess
+return that the data reveal after the fact. The professional forecasters of the Livingston Survey, asked in June
+where the index would be in a year, implied a premium of only 4.18%.
+
+At the survey of December 2002 the roles were reversed. In the month before, dividends were 1.76% of the price, and
+the regression's premium was 1.79%. The forecasters implied 17.43%.
+
+These are not two odd dates. Over the 138 surveys from June 1952 to December 2020, a rise of one standard deviation
+in the log dividend–price ratio raises the regression's premium by 4.47 percentage points (Newey–West
+$t = 2.19$) and changes the forecasters' premium by −0.39 points ($t = -0.45$), which is no detectable move.
+
+So here is the question. **If high dividend yields predict high returns, why don't the people who forecast the market
+for a living expect high returns when yields are high?**
+
+## <span class="section-tag">Intuition</span> Two premia, and a memory that fades
+
+The widget shows both premia at every survey since 1952. The dots are the forecasters' premium, the **subjective
+risk premium**. The dashed line is the regression's fitted premium. Ignore the solid line for now.
+
+<FadingMemory client:visible initialView="premia" />
+
+<p class="try-this"><strong>Try this:</strong> point at June 1982 and at December 2002 to find the hook's numbers.
+Then look at the whole picture: the dashed line climbs and falls with the dividend yield over decades, while the dots
+jump from survey to survey without following it. The readout's row "Survey slope ÷ $\hat b_k$" is −0.09: the
+survey's slope on the dividend–price ratio is minus 0.09 times the regression's.</p>
+
+The regression has an unfair advantage: its premium for 1982 uses returns up to 2020, which nobody in 1982 had seen.
+A forecaster then could only fit the regression on the past, as in Chapter 13, and that line was noisier. If the
+forecaster also trusts recent decades more, the old evidence for the dividend yield fades from view.
+
+That is the solid line: a forecast learned in real time, which weighs each past observation less the older it is. Its
+slope on the dividend–price ratio is 0.19 times the regression's, closer to the survey's.
+
+How much a forecaster remembers is one number, the **memory** $\nu$. The second view applies it to dividends: the
+thin line is real dividend growth, the thick line a belief about next quarter's growth with memory $\nu$, and the
+bars how much each past year counts in the belief at the marked date.
+
+<FadingMemory client:visible />
+
+<p class="try-this"><strong>Try this:</strong> at the default $\nu = 0.982$ a quarter, the belief of 2023 puts 50.1%
+of its weight on 2013 and the years before. Drag $\nu$ to 0.900: the half-life drops from 9.5 to 1.6 years, the bars
+pile up on the last few years, and the thick line starts to chase every swing of the thin one.</p>
+
+<Callout type="key">The objective premium comes from a regression fitted on the whole sample. The subjective premium
+comes from people who see only the past and may weigh it unequally. Their premium can move much less with the usual
+predictors, and learning in real time with a fading memory is one reason.</Callout>
+
+## <span class="section-tag">Formalisation</span> Surveys, regressions and fading memory
+
+This section follows Nagel & Xu (2023), with pdf pages of their April 2023 working paper. Four of their symbols
+change here: the memory $\lambda$ becomes $\nu$ ($\lambda$ is a risk premium in this course), slopes $\beta_k$
+become $b_k$ ($\beta$ is an exposure), the ratios $M_1$, $M_2$ become $\mathit{Cyc}_1$, $\mathit{Cyc}_2$ ($M$ is the
+SDF), and predictors are indexed by $k$, not $i$. They use three stock-market surveys (pdf p. 8). We use only the
+Philadelphia Fed's **Livingston Survey** of professional forecasters; their individual-investor and CFO series are
+not used here.
+
+### From a forecast of the index to a premium
+
+Twice a year, in June and December, the survey asks forecasters where the S&P 500 will be in six and twelve months;
+from June 1992 our data also hold their estimate of the current level. Following Nagel & Xu (pdf pp. 8 and 11),
+expected price growth $\tilde{\mathbb{E}}_t(P_{t+1}/P_t)$ is the twelve-month forecast over the current level from
+June 1992 on, and the squared ratio of the twelve- to the six-month forecast before. The tilde marks a subjective
+expectation, the forecasters' own.
+
+A return is price growth plus the dividend paid: $\Ret{R_{t+1}} = (P_{t+1} + D_{t+1})/P_t - 1$. Multiply and divide
+the dividend term by $D_t$:
+
+$$
+\begin{aligned}
+\Ret{R_{t+1}} &= \frac{P_{t+1}}{P_t} + \frac{D_{t+1}}{P_t} - 1 \\
+&= \frac{P_{t+1}}{P_t} + \frac{D_t}{P_t}\cdot\frac{D_{t+1}}{D_t} - 1 .
+\end{aligned}
+$$
+
+The dividend yield $D_t/P_t$ is known at $t$. Take the forecasters' expectation of both sides:
+
+$$
+\begin{aligned}
+\tilde{\mathbb{E}}_t \Ret{R_{t+1}} &= \tilde{\mathbb{E}}_t\!\left(\frac{P_{t+1}}{P_t}\right) \\
+&\quad + \frac{D_t}{P_t}\,\tilde{\mathbb{E}}_t\!\left(\frac{D_{t+1}}{D_t}\right) - 1 .
+\end{aligned}
+$$
+
+The survey does not ask about dividends, so Nagel & Xu fix $\tilde{\mathbb{E}}_t(D_{t+1}/D_t) = 1.064$, the mean
+growth of S&P dividends from 1946 to 2020 (their footnote 3, pdf p. 11). The **subjective risk premium** is the
+expected return over the one-year Treasury yield at the survey date (their eq. 1, pdf p. 11):
+
+$$
+\Data{\tilde{\mathbb{E}}_t R^e_{t+1}} = \tilde{\mathbb{E}}_t \Ret{R_{t+1}} - \Rf{R^f_t}.
+$$
+
+Take December 2002. Forecasters expected the index to grow 17.05%. The dividend yield in November was 1.76%, so the
+expected return is $1.1705 + 0.0176 \times 1.064 - 1 = 18.92\%$. The one-year yield was 1.49%, which leaves a premium
+of 17.43%.
+
+We take Shiller's dividend yield and the one-year yield in the month before each survey, the last month forecasters
+had seen. Before February 1977 there is no one-year yield in our data, so the three-month bill rate
+stands in for it; it is lower, which makes the early premia slightly too high. On the 138 surveys from June 1952 to
+December 2020 the premium averages 4.22% with a standard deviation of 5.87%; Nagel & Xu's Table 1 gives 4.09% and
+5.86% (pdf p. 9).
+
+### The objective premium
+
+Let $\Ret{R^e_{t+1}}$ now be the excess return over the twelve months after month $t$: the compounded market return
+minus the one-year yield $\Rf{R^f_t}$. For each predictor $\Signal{x_{k,t}}$, run Chapter 9's regression
+
+$$
+\Ret{R^e_{t+1}} = a_k + b_k\,\Signal{x_{k,t}} + \Err{\varepsilon_{t+1}}.
+$$
+
+The fitted value $\Model{\hat{\mathbb{E}}_t R^e_{t+1}} = \hat a_k + \hat b_k\,\Signal{x_{k,t}}$ is the objective premium;
+the hat marks an estimate. Nagel & Xu scale every predictor to a standard deviation of one over the regression's sample
+(pdf p. 18). Then $b_k$ reads the same way for every predictor: a move of one standard deviation in
+$\Signal{x_{k,t}}$ moves the premium by $b_k$. A persistent predictor biases $\hat b_k$, as
+[Chapter 12](/empirical-finance-lbs/chapters/12-stambaugh-bias/) shows, so the paper reports a bias-adjusted slope,
+written $b_k$ from here on; we use Chapter 12's first-order correction where they bootstrap. Run the same
+regression with the survey premium on the left, with each predictor taken in the month before the survey, and call
+its slope $\tilde b_k$.
+
+We have seven of their predictors. **D/P** is the log dividend–price ratio. **CAY** is the consumption–wealth ratio of
+[Chapter 14](/empirical-finance-lbs/chapters/14-consumption-wealth-ratio/). **EXPD** is a fading-memory belief about
+dividend growth, built below. **NTIS** is net equity issuance over market value. **N-IP** is minus the growth of
+industrial production over the past year. **TERM** is the long Treasury yield minus the bill rate, and **DEFAULT** is
+the yield of Baa corporate bonds minus that of Aaa bonds.
+
+Slopes are in percentage points a year per standard deviation. First the realised returns, with theirs from Nagel &
+Xu's Table 3 (bias-adjusted, pdf p. 19):
+
+| Predictor | Ours | Theirs |
+|---|---|---|
+| CAY | 3.59 | 3.24 |
+| D/P | 2.62 | 6.01 |
+| EXPD | −3.63 | −6.44 |
+| NTIS | −5.01 | −4.87 |
+| N-IP | 2.97 | 1.55 |
+| TERM | 3.31 | 4.40 |
+| DEFAULT | 2.56 | 2.84 |
+
+Then the survey premium, with theirs from Table 4, Panel C (pdf p. 21):
+
+| Predictor | Ours | Theirs |
+|---|---|---|
+| CAY | −1.07 | −1.70 |
+| D/P | −0.39 | 1.01 |
+| EXPD | −0.08 | −0.37 |
+| NTIS | −0.91 | −1.05 |
+| N-IP | 2.76 | 5.62 |
+| TERM | 1.16 | 1.06 |
+| DEFAULT | 4.21 | 4.18 |
+
+Our realised slopes use predictor months from December 1926 to December 2019; the survey slopes use 138 surveys (106
+for N-IP, which starts in 1968 in our data). Every realised slope has the paper's sign; only EXPD and NTIS are
+negative. Every survey slope on a valuation predictor (CAY, D/P, EXPD, NTIS) is small, and so is TERM's. Only N-IP and
+DEFAULT, two business-cycle measures, move the survey premium as much as the realised one, as in the paper
+(pdf p. 20).
+
+Three gaps matter. Our D/P slope before adjustment is 4.47 against their 6.40: their ratio adds share repurchases to
+dividends and ours does not. Our first-order bias correction takes D/P down to 2.62, where their bootstrap gives 6.01;
+the correction is large because D/P is close to a random walk. Our CAY and N-IP come from shorter or different public
+series, and our returns are on the S&P 500, not the whole CRSP market. The realised slopes' Newey–West $t$-statistics
+run from 1.92 to 2.19 in absolute value, except DEFAULT's 1.01: a century of overlapping one-year returns supports
+each slope only modestly.
+
+### Measuring the gap
+
+To sum up seven slopes in one number, Nagel & Xu divide the survey slopes by the realised ones, with signs aligned
+(eqs. 7–8, pdf p. 37):
+
+$$
+\begin{aligned}
+\mathit{Cyc}_1 &= \frac{\sum_k \operatorname{sgn}(b_k)\,\tilde b_k}{\sum_k \lvert b_k\rvert}, \\
+\mathit{Cyc}_2 &= \frac{\sum_k \lvert\tilde b_k\rvert}{\sum_k \lvert b_k\rvert}.
+\end{aligned}
+$$
+
+Multiplying by $\operatorname{sgn}(b_k)$ flips each predictor so that it raises the objective premium. Then
+$\mathit{Cyc}_1 = 1$ if the survey premium moves with the predictors as much as the objective premium, 0 if it does not
+move, and −1 if it moves the other way. On our slopes $\mathit{Cyc}_1 = 0.32$ and $\mathit{Cyc}_2 = 0.45$. Nagel &
+Xu's stock-market value is 0.16 (pdf p. 46), theirs, averaged over three surveys and nine predictors; the Livingston
+Survey's large N-IP and DEFAULT slopes lift ours. We report no standard error for the ratio. Their Table 9 measures the
+stock-market gap jointly: 3.56 points, with a standard error of 0.96 (pdf p. 42), theirs.
+
+### Fading memory
+
+A forecaster with **fading memory** averages the past with weights that shrink by a factor $\nu$ each period. For
+dividend growth $\Delta d_t = d_t - d_{t-1}$ a quarter, the belief about next quarter is
+
+$$
+\Model{\tilde{\mathbb{E}}_t[\Delta d_{t+1}]} = (1 - \nu)\sum_{j \ge 0}\nu^j\,\Data{\Delta d_{t-j}}.
+$$
+
+The weights add to one, since $\sum_{j \ge 0}\nu^j = 1/(1 - \nu)$. Split off the newest term, and what is left is
+$\nu$ times last quarter's belief:
+
+$$
+\begin{aligned}
+\tilde{\mathbb{E}}_t[\Delta d_{t+1}] &= (1 - \nu)\Delta d_t \\
+&\quad + \nu(1 - \nu)\sum_{j \ge 0}\nu^{j}\Delta d_{t-1-j} \\
+&= (1 - \nu)\Delta d_t + \nu\,\tilde{\mathbb{E}}_{t-1}[\Delta d_t].
+\end{aligned}
+$$
+
+So the belief moves a share $1 - \nu$ of the way toward each new observation, like
+[Chapter 50](/empirical-finance-lbs/chapters/50-bayes-updating-and-priors/)'s Kalman filter with a fixed gain. Two
+numbers describe $\nu$:
+
+- **Memory** $1/(1 - \nu)$. The newest quarter gets weight $1 - \nu$, as each quarter would in a plain average of the
+  last $1/(1 - \nu)$ quarters. At $\nu = 0.982$ that is 55.6 quarters, 13.9 years.
+- **Half-life** $\log 0.5/\log\nu$. A quarter $h$ back gets $\nu^h$ times the newest weight, which is one half when
+  $h = \log 0.5/\log\nu$. At $\nu = 0.982$ that is 38.2 quarters, 9.5 years.
+
+Nagel & Xu take $\nu = 0.982$ a quarter from their 2022 paper; fading memory may be real forgetting or a belief that
+old data no longer apply (pdf pp. 46–47). Our data start in 1881, so the sum stops there, and we rescale the remaining
+weights to add to one.
+
+**EXPD** is this belief at $\nu = 0.982$ on real dividend growth (pdf p. 14). Nagel & Xu use aggregate dividends per
+person; we use Shiller's dividends per unit of the S&P index. Our EXPD for the second
+quarter of 2023 is 0.84% a quarter. Its realised slope is negative. One reading uses Chapter 10: a long run of strong
+dividends raises believed growth, which raises prices relative to dividends, and if growth then disappoints, the
+returns that follow are low.
+
+### Learning the regression in real time
+
+Nagel & Xu ask how cyclical the premium of a forecaster who learns the regression from past data would be
+(eqs. 9–14, pdf pp. 43–45). At the end of each quarter $t$:
+
+1. Fit $a$ and $b$ by weighted least squares on the pairs $(\Signal{x_{k,s}}, \Ret{R^e_{s+1}})$ whose return is
+   known by $t$. The weight is 1 for every pair, or $\nu^{\text{age}}$, with the age of the return in quarters.
+2. Compute the historical mean premium $\bar R^e_t$ with the same weights.
+3. Shrink the regression's forecast toward that mean:
+
+$$
+\begin{aligned}
+\hat{\mathbb{E}}_{k,t}R^e_{t+1} &= s_t\big(\hat a_{k,t} + \hat b_{k,t}\Signal{x_{k,t}}\big) \\
+&\quad + (1 - s_t)\,\bar R^e_t .
+\end{aligned}
+$$
+
+The share $s_t$, between 0 and 1, is the one that would have made the past forecasts most accurate, from ten years
+after the start of the data. Regress these forecasts on $\Signal{x_{k,t}}$ over 1952 to 2020 for the slopes
+$b^{\mathrm{OOS}}_k$, and put them in place of $\tilde b_k$ in $\mathit{Cyc}_1$; call the result $\mathit{Cyc}^*_1$
+(eq. 15, pdf p. 46).
+
+| Ratio | Ours | Theirs |
+|---|---|---|
+| Survey, $\mathit{Cyc}_1$ | 0.32 | 0.16 |
+| Real time, equal weights | 0.27 | 0.46 |
+| Real time, $\nu = 0.982$ | −0.02 | 0.25 |
+
+Theirs are from pdf pp. 46–47. In both, real-time forecasts are far less cyclical than the in-sample fit, and
+fading memory makes them less cyclical still. In their data the fading-memory forecasts come close to the surveys; in
+ours they overshoot, moving with the predictors even less than the Livingston forecasters. For D/P alone, the real-time
+slope is 2.79 with equal weights and 0.83 with fading memory, against an in-sample slope of 4.47.
+
+Why does a short memory flatten the forecast? A forecaster who forgets fits the slope on the last few decades, where
+it is noisier and drifts, and trusts it less, so $s_t$ falls and the forecast tracks the recent mean. One caveat:
+CAY's weights are estimated on the whole sample (pdf p. 45), so even its real-time forecasts see a little of the
+future.
+
+## <span class="section-tag">Playground</span> Memory and predictors
+
+This copy opens on the premia with EXPD as the predictor.
+
+<FadingMemory client:visible initialView="premia" initialPredictor="EXPD" />
+
+<p class="try-this"><strong>Try this:</strong> with EXPD, the survey's slope is 0.02 times the in-sample one and the
+real-time slope −0.46 times. Pick D/P and drag $\nu$: the real-time ratio is −0.25 at 0.900, 0.10 at 0.950 and 0.42
+at 0.995. The longer the memory, the closer the real-time forecast stays to the in-sample line.</p>
+
+<p class="try-this"><strong>Try this too:</strong> pick DEFAULT. The survey ratio is 1.50: forecasters raise their
+premium when credit spreads widen, more than realised returns justify. Then switch to "Beliefs" and click the last
+quarter of 1950: the years 1930 to 1939 still carry 23.4% of the belief's weight. By the end of 1960 they carry
+11.3%.</p>
+
+## <span class="section-tag">Check yourself</span> Three questions
+
+<Quiz
+  client:visible
+  question="A forecaster's belief weighs a quarter $j$ periods back by $(1 - \nu)\nu^j$, with $\nu = 0.982$ a quarter. After about how long does a quarter's weight fall to half the newest one?"
+  options={["9.5 years", "13.9 years", "38.2 years", "55.6 years"]}
+  answer={0}
+  explanation="The weight $j$ quarters back is $\nu^j$ times the newest one. It is one half when $j = \log 0.5/\log 0.982 = 38.2$ quarters, 9.5 years. The 13.9 years is the memory $1/(1 - \nu)$, a different summary."
+/>
+
+<Quiz
+  client:visible
+  question="Forecasters expect the index to rise 5% next year, the dividend yield $D_t/P_t$ is 3%, $\tilde{\mathbb{E}}_t(D_{t+1}/D_t) = 1.064$ and the one-year yield $R^f_t$ is 2%. What is the subjective premium $\tilde{\mathbb{E}}_t R^e_{t+1}$?"
+  options={["3.0%", "5.0%", "6.2%", "8.2%"]}
+  answer={2}
+  explanation="$\tilde{\mathbb{E}}_t R_{t+1} = 1.05 + 0.03 \times 1.064 - 1 = 8.19\%$, and subtracting $R^f_t = 2\%$ leaves 6.19%. The dividend yield counts, scaled by the expected dividend growth."
+/>
+
+<Quiz
+  client:visible
+  question="Every survey slope $\tilde b_k$ is zero, while the realised-return slopes $b_k$ are not. What is $\mathit{Cyc}_1$?"
+  options={["$-1$", "$0$", "$1$", "It depends on the signs of the $b_k$"]}
+  answer={1}
+  explanation="The numerator $\sum_k \operatorname{sgn}(b_k)\tilde b_k$ is zero, and the denominator $\sum_k \lvert b_k\rvert$ is positive, so $\mathit{Cyc}_1 = 0$: the survey premium does not move with the predictors at all."
+/>
+
+## <span class="section-tag">Recap & next up</span> What to remember
+
+- The Livingston forecasts give a subjective premium: expected price growth plus the dividend yield times 1.064, minus
+  1 and the one-year yield. From 1952 to 2020 it averages 4.22%.
+- The objective premium is the fitted value of an in-sample regression. A one-standard-deviation move in a valuation
+  predictor moves it by 2.6 to 5.0 points a year in our data, and the survey premium by about 1 point at most.
+- $\mathit{Cyc}_1$ sums the gap: 0.32 for the Livingston Survey here, 0.16 for Nagel & Xu's three surveys.
+- A fading-memory belief is $(1 - \nu)\sum_j \nu^j\Delta d_{t-j}$, with memory $1/(1 - \nu)$ and half-life
+  $\log 0.5/\log\nu$; at $\nu = 0.982$ a quarter these are 13.9 and 9.5 years.
+- Forecasts learned in real time are far less cyclical than the in-sample fit, and more so with fading memory:
+  $\mathit{Cyc}^*_1$ is 0.27 with equal weights and −0.02 at $\nu = 0.982$ here, 0.46 and 0.25 in the paper.
+
+**Next up:** [Chapter 63](/empirical-finance-lbs/chapters/63-belief-overreaction-and-the-stock-market/),
+*Belief overreaction and the stock market*, turns from expected returns to expected growth, and asks what beliefs
+that over-react do to prices.
+
+### Further reading
+
+- Nagel & Xu (2023)
+- Nagel & Xu (2022)
