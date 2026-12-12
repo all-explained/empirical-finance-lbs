@@ -1,0 +1,328 @@
+---
+title: "CIP violations and capital regulation"
+part: 16
+chapter: 60
+difficulty: 3
+prerequisites: [40, 59]
+summary: "Borrowing dollars directly and borrowing them through the currency market should cost the same; since 2008 they have not, because closing the gap uses bank balance sheets, and balance sheets cost most at quarter ends."
+---
+
+import CIPArbitrage from '../../components/plots/CIPArbitrage';
+import Callout from '../../components/ui/Callout.astro';
+import { Quiz } from '../../components/ui/Quiz';
+
+<Callout type="note" title="What you need from Chapters 40 and 59">
+[Chapter 40](/empirical-finance-lbs/chapters/40-yields-forwards-and-bond-returns/) defined the log yield, a
+continuously compounded rate. Here rates are annually compounded: a dollar grows to $(1 + y)^n$ over $n$ years, which
+is $e^{n\log(1 + y)}$, so $\log(1 + y)$ is the matching continuously compounded rate.
+[Chapter 59](/empirical-finance-lbs/chapters/59-slow-moving-capital-and-liquidity-spirals/) showed that a trade
+which needs capital can stay open when capital is scarce.
+</Callout>
+
+## <span class="section-tag">Hook</span> Two prices for one dollar loan
+
+Suppose you run a bank's funding desk and need dollars for three months. You can borrow them directly. Or you can
+borrow yen, sell them for dollars today and agree now to buy the yen back in three months at a fixed price. Both routes give you dollars today and leave you owing dollars in three months, with no currency
+risk. So they should cost the same. That is **covered interest parity** (CIP).
+
+Du, Tepper & Verdelhan (2018) measure the gap between the two costs, the **cross-currency basis**, for the G10
+currencies from 2000 to 2016 with interbank (Libor) rates. In their Table 1 (pdf p. 63), the three-month basis
+averages −2.5 basis points a year across the ten currencies in 2000–2006. It averages −21.6 in 2007–2009, the crisis,
+and −20.6 in 2010–2016, after it. The Danish krone moves from −1.0 to −60.5, the yen from −3.7 to −25.5. A negative
+basis means dollars borrowed directly are cheaper than dollars borrowed through the currency market. So a bank could
+borrow dollars directly, lend them through the currency market and keep the gap, with no risk.
+
+If a bank can borrow at one rate and lend, risk-free, at a rate 20 basis points higher, why doesn't the gap close?
+
+Exchange rates and interbank rates are licensed data that this course does not supply. Every number below that is not
+named as Du, Tepper & Verdelhan's comes from seeded simulations in our library.
+
+## <span class="section-tag">Intuition</span> A round trip that should earn nothing
+
+Picture one dollar going around a loop. You borrow it at the dollar rate and sell it spot for foreign currency. You
+invest that currency at the foreign rate, and today you sign a forward contract to sell the proceeds for dollars at
+maturity. Every price is fixed today, so the dollars you get back are known. If they are more than you owe, you have
+made money from nothing. Covered interest parity says they are exactly equal.
+
+The widget draws the loop: dollars on top, foreign currency below, today on the left, maturity on the right.
+
+<CIPArbitrage client:visible />
+
+<p class="try-this"><strong>Try this:</strong> the widget opens with a three-month contract, a dollar rate of 1%, a
+foreign rate of −0.10% and a basis of −31 basis points. You owe 1.00249 dollars at maturity and the loop brings back
+1.00327: a profit of 0.00078 per dollar, or 31.4 basis points a year. A bank that holds 3% of capital against the
+trade and wants 10% a year on it needs 30 basis points, so it nets 1.4 and trades, just. Now drag the basis to −20.</p>
+
+<Callout type="key">The basis is a price gap that only a balance sheet can close. When balance sheets cost money, the
+gap stays open.</Callout>
+
+## <span class="section-tag">Formalisation</span> Parity, the basis and the cost of a balance sheet
+
+### Covered interest parity
+
+Let $S_t$ be the spot exchange rate in units of foreign currency per dollar, so a higher $S_t$ is a stronger dollar.
+Let $F_{t,t+n}$ be the forward rate agreed at $t$ for an exchange at $t + n$, in the same units, with $n$ in years:
+$\tfrac1{52}$, $\tfrac1{12}$ and $\tfrac14$ for one week, one month and three months. This $n$ sits in a two-date
+subscript; it is not the maturity of Part XI. Let $y^{\mathrm{USD}}_{t,t+n}$ and $y_{t,t+n}$ be the annually
+compounded risk-free rates a year in dollars and in the foreign currency. The paper puts a dollar sign in the
+superscript; we write USD. Below, we drop the subscripts on the rates.
+
+There are two ways to turn one dollar today into dollars at $t + n$. Invest it: $(1 + y^{\mathrm{USD}})^n$. Or sell it
+for $S_t$ units of foreign currency, invest them to get $S_t(1 + y)^n$, and convert them at the forward rate:
+$(1 + y)^nS_t/F_{t,t+n}$ dollars. Both are fixed at $t$, so with no arbitrage they are equal (eq. 1, pdf p. 10):
+
+$$
+(1 + y^{\mathrm{USD}})^n = (1 + y)^n\,\frac{S_t}{F_{t,t+n}}.
+$$
+
+Solved for the forward, $F_{t,t+n} = S_t\big((1 + y)/(1 + y^{\mathrm{USD}})\big)^n$: a dollar buys fewer units forward
+than spot of a currency whose rate is below the dollar's.
+
+### The forward premium
+
+Take logs, with $s_t = \log S_t$ and $f_{t,t+n} = \log F_{t,t+n}$: $n\log(1 + y^{\mathrm{USD}}) = n\log(1 + y) + s_t -
+f_{t,t+n}$. Move $s_t$ and $f_{t,t+n}$ to one side and divide by $n$. The **forward premium** a year is
+
+$$
+\begin{aligned}
+\rho_{t,t+n} &\equiv \tfrac1n(f_{t,t+n} - s_t) \\
+&= \log(1 + y) - \log(1 + y^{\mathrm{USD}}),
+\end{aligned}
+$$
+
+eq. (2) of the paper with continuously compounded rates. Dealers quote **forward points**, $\mathit{FP}_{t,t+n} = F_{t,t+n} - S_t$. Since
+$f_{t,t+n} - s_t = \log(1 + \mathit{FP}_{t,t+n}/S_t) \approx \mathit{FP}_{t,t+n}/S_t$, the paper uses
+$\rho_{t,t+n} \approx \tfrac1n\mathit{FP}_{t,t+n}/S_t$ (pdf p. 12).
+
+Take our library's example quotes: $S_t = 100$, a three-month forward of 99.65, $y^{\mathrm{USD}} = 1\%$ and
+$y = -0.1\%$. Then $\rho_{t,t+n} = 4\log(0.9965)$, or −140.2 basis points a year, and −140.0 from forward points.
+Parity needs $\log(0.999) - \log(1.01)$, which is −109.5. The forward is too low.
+
+### The cross-currency basis
+
+The **basis** $x_{t,t+n}$ is the extra foreign rate that would restore parity (eq. 3, pdf p. 11):
+
+$$
+(1 + y^{\mathrm{USD}})^n = (1 + y + x_{t,t+n})^n\,\frac{S_t}{F_{t,t+n}}.
+$$
+
+Take the $n$-th root and solve: $x_{t,t+n} = (1 + y^{\mathrm{USD}})(F_{t,t+n}/S_t)^{1/n} - 1 - y$. Now define the **synthetic dollar rate**, what one dollar earns through the foreign
+currency: $(1 + y^{\mathrm{syn}})^n = (1 + y)^nS_t/F_{t,t+n}$. In logs, $\log(1 + y^{\mathrm{syn}}) = \log(1 + y) -
+\rho_{t,t+n}$. Take logs of eq. (3), divide by $n$, and subtract $\log(1 + y)$ from both sides:
+
+$$
+\begin{aligned}
+&\log\!\Big(1 + \frac{x_{t,t+n}}{1 + y}\Big) \\
+&= \log(1 + y^{\mathrm{USD}}) \\
+&\quad - \big(\log(1 + y) - \rho_{t,t+n}\big).
+\end{aligned}
+$$
+
+Write each rate as its continuously compounded version and the right side is the paper's eq. (4),
+$x_{t,t+n} = y^{\mathrm{USD}} - (y - \rho_{t,t+n})$: the direct dollar rate minus the synthetic one. With
+$\rho_{t,t+n} = \tfrac1n(f_{t,t+n} - s_t)$ it reads $x_{t,t+n} = y^{\mathrm{USD}} - \big(y - \tfrac1n(f_{t,t+n} -
+s_t)\big)$. The left side is about $x_{t,t+n} - x_{t,t+n}\,y - x_{t,t+n}^2/2$, so the exact and log forms differ by
+about $x\,y + x^2/2$, a tiny amount. At the example quotes both round to −30.7 basis points, and the synthetic dollar
+rate is 1.311% against a direct rate of 1%.
+
+### The round trip
+
+With a negative basis, the trade of the widget borrows dollars and lends them synthetically. Per dollar of notional:
+
+| Leg | Date 0 | Date $n$ |
+|---|---|---|
+| 1. Borrow dollars at $y^{\mathrm{USD}}$ | $+1$ dollar | $-(1 + y^{\mathrm{USD}})^n$ dollars |
+| 2. Sell the dollar spot | $-1$ dollar, $+S_t$ foreign | — |
+| 3. Invest the foreign currency at $y$ | $-S_t$ foreign | $+S_t(1 + y)^n$ foreign |
+| 4. Buy dollars forward at $F_{t,t+n}$ | — | $-S_t(1 + y)^n$ foreign, $+S_t(1 + y)^n/F_{t,t+n}$ dollars |
+
+Everything nets to zero except the dollars at date $n$:
+$(1 + y)^nS_t/F_{t,t+n} - (1 + y^{\mathrm{USD}})^n$ dollars, which is $(1 + y^{\mathrm{syn}})^n - (1 +
+y^{\mathrm{USD}})^n$. As a rate a year the profit is $y^{\mathrm{syn}} - y^{\mathrm{USD}}$. From eq. (3),
+$(S_t/F_{t,t+n})^{1/n} = (1 + y^{\mathrm{USD}})/(1 + y + x_{t,t+n})$, so
+
+$$
+\begin{aligned}
+&y^{\mathrm{syn}} - y^{\mathrm{USD}} \\
+&= (1 + y^{\mathrm{USD}})\Big(\frac{1 + y}{1 + y + x_{t,t+n}} - 1\Big) \\
+&= -\frac{(1 + y^{\mathrm{USD}})\,x_{t,t+n}}{1 + y + x_{t,t+n}} \\
+&\approx |x_{t,t+n}|.
+\end{aligned}
+$$
+
+At the example quotes you owe 1.00249 dollars and receive 1.00326: 0.00077 per dollar, 31.1 basis points a year,
+a little above $|x_{t,t+n}|$ because of the factor $(1 + y^{\mathrm{USD}})/(1 + y + x_{t,t+n})$. A positive basis
+runs the loop the other way: borrow the foreign currency, buy dollars spot, invest them, sell them forward.
+
+With bid and ask quotes, each leg trades at the worse side, and no arbitrage becomes two inequalities, one per
+direction (pdf p. 11). Du, Tepper & Verdelhan run the round trip with secured repo rates and bid–ask
+costs, and still find average profits of 11 to 19 basis points a year (pdf p. 21). Trading costs do not close the gap.
+
+### Why the gap opened after 2007
+
+Before the crisis, global banks borrowed and lent across currencies in the interbank market and kept parity
+(pdf p. 26). The basis was near zero. Since the crisis, new rules have made a bank's balance sheet expensive. The paper
+names two (pdf pp. 27–29).
+
+**The leverage ratio.** A bank must hold capital of at least $\mathit{LR}$ per dollar of its balance sheet, whatever
+the risk. The round trip adds a dollar loan and a dollar's worth of foreign deposits, so it needs $\mathit{LR}$ of
+capital per dollar of notional. If shareholders want a return $\mathit{ROE}$ a year on that capital, the trade must earn
+
+$$
+\begin{aligned}
+\mathit{LR} \times \mathit{ROE} &= 3\% \times 10\% \\
+&= 30\ \text{basis points}
+\end{aligned}
+$$
+
+a year (pdf p. 27). Foreign banks had no leverage ratio before the crisis; Basel III sets 3%.
+
+**Risk-weighted capital.** For a long trade, the basis can move against you before maturity, so regulators also charge
+for market risk. With the 99% value at risk $\mathrm{VaR}$ and stressed value at risk $\mathrm{SVaR}$ of the trade,
+annualised as shares of notional, and the minimum capital ratio $\mathit{CR}$, the charge per dollar is (Table 5,
+pdf p. 67)
+
+$$
+\begin{aligned}
+\mathit{RWC} &= \frac{\mathrm{VaR} + \mathrm{SVaR}}{26} \\
+&\quad \times 12.5 \times 3 \times \mathit{CR}.
+\end{aligned}
+$$
+
+Dividing by 26 turns the annual figure back into ten days, 12.5 turns a capital ratio into a risk weight, and 3 is the
+Basel multiplier. For the paper's five-year trade, 2006 inputs give 0.22% of notional and 2015 inputs give 4.89%
+(the table prints 4.88%). At 10% a year on capital, that is 48.9 basis points. A one-week trade has no value at risk
+(pdf p. 28), so for short contracts only the leverage ratio matters. A bank holds the larger charge, so
+
+$$
+\begin{aligned}
+&\text{net profit} = y^{\mathrm{syn}} - y^{\mathrm{USD}} \\
+&\quad - \max(\mathit{LR}, \mathit{RWC}) \times \mathit{ROE},
+\end{aligned}
+$$
+
+and it trades only when this is positive. A basis of −20 basis points can then persist, since it pays less than the
+30 a bank needs. The paper's prediction is just this: deviations about as large as balance-sheet costs (pdf p. 32).
+
+### Quarter ends
+
+Regulators read the leverage ratio at quarter ends. Since January 2015 European banks report it on the quarter's last
+day, not as an average of month ends; US banks use daily averages (pdf p. 28). For a European bank, a contract on its
+books that day uses balance sheet, and one that has matured does not.
+
+An FX forward settles two business days after the trade (footnote 21, pdf p. 34). It **crosses** a quarter end if it
+settles in one quarter and matures in a later one. Traded on Tuesday 21 June 2016, a one-week contract settles on 23
+June and matures on 30 June, the last day of the quarter, so it is gone by the reporting date. Traded a day later, it
+settles on 24 June and matures on 1 July: it crosses. A three-month contract always crosses. Our dates ignore holidays,
+so near one they can be a day off.
+
+So one-week and one-month bases should jump when the contract crosses, after 2007 and more after 2015. The paper tests
+this with eq. (16) (pdf p. 34):
+
+$$
+\begin{aligned}
+&\lvert x^{\mathrm{1w}}_{i,t}\rvert = a_i + b^{\mathrm{Q}}\mathit{QendW}_t \\
+&\quad + b^{\mathrm{Q}}_{07}\mathit{QendW}_t\mathit{Post07}_t \\
+&\quad + b^{\mathrm{Q}}_{15}\mathit{QendW}_t\mathit{Post15}_t \\
+&\quad + b_{07}\mathit{Post07}_t + b_{15}\mathit{Post15}_t \\
+&\quad + \varepsilon_{i,t}.
+\end{aligned}
+$$
+
+Here $\lvert x^{\mathrm{1w}}_{i,t}\rvert$ is the size of currency $i$'s one-week basis on day $t$.
+$\mathit{QendW}_t$ is 1 if the one-week contract traded on $t$ crosses a quarter end, and $\mathit{Post07}_t$ and
+$\mathit{Post15}_t$ are 1 from 1 January 2007 and 1 January 2015. $a_i$ is a currency fixed effect. So $b^{\mathrm{Q}}$
+is the quarter-end jump before 2007, $b^{\mathrm{Q}}_{07}$ the extra jump from 2007, and $b^{\mathrm{Q}}_{15}$ the
+extra from 2015. The paper writes $\alpha_i$, $\beta_1$ to $\beta_3$ and $\gamma_1$, $\gamma_2$; in this course $\alpha$
+is a pricing error and $\gamma$ risk aversion. Eq. (17) is the same at one month with $\mathit{QendM}_t$.
+
+Our seeded panel (seed 60) has seven currencies with bases far from zero after 2007 (CHF, DKK, EUR, GBP, JPY, NOK and
+SEK), on every weekday from 3 January 2000 to 15 September 2016: 4,359 days and 30,513 observations. Each currency's
+mean in each period is its Table 1 value. We planted quarter-end jumps of 15 basis points from 2007 and another 35 from
+2015 at one week, and 4.5 and 8 at one month, inside the ranges the paper reports (pdf p. 35). Our standard errors are
+clustered by date. Theirs are Newey–West with 90 lags (Table 6, pdf p. 68):
+
+| Coefficient | Ours, 1 week | Theirs, 1-week Libor | Ours, 1 month | Theirs, 1-month Libor |
+|---|---|---|---|---|
+| $b^{\mathrm{Q}}$ | −0.09 (0.17) | 1.585 (0.963) | −0.09 (0.10) | −0.523 (0.598) |
+| $b^{\mathrm{Q}}_{07}$ | 15.37 (0.36) | 9.545 (1.297) | 4.62 (0.20) | 4.748 (0.822) |
+| $b^{\mathrm{Q}}_{15}$ | 34.85 (0.83) | 37.30 (2.257) | 8.45 (0.44) | 7.561 (1.371) |
+
+Our regression finds what we planted, which checks the estimator, not the world. The evidence is theirs: in the Libor
+columns, little quarter-end effect before 2007, then a one-week jump of about 10 basis points from 2007 and another 37
+from 2015. Our standard errors are much smaller than theirs because our daily shocks are independent, while real bases are
+persistent. A three-month contract always crosses, so the gap $\lvert x^{\mathrm{3m}}_{i,t}\rvert -
+\lvert x^{\mathrm{1m}}_{i,t}\rvert$ should fall when the one-month contract crosses (eq. 18, pdf p. 36). On our panel
+it falls by 4.36 (0.28) from 2007 and another 8.12 (0.61) from 2015; the paper estimates falls of 2.390 and 9.476
+(Table 7, pdf p. 69).
+
+### Limits to arbitrage, again
+
+In [Chapter 59](/empirical-finance-lbs/chapters/59-slow-moving-capital-and-liquidity-spirals/), a trader funds positions out of capital through margins. Here regulation ties a bank's balance sheet to
+its capital. In both, arbitrage uses capital, and when capital is scarce or expensive, prices can stay away from
+parity. Hedge funds do not escape: they borrow from prime brokers, which are regulated banks (pdf p. 30). Cost
+explains why the gap can last. The paper adds demand to explain its sign: investors from low-rate currencies such as
+the yen buy dollar assets and hedge them, so banks must supply that hedge, and the basis is more negative the lower
+the foreign rate (pdf pp. 32–33).
+
+## <span class="section-tag">Playground</span> The last week of June
+
+This copy opens at one week, traded on Tuesday 21 June 2016, with a basis of −20 basis points.
+
+<CIPArbitrage client:visible initialTenor="1w" initialDate="2016-06-21" initialBasisBp={-20} />
+
+<p class="try-this"><strong>Try this:</strong> the contract matures on 30 June, before the books close, so it costs
+no balance sheet: the bank nets 20.3 basis points a year and trades. Pick Wednesday 22 June. The contract now matures
+on 1 July and crosses the quarter end, costs 30 basis points, and nets −9.7: the bank stops. Drag the basis to −30 and
+it trades again, at +0.4. That is a quarter-end spike.</p>
+
+<p class="try-this"><strong>Try this too:</strong> switch to three months. Every trade date now crosses, so the date no
+longer changes the cost.</p>
+
+## <span class="section-tag">Check yourself</span> Three questions
+
+<Quiz
+  client:visible
+  question="The three-month basis is $x_{t,t+n} = -40$ basis points. Which round trip earns about 40 basis points a year?"
+  options={["Borrow dollars, sell them spot, invest the foreign currency, buy dollars forward", "Borrow the foreign currency, buy dollars spot, invest the dollars, sell dollars forward", "Buy dollars spot and hold them for three months", "None: the trade has currency risk"]}
+  answer={0}
+  explanation="A negative basis means the synthetic dollar rate $y^{\mathrm{syn}}$ is above the direct rate $y^{\mathrm{USD}}$. So you borrow directly and lend synthetically. Every price is fixed today, so there is no currency risk."
+/>
+
+<Quiz
+  client:visible
+  question="A bank holds $\mathit{LR} = 5\%$ of capital against its balance sheet and wants $\mathit{ROE} = 12\%$ a year on it. What basis does it need before it trades a one-week round trip?"
+  options={["17 basis points", "30 basis points", "60 basis points", "120 basis points"]}
+  answer={2}
+  explanation="It needs $\mathit{LR} \times \mathit{ROE} = 5\% \times 12\% = 0.6\%$ a year, 60 basis points. A one-week trade has no value at risk, so the risk-weighted charge is zero and the leverage ratio binds."
+/>
+
+<Quiz
+  client:visible
+  question="Since 2015 the one-week basis jumps when the contract crosses a quarter end, but the three-month basis does not. Why?"
+  options={["A three-month contract is on the books at a quarter end on any trade date", "Three-month rates are not reported at quarter ends", "The leverage ratio does not apply to three-month contracts", "Three-month contracts have no value at risk"]}
+  answer={0}
+  explanation="A three-month contract always spans a quarter end, so it always costs balance sheet and its basis has no reason to change in the last week. A one-week contract costs balance sheet only when it crosses."
+/>
+
+## <span class="section-tag">Recap & next up</span> What to remember
+
+- Covered interest parity, $(1 + y^{\mathrm{USD}})^n = (1 + y)^nS_t/F_{t,t+n}$, says a dollar loan costs the same
+  directly and through the currency market.
+- The basis $x_{t,t+n}$ is the gap: in logs, the direct dollar rate minus the synthetic one. A round trip earns about
+  $|x_{t,t+n}|$ a year with no risk.
+- Since 2007 the basis has stayed away from zero because the round trip uses balance sheet: a 3% leverage ratio and
+  a 10% return on capital need 30 basis points.
+- Contracts that cross a quarter end cost more balance sheet, so their basis spikes, most of all since 2015.
+
+**Part XVI in three lines.** *Intermediary asset pricing* priced assets with intermediaries' capital: risk premia are
+nearly flat while capital is plentiful and steep once it is scarce. *Slow-moving capital and liquidity spirals*
+showed prices that overshoot and recover slowly when capital arrives slowly, and margins that turn a small loss into a
+spiral. This chapter found the same friction where it is easiest to see: a riskless arbitrage that stays open because
+balance sheets cost money.
+
+**Next up:** Part XVII turns to frontier topics, starting with *Demand systems*.
+
+### Further reading
+
+- Du, Tepper & Verdelhan (2018)
