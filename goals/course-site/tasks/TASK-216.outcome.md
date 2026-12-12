@@ -3,10 +3,11 @@
 ## Acceptance
 
 - [x] Every exported function has a test against a reference value, and `npm test` passes, including the KaTeX macro
-  check. Evidence, on the final commit (rebased onto 78fb227): `npm ci` exit 0; `npm test` exit 0, "Test Files 135 passed
-  (135)", "Tests 1814 passed (1814)", with `tests/notation.test.ts` (4 tests) green. A first run on this commit had
-  one timeout, in `tests/chapter32-numbers.test.ts` (39 s against its 30 s limit), at a load average of about 60
-  from other agents' jobs; that file passes alone and in the rerun, and this task does not touch it.
+  check. Evidence, on the final commit (main merged in at 330d461): `npm ci` exit 0; `npm test` exit 0, "Test Files 139
+  passed (139)", "Tests 1894 passed (1894)", with `tests/notation.test.ts` (4 tests) green. An earlier run, on the
+  branch rebased onto 78fb227, had one timeout in `tests/chapter32-numbers.test.ts` (39 s against its 30 s limit) at
+  a load average of about 60 from other agents' jobs; that file passed alone and in every run since, and this task
+  does not touch it.
   `src/lib/finance/assetEmbeddings.test.ts` has 31 tests and runs in about 1 second (issue #104 allows 30). The
   reference values, each stated in its test:
   - `simulateHoldings`: the same seed gives the same economy; 40 assets named "Tech 1" to "Health 10" in four
@@ -33,19 +34,22 @@
     |R²| < 0.05, and the five scores of each pinned to 1e-5.
   - `maskedHoldingBenchmark`: the top-10 share beats 10/A = 0.25, the random guess's 10/26 and the placebo; all six
     shares are pinned.
-- [x] `npm run build` passes (`astro check` reports 0 errors). Evidence: exit 0 on the final commit, "Result (373 files): 0
-  errors, 0 warnings, 1 hint". The hint is the unused `Matrix` import in `src/lib/finance/news.ts` (issue #88), which this
-  task does not touch.
+- [x] `npm run build` passes (`astro check` reports 0 errors). Evidence: exit 0 on the final commit, "Result (382 files): 0
+  errors, 0 warnings, 2 hints". The hints are an unused `Matrix` import in `src/lib/finance/news.ts` (issue #88) and
+  an unused `N` in `src/lib/finance/zeroBeta.ts` (TASK-218); this task touches neither file.
 - [x] The outcome states the estimation method and its limits, the recovery error on the noise-free economy, and the
   benchmark scores on the default seed beside the direction of Gabaix et al.'s figures (pdf pp. 26–33), without
   numbers read off a figure. Evidence: the sections "Estimation method and its limits", "Recovery error" and
   "Benchmarks beside the paper" below. The paper's side gives only directions, as its text describes them.
 - [x] `docs/STYLE_GUIDE.md` §3 Part XVII table has rows for the new symbols, and the outcome lists each with the clash
-  it avoids. Evidence: while this task ran, TASK-217 (9b38f1c) and then TASK-215 (78fb227) each added a section
-  "Part XVII: frontier topics (Chapters 61–66)" to `origin/main`, so `main` had the heading twice. After rebasing
-  onto 78fb227 I merged them into one section: one heading, the intro paragraphs of Chapters 63, 64 and 65 in order,
-  and one table with TASK-215's 13 rows, my 14 and TASK-217's 7. A sorted diff of the table rows against
-  `origin/main` shows 14 added and none removed. The section "Notation" below lists my rows.
+  it avoids. Evidence: while this task ran, TASK-217, TASK-215, TASK-218 and TASK-213 each added Part XVII rows, and
+  `main` came to hold the heading "Part XVII: frontier topics (Chapters 61–66)" twice (one section for Chapters 63,
+  65 and 66, another for Chapter 61). Merging `origin/main` (330d461), I made one section: one heading, the intro
+  paragraphs of Chapters 61, 63, 64, 65 and 66 in order, and one table with the rows in chapter order. A sorted diff of
+  all table rows against `origin/main` shows my 14 added and none removed, and no symbol cell appears twice in the
+  table. My rows also name the near-clashes with Chapter 61 ($z(n)$, $\mathcal{H}$, $\xi_{0,i}$, $\xi_i$,
+  $\Lambda^{\mathrm{ss}}_i$, $\lambda^{\mathrm{ss}}_i$, $W_i$), Chapter 63 ($\eta_t$, $b_1$, $b_2$) and Chapter 66
+  ($\delta_{\mathrm{LW}}$, $b_t$, $\beta$). The section "Notation" below lists my rows.
 - [x] `git status --short` shows only `src/lib/finance/assetEmbeddings.ts`, its test, `docs/STYLE_GUIDE.md` and this
   task's outcome file. Evidence: before the first commit it listed ` M docs/STYLE_GUIDE.md`,
   `?? src/lib/finance/assetEmbeddings.test.ts` and `?? src/lib/finance/assetEmbeddings.ts`. The outcome file came
@@ -155,10 +159,10 @@ Where the seeded economy agrees with the paper and where it does not:
 1. $i$, $a$; $I$, $A$: investor and asset indices. In Chapter 64, $i$ is an investor, not §3's asset $i$. $a$ is
    only a subscript, so it is not §3's intercept $a$, the first-pass $a_i$ or Chapter 60's fixed effect $a_i$. $I$
    is never an identity matrix there.
-2. $H_{ia}$; $h_{ia}$: dollar and log holdings. Two indices, so not the rotation $H$ of Chapters 31 and 34, not
-   Chapter 58's $H_t$, and not a bare demand-system matrix $H$ (no demand-system library is on `main` yet).
+2. $H_{ia}$; $h_{ia}$: dollar and log holdings. Two indices, so not the rotation $H$ of Chapters 31 and 34,
+   Chapter 58's $H_t$ or Chapter 61's calligraphic $\mathcal{H}$.
 3. $x_a$: asset embedding. An asset index and no date, so not §3's predictor $x_t$, Part XII's state $x_t$ or
-   Chapter 38's $x_t$. Chapter 61's characteristics are Koijen & Yogo's $x(n)$.
+   Chapter 38's $x_t$. Chapter 61 writes Koijen & Yogo's characteristics as $z(n)$.
 4. $\lambda_i$: investor embedding. Always with an investor index; §3's premia $\lambda$, $\lambda_k$ do not appear
    in Chapter 64.
 5. $\Lambda_i$; $\Lambda_S$: demand loadings, eq. (2). Not Chapter 37's $\Lambda(s_t)$, Chapter 58's or Chapter 59's
@@ -195,8 +199,8 @@ Where the seeded economy agrees with the paper and where it does not:
 1 second), `npm run build` and the exploration runs of the library on seeded data (seconds). Nothing reads CRSP,
 option or tick data, and nothing went to the cluster or the CEMFI PC.
 
-**Verified revision.** The Verify commands passed on 48a7693 (rebased onto 78fb227, TASK-215). Only this outcome
-file changed after that.
+**Verified revision.** The Verify commands passed on 9e04c27, the merge of `origin/main` (330d461). Only this
+outcome file changed after that.
 
 **Proposed follow-ups.** TASK-222 (Chapter 64) can draw `EmbeddingMap` from `simulateHoldings(1)` and
 `fitEmbeddings(…, 2)` and quote the numbers above. Its widget may want K and the noise as sliders; one default fit
