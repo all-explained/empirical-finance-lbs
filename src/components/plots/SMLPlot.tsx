@@ -9,7 +9,9 @@ import { useTweened } from './animation';
 import { capmSample, PERIODS, smlView, useCapmData, type Period, type Portfolio } from './capmSample';
 import { twoPass } from './famaMacBethSample';
 import { extent, niceTicks } from './format';
+import { capitalBetaView, INTERMEDIARY_SERIES, type IntermediaryFactor } from './intermediarySample';
 import { Label, PlotFrame } from './PlotFrame';
+import { useSeriesData } from './seriesSample';
 
 const HEIGHT = 340;
 const SIZE = ['small', 'size 2', 'size 3', 'size 4', 'big'];
@@ -26,8 +28,11 @@ const num = (v: number, digits = 2) => `${v < 0 ? '−' : ''}${Math.abs(v).toFix
  * with the CAPM line E[R^e_i] = β_i E[R^e_m], the fitted cross-sectional line and the alphas.
  * With `fitted` (Chapter 17): actual against fitted mean excess returns β̂_i'λ̂ from the
  * second-pass OLS regression without an intercept, for the CAPM or FF3.
+ * With `capitalBeta` (Chapter 58): average excess return against the beta on a published intermediary factor,
+ * quarterly 1970Q1–2012Q4, with the fitted line of intermediaryFactors.ts.
  */
-export default function SMLPlot({ initialPeriod = 'post1963', fitted = false }: { initialPeriod?: Period; fitted?: boolean }) {
+export default function SMLPlot({ initialPeriod = 'post1963', fitted = false, capitalBeta = false }: { initialPeriod?: Period; fitted?: boolean; capitalBeta?: boolean }) {
+  if (capitalBeta) return <CapitalBetaPlot />;
   return fitted ? <FittedPlot initialPeriod={initialPeriod} /> : <BetaPlot initialPeriod={initialPeriod} />;
 }
 
@@ -255,6 +260,127 @@ function FittedPlot({ initialPeriod }: { initialPeriod: Period }) {
         )
       }
       caption={`Data: ff25-size-bm-monthly and ff3-monthly (Kenneth French Data Library), ${view ? `${view.first} to ${view.last}` : PERIODS[period].label}. First pass: OLS of each portfolio's monthly excess return on ${model === 'ff3' ? 'Mkt-RF, SMB and HML' : 'Mkt-RF'}. Second pass: OLS of the 25 mean excess returns on the betas, with no intercept. Means ×12 to annualise. R² = 1 − Σα̂² / Σ(R̄ − mean R̄)², so it can be negative. It has no standard error here and is not a test.`}
+    />
+  );
+}
+
+const quarter = (date: string) => `${date.slice(0, 4)}Q${Math.floor((Number(date.slice(5, 7)) - 1) / 3) + 1}`;
+const FACTOR_LABEL: Record<IntermediaryFactor, string> = { capital: 'capital ratio factor', aem: 'leverage factor' };
+
+function CapitalBetaPlot() {
+  const [factor, setFactor] = useState<IntermediaryFactor>('capital');
+  const [withMarket, setWithMarket] = useState<'market' | 'alone'>('market');
+  const [pick, setPick] = useState<Portfolio>('ME1-BM1');
+  const { data, failed } = useSeriesData(INTERMEDIARY_SERIES);
+
+  const view = useMemo(() => (data ? capitalBetaView(data, factor, withMarket === 'market') : null), [data, factor, withMarket]);
+
+  const [bLo, bHi] = view ? extent(view.beta) : [-0.2, 0.3];
+  const pad = 0.08 * (bHi - bLo);
+  const x0 = bLo - pad;
+  const x1 = bHi + pad;
+  const line = (b: number) => (view ? view.intercept + view.slope * b : 0);
+  const [mLo, mHi] = view ? extent([...view.y, line(x0), line(x1), 0]) : [0, 0.16];
+  // useTweened can dip just below its start value on its first frame (GitHub issue 120); the axis is padded anyway.
+  const bottom = useTweened(mLo - 0.01);
+  // Headroom keeps the axis title clear of the highest dot.
+  const top = useTweened(mHi + 0.03);
+  const j = view ? view.names.indexOf(pick) : -1;
+  const sg = view ? view.names.indexOf('ME1-BM1') : -1;
+  const sv = view ? view.names.indexOf('ME1-BM5') : -1;
+  const yName = withMarket === 'market' ? 'average excess return less market part' : 'average excess return';
+  const { test } = view ?? {};
+
+  const plot = view ? (
+    <PlotFrame
+      x={[x0, x1]}
+      y={[bottom, top]}
+      height={HEIGHT}
+      xTicks={niceTicks(x0, x1, 5)}
+      yTicks={niceTicks(bottom, top, 6)}
+      formatX={(v) => num(v, 2)}
+      formatY={(v) => pct(v, 0)}
+      xLabel={<tspan style={{ fill: 'var(--c-factor)' }}>{`beta on the ${FACTOR_LABEL[factor]}`}</tspan>}
+      yLabel={<tspan style={{ fill: 'var(--c-data)' }}>{`${yName}, % a year`}</tspan>}
+      baseline={bottom < 0 && top > 0 ? 0 : undefined}
+      marginLeft={44}
+    >
+      {view.beta.map((b, i) => (
+        <Line.Segment key={`a${i}`} point1={[b, view.y[i]]} point2={[b, line(b)]} color="var(--c-error)" weight={1.5} opacity={0.6} />
+      ))}
+      <Line.Segment point1={[x0, line(x0)]} point2={[x1, line(x1)]} color="var(--c-model)" weight={2.5} />
+      {view.beta.map((b, i) => (
+        <Point key={`p${i}`} x={b} y={view.y[i]} color="var(--c-data)" opacity={0.9} svgCircleProps={{ r: 4 }} />
+      ))}
+      <Point x={view.beta[j]} y={view.y[j]} color="var(--c-data)" svgCircleProps={{ r: 9, style: { fill: 'none', stroke: 'var(--c-data)', strokeWidth: 2 } }} />
+      <Label x={view.beta[sg]} y={view.y[sg]} attach={view.beta[sg] > (x0 + x1) / 2 ? 'w' : 'e'} attachDistance={12} size={12} color="var(--text-muted)">small growth</Label>
+      <Label x={view.beta[sv]} y={view.y[sv]} attach="n" attachDistance={10} size={12} color="var(--text-muted)">small value</Label>
+    </PlotFrame>
+  ) : (
+    <p style={{ padding: '1rem', margin: 0, color: 'var(--text-muted)' }}>{failed ? 'The data did not load.' : 'Loading the data…'}</p>
+  );
+
+  return (
+    <WidgetFrame
+      title="Does the intermediary beta line up with average returns?"
+      ariaLabel={
+        view && test
+          ? `Scatter of the 25 size and book-to-market portfolios, ${quarter(view.first)} to ${quarter(view.last)}, quarterly: beta on the ${FACTOR_LABEL[factor]} from ${num(Math.min(...view.beta))} to ${num(Math.max(...view.beta))} across, ${yName} from ${pct(Math.min(...view.y))} to ${pct(Math.max(...view.y))} a year up. The fitted line has intercept ${pct(view.intercept)} and slope ${pct(view.slope)} a year per unit of beta${withMarket === 'market' ? ', with the market in both passes' : ''}. Vertical lines from each dot to it are the pricing errors. The cross-sectional R squared is ${num(test.r2)}.`
+          : 'Scatter of average excess return against the beta on an intermediary factor for 25 portfolios. The data is loading.'
+      }
+      plotHeight={HEIGHT}
+      plot={plot}
+      controls={
+        <>
+          <Segmented label="Factor" value={factor} onChange={setFactor} options={[
+            { value: 'capital', label: 'Capital ratio (HKM)' },
+            { value: 'aem', label: 'Leverage (AEM)' },
+          ]} />
+          <Segmented label="Second factor" value={withMarket} onChange={setWithMarket} options={[
+            { value: 'market', label: 'With the market' },
+            { value: 'alone', label: 'Factor alone' },
+          ]} />
+          <Select label="Ringed portfolio" value={pick} onChange={setPick} options={(view?.names ?? ['ME1-BM1']).map((name) => ({ value: name as Portfolio, label: `${name}: ${describe(name as Portfolio)}` }))} />
+        </>
+      }
+      readout={
+        view && test ? (
+          <>
+          <p style={{ margin: '0 0 0.5rem' }}>
+            <span style={{ color: 'var(--c-data)' }}>● dots: data</span> ·{' '}
+            <span style={{ color: 'var(--c-model)' }}>line: fitted</span> ·{' '}
+            <span style={{ color: 'var(--c-error)' }}>thin lines: pricing errors</span>
+          </p>
+          <dl className="readout-grid">
+            <dt><RichText>{factor === 'capital' ? 'Price of risk $\\hat\\lambda_\\eta$' : 'Price of risk $\\hat\\lambda_{\\mathit{Lev}}$'}</RichText></dt>
+            <dd style={{ color: 'var(--c-model)' }}>{pct(view.slope)} a year</dd>
+            <dt>Its t (FM)</dt>
+            <dd>{num(test.factor.tFM)}</dd>
+            <dt>Its t (Shanken)</dt>
+            <dd>{num(test.factor.tShanken)}</dd>
+            <dt><RichText>{'Intercept $\\hat\\lambda_0$'}</RichText></dt>
+            <dd style={{ color: 'var(--c-model)' }}>{pct(view.intercept)} a year</dd>
+            <dt>Cross-sectional R²</dt>
+            <dd>{num(test.r2)}</dd>
+            <dt>R², 95% interval</dt>
+            <dd>{num(test.r2Interval!.lower)} to {num(test.r2Interval!.upper)}</dd>
+            <dt>Ringed: {pick}</dt>
+            <dd>{describe(pick)}</dd>
+            <dt><RichText>{'Its beta $\\hat\\beta_i$'}</RichText></dt>
+            <dd>{num(view.beta[j])}</dd>
+            <dt><RichText>{'Its average $\\Data{\\bar R^e_i}$'}</RichText></dt>
+            <dd style={{ color: 'var(--c-data)' }}>{pct(view.meanExcess[j])} a year</dd>
+            <dt><RichText>{'Pricing error $\\Err{\\hat\\alpha_i}$'}</RichText></dt>
+            <dd style={{ color: 'var(--c-error)' }}>{pct(view.alpha[j])} a year</dd>
+            <dt>Quarters</dt>
+            <dd>{test.T}</dd>
+          </dl>
+          </>
+        ) : (
+          <p>{failed ? 'The data did not load.' : 'Loading the data…'}</p>
+        )
+      }
+      caption={`Data: ff25-size-bm-monthly and ff3-monthly (Kenneth French Data Library), compounded to quarters, and the published factors in hkm-capital-quarterly (He, Kelly & Manela's posted series; the leverage factor is Adrian, Etula & Muir's), 1970Q1–2012Q4. First pass: OLS of each portfolio's quarterly excess return on the factor${withMarket === 'market' ? ' and the market' : ''}. Second pass: Fama–MacBeth with an intercept.${withMarket === 'market' ? " The market part of each average, its market beta times the market's price of risk, is taken off so that the line is the fit." : ''} Means and prices ×4 to annualise. The R² interval resamples quarters 100 times (seed 1), as in Chapter 28.`}
     />
   );
 }
