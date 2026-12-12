@@ -20,9 +20,10 @@ const signed = (v: number, digits = 3) => `${v > 0 ? '+' : ''}${num(v, digits)}`
 const pct = (v: number) => `${(v * 100).toFixed(1)}%`;
 /** Slider steps of 0.05 and 0.02 can land a hair off; keep the values on their grid. */
 const onGrid = (v: number) => Math.round(v * 100) / 100;
-const pad = ([lo, hi]: [number, number], share = 0.08): [number, number] => {
-  const gap = (hi - lo) * share || 0.01;
-  return [lo - gap, hi + gap];
+/** Widen a range by `below` and `above` of its span; the extra room keeps the axis title clear of the data. */
+const pad = ([lo, hi]: [number, number], below = 0.08, above = below): [number, number] => {
+  const span = hi - lo || 0.01;
+  return [lo - span * below, hi + span * above];
 };
 
 /**
@@ -49,7 +50,7 @@ export default function DemandSystem({ initialView = 'demand' }: { initialView?:
   // Demand view: log shares held across, log price up, so the supply line is vertical.
   const held = curves.all.map(([q]) => q);
   curves.each.forEach((curve) => curve?.forEach(([q]) => held.push(q)));
-  const qRange = pad(extent([...held, model.supply, float]));
+  const qRange = pad(extent([...held, model.supply, float]), 0.3, 0.08);
   const pRange = pad(extent([...curves.all.map(([, p]) => p), after[asset]]));
   const demandPlot = (
     <PlotFrame
@@ -76,9 +77,9 @@ export default function DemandSystem({ initialView = 'demand' }: { initialView?:
   // Shock view: every asset's log price before and after (top), and the change in log points (bottom).
   const xs: [number, number] = [0.4, ASSETS + 0.6];
   const assetTicks = Array.from({ length: ASSETS }, (_, n) => n + 1);
-  const levelRange = pad(extent([...before, ...after]), 0.12);
+  const levelRange = pad(extent([...before, ...after]), 0.12, 0.35);
   const changes = [...change, elasticityOnly[asset], 0];
-  const changeRange = pad(extent(changes), 0.15);
+  const changeRange = pad(extent(changes), 0.15, 0.35);
   const shockPlot = (
     <>
       <PlotFrame
@@ -108,7 +109,7 @@ export default function DemandSystem({ initialView = 'demand' }: { initialView?:
   const holders = INVESTORS.map((who, i) => `${who} ${pct(model.holdings[i])}`).join(', ');
   const aria = view === 'demand'
     ? `Demand curves for ${name}: log price against log shares held, with the other prices at their clearing values. The aggregate curve (solid) sums the investors' curves (dashed and dotted) and crosses the supply line at a log price of ${num(before[asset])}. A float shock of ${signed(shock, 2)} moves the supply line, and the price to ${num(after[asset])}. Holders: ${holders}.`
-    : `Log prices of the eight assets before (hollow) and after (filled) a float shock of ${signed(shock, 2)} to ${name}, and the changes as bars. ${name} moves by ${signed(change[asset])}; its own aggregate elasticity of ${num(model.elasticity)} alone predicts ${signed(elasticityOnly[asset])}.`;
+    : `Log prices of the eight assets before (hollow) and after (filled) a float shock of ${signed(shock, 2)} to ${name}, and the changes as bars. Asset ${asset + 1} moves by ${signed(change[asset])}; its own aggregate elasticity of ${num(model.elasticity)} alone predicts ${signed(elasticityOnly[asset])}.`;
 
   return (
     <WidgetFrame
@@ -177,7 +178,7 @@ export default function DemandSystem({ initialView = 'demand' }: { initialView?:
           </dl>
         </>
       }
-      caption={`Simulated (seed ${seed}): Koijen & Yogo's characteristics-based demand for eight assets, one characteristic and three investors: the elastic trader (assets 1–5, wealth 30, $\\xi_{0,1}$ on the slider), the stock picker (assets 4–8, wealth 30, $\\xi_{0,2} = 0.5$) and the broad fund (all eight, wealth 40, $\\xi_{0,3} = 0.7$). New seed redraws latent demand; the market re-clears on every change. The shock raises the shares investors must hold (the float) by the slider's log amount; shares outstanding in market equity stay put. Curves hold the other prices at their values before the shock.`}
+      caption={`Simulated (seed ${seed}): Koijen & Yogo's characteristics-based demand for eight assets, one characteristic and three investors: the elastic trader with $\\xi_{0,1}$ on the slider (assets 1–5, wealth 30), the stock picker with $\\xi_{0,2} = 0.5$ (assets 4–8, wealth 30) and the broad fund with $\\xi_{0,3} = 0.7$ (all eight, wealth 40). New seed redraws latent demand; the market re-clears on every change. The shock raises the shares investors must hold (the float) by the slider's log amount; shares outstanding in market equity stay put. Curves hold the other prices at their values before the shock.`}
     />
   );
 }

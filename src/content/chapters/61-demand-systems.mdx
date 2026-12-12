@@ -102,7 +102,7 @@ characteristics (its Corollary 1, pdf p. 11); we take it as given. The weights m
 
 1. $w_i(0) + \sum_{m \in \mathcal{N}_i} w_i(m) = 1$.
 2. Each $w_i(m) = \delta_i(m)\,w_i(0)$, so $w_i(0)\big(1 + \sum_m\delta_i(m)\big) = 1$.
-3. Hence $w_i(0) = 1/\big(1 + \sum_m\delta_i(m)\big)$ and $w_i(n) = \delta_i(n)/\big(1 + \sum_m\delta_i(m)\big)$.
+3. Hence $w_i(0) = 1/\big(1 + \sum_m\delta_i(m)\big)$, and each $w_i(n) = \delta_i(n)\,w_i(0)$ follows.
 
 Every weight is positive or zero: no short sales.
 
@@ -143,7 +143,7 @@ $\mathcal{G}_i = \operatorname{diag}(w_i) - w_iw_i'$; our formula is its diagona
 
 For all investors together, $\Model{\mathit{sh}(n)} = \log\big(\sum_iW_iw_i(n)\big) - p(n)$. The log of a sum moves by
 the average of the log changes of its parts, weighted by each part's share. At clearing prices
-$\sum_jW_jw_j(n) = \mathit{ME}(n)$, so investor $i$'s share of asset $n$ is $W_iw_i(n)/\mathit{ME}(n)$, and
+$\sum_jW_jw_j(n) = \mathit{ME}(n)$, so the share of asset $n$ that investor $i$ holds is $W_iw_i(n)/\mathit{ME}(n)$, and
 
 $$
 \begin{aligned}
@@ -202,8 +202,8 @@ $$
 
 It is the market equity of asset $n$ if every other investor held its universe equally weighted. A stock in more, and
 larger, investors' universes has demand unrelated to latent demand, and so a higher price. In our economy, for the
-trader, only the fund may hold asset 1, so $\mathit{me}^{\mathrm{IV}}_1(1) = \log(40/9) = 1.492$;
-asset 4 is also in the picker's universe of five, so $\mathit{me}^{\mathrm{IV}}_1(4) = \log(30/6 + 40/9) = 2.245$.
+trader, only the fund may hold asset 1, so $\mathit{me}^{\mathrm{IV}}_1(1) = \log(40/9) = 1.492$ for it.
+Asset 4 is also in the picker's universe of five, so $\mathit{me}^{\mathrm{IV}}_1(4) = \log(30/6 + 40/9) = 2.245$.
 
 The moment condition becomes $\mathbb{E}[\mathit{ld}_i(n) \mid \mathit{me}^{\mathrm{IV}}_i(n), z(n)] = 1$ (eq. 20), which
 GMM with instruments solves, as in [Chapter 24](/empirical-finance-lbs/chapters/24-generalized-method-of-moments/).
@@ -219,9 +219,10 @@ $\xi_{0,i} = 1$, the paper's check of eq. (21).
 ### Price impact
 
 How far do prices move when latent demand moves? Clearing says $\Model{\mathit{sh}(p, \mathit{ld})} = \mathit{so}$. Move
-investor $i$'s log latent demand and the prices together, and the change in shares held must be zero:
+the log latent demand of investor $i$ and the prices together, and the change in shares held must be zero:
 
-1. $-\mathcal{E}\,dp + \big(\partial\Model{\mathit{sh}}/\partial\log\mathit{ld}_i'\big)\,d\log\mathit{ld}_i = 0$.
+1. A price change $dp$ changes log shares held by $-\mathcal{E}\,dp$, and a change $d\log\mathit{ld}_i$ changes them
+   by $(\partial\Model{\mathit{sh}}/\partial\log\mathit{ld}_i')\,d\log\mathit{ld}_i$; the two sum to zero.
 2. $\partial w_i(n)/\partial\log\delta_i(m) = w_i(n)(\mathbf{1}\{n = m\} - w_i(m))$, the $(n, m)$ entry of
    $\mathcal{G}_i$, so $\partial\Model{\mathit{sh}}/\partial\log\mathit{ld}_i' = W_i\mathcal{H}^{-1}\mathcal{G}_i$.
 3. Hence the **coliquidity matrix**, eq. (23) (pdf p. 25):
@@ -230,21 +231,20 @@ $$
 \frac{\partial p}{\partial\log\mathit{ld}_i'} = \mathcal{E}^{-1}W_i\mathcal{H}^{-1}\mathcal{G}_i.
 $$
 
-Entry $(n, m)$ is the response of asset $n$'s price to investor $i$'s latent demand for asset $m$. Inelastic demand,
+Entry $(n, m)$ is the response of the price of asset $n$ to the latent demand of investor $i$ for asset $m$. Inelastic demand,
 a small $\mathcal{E}$, means a large impact. Summed over investors (eq. 24) it gives the impact of a
 shift in everyone's demand. Our diagonal runs from 1.59 to 2.29: a rise of 0.1 in all investors' log latent demand for
 one asset lifts its log price by 0.16 to 0.23. Koijen & Yogo estimate 26% for a 10% shift on the median stock in 2017
-(pdf p. 26), and that for the average investment advisor a 10% demand shock on the least liquid stocks moved prices by 0.64% in 1980 but 0.22% in
-2017 (pdf p. 25). Those are their numbers, from 13F data.
+(pdf p. 26), and that for the average investment advisor a 10% demand shock on the least liquid stocks moved prices
+by 0.64% in 1980 but 0.22% in 2017 (pdf p. 25). Those are their numbers, from 13F data.
 
 A supply shock works the same way. Our widget raises the **float**, the shares investors must hold, while shares
 outstanding stay put: a holder outside the model, such as an insider after a lock-up, sells. Investors' log shares
 held must rise by $d\Model{\mathit{sh}}$, zero except at the shocked asset, so to first order
 $dp = -\mathcal{E}^{-1}d\Model{\mathit{sh}}$, and the asset's own elasticity alone predicts
-$dp(n) = -d\Model{\mathit{sh}(n)}/\mathcal{E}_{nn}$.
-For asset 1, a shock of 0.1 gives $-0.1/0.575 = -0.174$; the full answer is $-0.175$. With every $\xi_{0,i} = 0$ the
-fall is exactly 0.100, and with every $\xi_{0,i} = 0.8$ it is 0.492. A change in shares outstanding alone, such as a
-split, is different: market equity does not move, so the price per share falls one for one at any elasticity.
+$dp(n) = -d\Model{\mathit{sh}(n)}/\mathcal{E}_{nn}$. For asset 1, a shock of 0.1 gives $-0.1/0.575 = -0.174$; the
+full answer is $-0.175$. With every $\xi_{0,i} = 0.8$ the fall is 0.492. A change in shares outstanding alone, such
+as a split, is different: market equity does not move, so the price per share falls one for one at any elasticity.
 
 ### The variance decomposition
 
@@ -264,9 +264,8 @@ simulate, so they show the method, not a fact.
 
 ### What this can and cannot show
 
-The model takes characteristics and universes as exogenous, and its demand curves as stable when policy changes;
-otherwise, Koijen & Yogo note, the Lucas critique applies (pdf p. 14). Our small seeded economies show how the pieces
-fit, not how elastic real demand is.
+The model takes characteristics and universes as exogenous and demand curves as stable under policy changes, or else
+the Lucas critique applies (pdf p. 14). Our seeded economies show how the pieces fit, not how elastic real demand is.
 
 ## <span class="section-tag">Playground</span> A supply shock, asset by asset
 
@@ -279,7 +278,7 @@ bar for what the shocked asset's own elasticity alone predicts.
 Drag the trader's $\xi_{0,1}$ to 0.95: the aggregate elasticity drops to 0.219, the fall grows to 0.459, and the solver
 needs 120 steps. At −0.50 the trader is more than unit elastic, the elasticity is 1.071 and the fall only 0.093. Now
 choose asset 8, which the trader may not hold: the slider barely moves it, from 0.245 to 0.247. Press New seed a few
-times: latent demand changes the numbers, but more elastic demand always means a smaller fall.</p>
+times: latent demand changes the numbers, but on every seed we tried a more elastic trader means a smaller fall.</p>
 
 ## <span class="section-tag">Check yourself</span> Three questions
 
