@@ -59,6 +59,15 @@ const references: Record<SeriesId, readonly (readonly [string, string, number])[
   'hkm-capital-quarterly': [['1970-01-01', 'intermediary_capital_ratio', 0.0756], ['2008-04-01', 'intermediary_capital_risk_factor', -0.1274], ['1970-01-01', 'aem_leverage_factor', 0.0926]],
   // Transcribed 2026-12-12: He_Kelly_Manela_Factors_monthly.csv lines 2/B, 467/C and 588/B.
   'hkm-capital-monthly': [['1970-01-01', 'intermediary_capital_ratio', 0.0691], ['2008-10-01', 'intermediary_capital_risk_factor', -0.2066], ['2018-11-01', 'intermediary_capital_ratio', 0.07064463992284029]],
+  // Transcribed 2026-12-12: SPI_Means.xls AMEAN!C78 (spi12, serial 33025 = 1990-06); means.xlsx SPIF!D91
+  // (SPIF_6M, 1990-12) and SPIF!C94 (SPIF_ZM, 1992-06).
+  'livingston-sp500-semiannual': [['1990-06-01', 'forecast_12m', 365.1921052631579], ['1990-12-01', 'forecast_6m', 318.12], ['1992-06-01', 'nowcast', 411.96]],
+  // Transcribed 2026-12-12: 25_Portfolios_ME_BETA_5x5.csv first value-weighted block, lines 18/B, 19/K, 777/Z.
+  'ff25-size-beta-monthly': [['1963-07-01', 'SMALL-LoBETA', -0.8298], ['1963-08-01', 'ME2-BETA5', 10.0258], ['2026-10-01', 'BIG-HiBETA', -12.0496]],
+  // Transcribed 2026-12-12: ebp_csv.csv lines 2/B, 433/C and 648/D.
+  'fed-ebp-monthly': [['1973-01-01', 'gz_spread', 1.1307714053429057], ['2008-12-01', 'ebp', 3.3296859697492742], ['2026-11-01', 'est_prob', 0.1741625372468493]],
+  // Transcribed 2026-12-12: fred-unrate-monthly.csv lines 2, 626 and 948, column B.
+  'fred-unrate-monthly': [['1948-01-01', 'UNRATE', 3.4], ['2000-01-01', 'UNRATE', 4], ['2026-11-01', 'UNRATE', 4]],
 };
 
 describe('fred-treasury-monthly: null months', () => {
@@ -91,7 +100,7 @@ for (const id of Object.keys(seriesColumns) as SeriesId[]) {
       for (const key of ['title', 'source', 'url', 'citation'] as const) expect(series[key].length).toBeGreaterThan(0);
       expect(series.url).toMatch(/^https?:\/\//);
       expect(series.retrieved).toMatch(/^\d{4}-\d{2}-\d{2}$/);
-      expect(series.frequency).toBe(id.endsWith('daily') ? 'daily' : id.endsWith('annual') ? 'annual' : id.endsWith('quarterly') ? 'quarterly' : 'monthly');
+      expect(series.frequency).toBe(id.endsWith('daily') ? 'daily' : id.endsWith('semiannual') ? 'semiannual' : id.endsWith('annual') ? 'annual' : id.endsWith('quarterly') ? 'quarterly' : 'monthly');
       expect(series.columns.map(({ name }) => name)).toEqual(['date', ...seriesColumns[id]]);
       for (const column of series.columns) {
         expect(column.unit.length).toBeGreaterThan(0);
