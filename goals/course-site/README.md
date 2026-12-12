@@ -307,6 +307,20 @@ flowchart TD
   end
   subgraph M_19["M-19 · Part XVII: Frontier topics"]
     TASK_045["TASK-045 Plan: decompose M-19"]
+    TASK_212["TASK-212 Data: Livingston survey forecasts of the S&P 500, the 25 size and beta portfolios, the excess bond premium and the unemployment rate"]
+    TASK_213["TASK-213 Library: characteristics-based demand, demand elasticities, market clearing, the investment-universe instrument and price impact on a seeded economy"]
+    TASK_214["TASK-214 Library: fading-memory beliefs about dividend growth, survey-implied subjective risk premia, and the objective premia of predictive regressions"]
+    TASK_215["TASK-215 Library: overreacting long-term growth forecasts, the prices they set, the forecast-error and return regressions, and excess volatility"]
+    TASK_216["TASK-216 Library: asset embeddings from seeded portfolio holdings, cosine similarity, nearest neighbours and the valuation, comovement and masked-holding benchmarks"]
+    TASK_217["TASK-217 Library: post-sample decay of published predictors, a seeded universe of data-mined signals, and shrinkage of in-sample means"]
+    TASK_218["TASK-218 Library: the zero-beta rate, from the cross-sectional intercept to the minimum-variance zero-beta portfolio and its conditional GMM estimate"]
+    TASK_219["TASK-219 Chapter 61: Demand systems"]
+    TASK_220["TASK-220 Chapter 62: Subjective risk premia"]
+    TASK_221["TASK-221 Chapter 63: Belief overreaction and the stock market"]
+    TASK_222["TASK-222 Chapter 64: Asset embeddings"]
+    TASK_223["TASK-223 Chapter 65: Does peer review help predict returns?"]
+    TASK_224["TASK-224 Chapter 66: The zero-beta rate"]
+    TASK_225["TASK-225 Orchestrator reads Part XVII and signs it off"]
   end
   TASK_002 --> DEC_001
   TASK_001 --> TASK_003
@@ -562,6 +576,21 @@ flowchart TD
   TASK_208 --> TASK_211
   TASK_209 --> TASK_211
   TASK_210 --> TASK_211
+  TASK_212 --> TASK_214
+  TASK_212 --> TASK_218
+  TASK_213 --> TASK_219
+  TASK_214 --> TASK_220
+  TASK_215 --> TASK_221
+  TASK_216 --> TASK_222
+  TASK_217 --> TASK_223
+  TASK_218 --> TASK_224
+  TASK_219 --> TASK_225
+  TASK_220 --> TASK_225
+  TASK_221 --> TASK_225
+  TASK_222 --> TASK_225
+  TASK_223 --> TASK_225
+  TASK_224 --> TASK_225
+  TASK_210 --> TASK_225
   classDef draft stroke-dasharray: 4 3
   classDef cancelled opacity:0.45
   classDef decision fill:#f3e8ff,stroke:#7c3aed
