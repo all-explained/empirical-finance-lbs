@@ -1,0 +1,329 @@
+---
+title: "Demand systems"
+part: 17
+chapter: 61
+difficulty: 3
+prerequisites: [7, 57]
+summary: "Each investor's portfolio is a demand curve in characteristics and price; clearing the market with these curves shows that demand for stocks is inelastic, so shifts in supply and demand move prices."
+---
+
+import DemandSystem from '../../components/plots/DemandSystem';
+import Callout from '../../components/ui/Callout.astro';
+import { Quiz } from '../../components/ui/Quiz';
+
+<Callout type="note" title="What you need from Chapters 7 and 57">
+[Chapter 7](/empirical-finance-lbs/chapters/07-mean-variance-and-the-capm/) built the mean–variance portfolio and the
+CAPM, in which every investor holds the market portfolio of risky assets.
+[Chapter 57](/empirical-finance-lbs/chapters/57-agency-benchmarking-and-indexing/) showed that managers judged against
+a benchmark buy its stocks whatever they cost, and that this buying raises their prices.
+</Callout>
+
+## <span class="section-tag">Hook</span> More shares, same company
+
+A large holder must sell a tenth of a company's shares. Nothing about the company has changed. How far must the price
+fall before other investors take the shares?
+
+The usual answer, from the CAPM of Chapter 7, is "hardly at all". Every investor holds the market portfolio, and a
+stock's risk can be rebuilt from other stocks, so a tiny discount brings in buyers. Chapter 57 told a different story:
+money that must buy an index raises its prices, an effect measured at the Russell cut-off.
+
+Koijen & Yogo (2019) start from what investors actually hold. Institutions that manage more than \$100 million file
+their stock holdings each quarter on Form 13F. By the end of their sample these institutions held 68% of the US stock
+market, and from 2015 to 2017 the median institution held only 67 stocks (pdf p. 17). Nobody holds the market
+portfolio. Koijen & Yogo estimate their model on these 13F holdings and on household holdings, the shares left over.
+Both come from licensed data, which this site does not have, so this chapter's economy is seeded and every number from
+it is ours.
+
+So here is the question. **If investors hold different portfolios and must stay inside their mandates, how elastic is
+their demand for a stock, and how far does a supply shock move its price?**
+
+## <span class="section-tag">Intuition</span> A demand curve for each investor
+
+Give each investor a demand curve: the shares of a stock it wants at each price. Our economy has eight assets and
+three investors with different mandates. An **elastic trader** may hold assets 1 to 5 and sells
+quickly when a price rises. A **stock picker** may hold assets 4 to 8. A **broad fund** holds all eight and behaves
+much like an index fund: it buys more of a stock as its value grows.
+
+The widget shows the demand curves for asset 1, other prices held fixed, with the price on the vertical axis. Each
+dashed or dotted curve is one investor, and the thick curve adds them up. The price sits where it crosses the vertical
+supply line.
+
+<DemandSystem client:visible />
+
+<p class="try-this"><strong>Try this:</strong> the trader's curve is the flattest, so it does most of the absorbing.
+Drag the float shock from 0.10 to 0.20: the dashed supply line moves right and the price falls further down the thick
+curve. Now drag the trader's $\xi_{0,1}$ up to 0.95. Its curve turns steep, and the same shock lowers the log price by
+far more.</p>
+
+A steep aggregate curve means **inelastic** demand: to make investors hold more shares, the price must fall a lot.
+On the default seed, raising the shares investors must hold of asset 1 by 0.1 log points (about 10.5%) lowers its log
+price by 0.175, about 16%. If every investor kept a fixed amount of money in each stock, the fall would be 0.100, one
+for one. The broad fund makes the fall bigger. Its weight in a stock grows with the stock's market value, so when the
+price falls it wants a smaller weight and buys few extra shares.
+
+<Callout type="key">Investors differ in what they may hold and in how hard they react to price. Their demand curves add
+up to a steep aggregate curve, so a shift in supply or demand moves the price a lot.</Callout>
+
+## <span class="section-tag">Formalisation</span> Demand, elasticities, clearing and estimation
+
+### Why the CAPM's market portfolio breaks
+
+Market clearing says the money investors put in each stock equals its market value. If every investor had the same
+demand, clearing would make everyone hold the market portfolio, as in the CAPM (Koijen & Yogo, pdf p. 14). Two facts
+break this. Investors differ in beliefs and tastes, and a **mandate** (a fund's rule on which stocks it may buy)
+limits each investor to an **investment universe**: a technology fund cannot buy a bank. So we model each investor's
+demand separately and let market clearing set prices.
+
+### Characteristics-based demand
+
+Investor $i$ has wealth $W_i$ (Koijen & Yogo write $A_i$; $A$ is a VAR matrix in this course). It may hold the assets
+$n$ of its universe $\mathcal{N}_i$, and puts the rest in an **outside asset** $n = 0$: everything other than these
+stocks, such as cash or bonds. Write $\mathit{ME}(n)$ for the market equity of asset $n$ and $\mathit{me}(n)$ for its
+log. With $\mathit{so}(n)$ the log shares outstanding and $p(n)$ the log price per share,
+$\mathit{me}(n) = p(n) + \mathit{so}(n)$. Let $z(n)$ be a vector of observed characteristics, with a constant 1
+first. Koijen & Yogo's eq. (10) (pdf p. 11) is, for $n \in \mathcal{N}_i$,
+
+$$
+\begin{aligned}
+\frac{w_i(n)}{w_i(0)} &= \delta_i(n), \\
+\delta_i(n) &= \exp\big(\xi_{0,i}\,\mathit{me}(n) + \xi_i'z(n)\big) \\
+&\qquad \times \mathit{ld}_i(n),
+\end{aligned}
+$$
+
+and $w_i(n) = 0$ outside $\mathcal{N}_i$. The paper writes $\beta_{0,i}$ for the coefficient on $\mathit{me}(n)$,
+$\beta_{k,i}$ for the others (with the intercept last), $x(n)$ for the characteristics and $\epsilon_i(n)$ for
+latent demand. In this course $\beta$ is an exposure, $x_t$ a predictor and $\varepsilon$ a residual, so we write
+$\xi_{0,i}$, $\xi_i$, $z(n)$ and $\mathit{ld}_i(n)$. **Latent demand** $\mathit{ld}_i(n) \ge 0$ is the investor's
+taste for what the econometrician does not see. It has mean one, and zero means a zero holding.
+
+The paper derives this form from a mean–variance portfolio when expected returns and factor loadings depend on
+characteristics (its Corollary 1, pdf p. 11); we take it as given. The weights must sum to one:
+
+1. $w_i(0) + \sum_{m \in \mathcal{N}_i} w_i(m) = 1$.
+2. Each $w_i(m) = \delta_i(m)\,w_i(0)$, so $w_i(0)\big(1 + \sum_m\delta_i(m)\big) = 1$.
+3. Hence $w_i(0) = 1/\big(1 + \sum_m\delta_i(m)\big)$ and $w_i(n) = \delta_i(n)/\big(1 + \sum_m\delta_i(m)\big)$.
+
+Every weight is positive or zero: no short sales.
+
+### The index fund
+
+Set $\xi_{0,i} = 1$, every slope on $z(n)$ to zero and $\mathit{ld}_i(n) = 1$, so $\xi_i'z(n)$ is the intercept alone,
+the same for every asset. Then $\delta_i(n) = e^{\xi_i'z(n)}e^{\mathit{me}(n)} = e^{\xi_i'z(n)}\,\mathit{ME}(n)$, and
+step 3 gives
+
+$$
+w_i(n) = \frac{\mathit{ME}(n)}{e^{-\xi_i'z(n)} + \sum_{m \in \mathcal{N}_i}\mathit{ME}(m)},
+$$
+
+the paper's eq. (13) (pdf p. 12). Weights are proportional to market equity: an **index fund** of its universe, with
+the intercept setting how much sits in cash. A CAPM investor is this fund over every asset. A coefficient
+$\xi_{0,i} < 1$ tilts away from large stocks.
+
+### Elasticities
+
+Write $\mathit{sh}_i(n) = \log(W_iw_i(n)) - p(n)$ for the log shares investor $i$ holds. Its own-price
+**elasticity** is $-\partial\mathit{sh}_i(n)/\partial p(n)$, with other prices fixed. Since
+$\log w_i(n) = \log\delta_i(n) - \log(1 + \sum_m\delta_i(m))$:
+
+1. $\mathit{me}(n)$ moves one for one with $p(n)$, so $\partial\log\delta_i(n)/\partial p(n) = \xi_{0,i}$.
+2. $\partial\log(1 + \sum_m\delta_i(m))/\partial p(n) = \xi_{0,i}\,\delta_i(n)/(1 + \sum_m\delta_i(m)) = \xi_{0,i}w_i(n)$.
+3. So $\partial\log w_i(n)/\partial p(n) = \xi_{0,i}(1 - w_i(n))$, and
+
+$$
+-\frac{\partial\,\mathit{sh}_i(n)}{\partial p(n)} = 1 - \xi_{0,i}\big(1 - w_i(n)\big).
+$$
+
+With $\xi_{0,i} = 0$ the investor keeps a fixed share of wealth in the stock, and its shares fall one for one with
+the price: elasticity 1. A lower $\xi_{0,i}$ means more elastic demand. An index fund, $\xi_{0,i} = 1$, has
+elasticity $w_i(n)$, close to zero: a lower price lowers the stock's weight in the index, so the fund buys almost no
+extra shares. The paper writes the whole matrix (eq. 14, pdf p. 13) as
+$\mathcal{E}_i = I - \xi_{0,i}\operatorname{diag}(w_i)^{-1}\mathcal{G}_i$, with
+$\mathcal{G}_i = \operatorname{diag}(w_i) - w_iw_i'$; our formula is its diagonal.
+
+For all investors together, $\Model{\mathit{sh}(n)} = \log\big(\sum_iW_iw_i(n)\big) - p(n)$. The log of a sum moves by
+the average of the log changes of its parts, weighted by each part's share. At clearing prices
+$\sum_jW_jw_j(n) = \mathit{ME}(n)$, so investor $i$'s share of asset $n$ is $W_iw_i(n)/\mathit{ME}(n)$, and
+
+$$
+\begin{aligned}
+\mathcal{E}_{nn} &= -\frac{\partial\,\Model{\mathit{sh}(n)}}{\partial p(n)} \\
+&= \sum_i\frac{W_iw_i(n)}{\mathit{ME}(n)} \\
+&\qquad\times\big(1 - \xi_{0,i}(1 - w_i(n))\big).
+\end{aligned}
+$$
+
+The aggregate elasticity is the holdings-weighted average of the individual ones, the diagonal of the paper's eq. (15),
+$\mathcal{E} = I - \sum_i\xi_{0,i}W_i\mathcal{H}^{-1}\mathcal{G}_i$ with $\mathcal{H} = \sum_iW_i\operatorname{diag}(w_i)$.
+Since $w_i(n) < 1$, **Assumption 2**, $\xi_{0,i} < 1$ for every investor, makes every term positive: demand slopes down.
+
+On our default seed, asset 1 is held 62.5% by the trader, with elasticity 0.724, and 37.5% by the fund, with 0.325;
+the aggregate elasticity is 0.575. The eight assets range from 0.428 to 0.599. Demand is inelastic: a price cut of 1%
+raises the shares investors want by about half a percent.
+
+### Market clearing
+
+Market clearing, eq. (16), is $\mathit{ME}(n) = \sum_iW_iw_i(n)$ for every asset. Each $w_i$ depends on every price
+through $\mathit{me}$, so in logs it is a fixed point (eq. 17, pdf p. 14):
+
+$$
+\begin{aligned}
+p &= \mathcal{F}(p), \\
+\mathcal{F}(p) &= \log\Big(\sum_iW_iw_i(p)\Big) - \mathit{so}.
+\end{aligned}
+$$
+
+**Proposition 2** (pdf p. 14), stated, not proved: under Assumption 2, $\mathcal{F}$ has a unique fixed point in a
+convex compact set, and a unique one in $\mathbb{R}^N$ if every asset has an investor with
+$\xi_{0,i} \in (-1, 1)$. With one asset you can see why: $\mathcal{F}(p) - p$ is the log shares demanded minus the log
+shares outstanding, and its slope in $p$ is $-\mathcal{E}_{nn} < 0$, so it crosses zero at most once.
+
+To find the fixed point, Newton's method steps $p \leftarrow p + \mathcal{E}^{-1}(\mathcal{F}(p) - p)$, because
+$I - \partial\mathcal{F}/\partial p' = \mathcal{E}$. Koijen & Yogo keep only the diagonal of the derivative, and report
+fewer than 100 steps (Appendix C, pdf pp. 56–57). Our economy clears in 53 steps of that rule.
+
+### Estimation: prices and latent demand move together
+
+Eq. (10) is a regression of $\delta_i(n)$ on
+$\mathit{me}(n)$ and $z(n)$ across the investor's stocks, with $\mathit{ld}_i(n)$ as the error. Nonlinear least squares
+assumes $\mathbb{E}[\mathit{ld}_i(n) \mid \mathit{me}(n), z(n)] = 1$ (eq. 18). That fails when investors share tastes:
+if many like a stock, its price, and so $\mathit{me}(n)$, rises with their latent demand. Prices and latent demand are
+**jointly endogenous**.
+
+Koijen & Yogo's instrument (eq. 19, pdf p. 19) uses other investors' universes and wealth, which mandates fix in
+advance:
+
+$$
+\begin{aligned}
+\mathit{me}^{\mathrm{IV}}_i(n) &= \log\Big(\sum_{j \ne i}W_j \\
+&\qquad\times\frac{\mathbf{1}\{n \in \mathcal{N}_j\}}{1 + \lvert\mathcal{N}_j\rvert}\Big).
+\end{aligned}
+$$
+
+It is the market equity of asset $n$ if every other investor held its universe equally weighted. A stock in more, and
+larger, investors' universes has demand unrelated to latent demand, and so a higher price. In our economy, for the
+trader, only the fund may hold asset 1, so $\mathit{me}^{\mathrm{IV}}_1(1) = \log(40/9) = 1.492$;
+asset 4 is also in the picker's universe of five, so $\mathit{me}^{\mathrm{IV}}_1(4) = \log(30/6 + 40/9) = 2.245$.
+
+The moment condition becomes $\mathbb{E}[\mathit{ld}_i(n) \mid \mathit{me}^{\mathrm{IV}}_i(n), z(n)] = 1$ (eq. 20), which
+GMM with instruments solves, as in [Chapter 24](/empirical-finance-lbs/chapters/24-generalized-method-of-moments/).
+The paper checks the instrument's strength with a first-stage $t$-statistic against Stock and Yogo's 5% critical value
+of 4.05 (pdf p. 22).
+
+We test both estimators on a seeded economy of 1,500 assets (seed 61) in which half the variance of log latent demand
+is common to all active investors. One broad investor has a planted $\xi_{0,i} = 0.686$. Nonlinear least squares
+returns 1.001 (standard error 0.045): it reads the price lift from shared tastes as a love of large stocks, and finds an index fund.
+GMM returns 0.701 (0.007), with a first-stage $t$ of 35.71. On a fund holding exact market weights, both return
+$\xi_{0,i} = 1$, the paper's check of eq. (21).
+
+### Price impact
+
+How far do prices move when latent demand moves? Clearing says $\Model{\mathit{sh}(p, \mathit{ld})} = \mathit{so}$. Move
+investor $i$'s log latent demand and the prices together, and the change in shares held must be zero:
+
+1. $-\mathcal{E}\,dp + \big(\partial\Model{\mathit{sh}}/\partial\log\mathit{ld}_i'\big)\,d\log\mathit{ld}_i = 0$.
+2. $\partial w_i(n)/\partial\log\delta_i(m) = w_i(n)(\mathbf{1}\{n = m\} - w_i(m))$, the $(n, m)$ entry of
+   $\mathcal{G}_i$, so $\partial\Model{\mathit{sh}}/\partial\log\mathit{ld}_i' = W_i\mathcal{H}^{-1}\mathcal{G}_i$.
+3. Hence the **coliquidity matrix**, eq. (23) (pdf p. 25):
+
+$$
+\frac{\partial p}{\partial\log\mathit{ld}_i'} = \mathcal{E}^{-1}W_i\mathcal{H}^{-1}\mathcal{G}_i.
+$$
+
+Entry $(n, m)$ is the response of asset $n$'s price to investor $i$'s latent demand for asset $m$. Inelastic demand,
+a small $\mathcal{E}$, means a large impact. Summed over investors (eq. 24) it gives the impact of a
+shift in everyone's demand. Our diagonal runs from 1.59 to 2.29: a rise of 0.1 in all investors' log latent demand for
+one asset lifts its log price by 0.16 to 0.23. Koijen & Yogo estimate 26% for a 10% shift on the median stock in 2017
+(pdf p. 26), and that for the average investment advisor a 10% demand shock on the least liquid stocks moved prices by 0.64% in 1980 but 0.22% in
+2017 (pdf p. 25). Those are their numbers, from 13F data.
+
+A supply shock works the same way. Our widget raises the **float**, the shares investors must hold, while shares
+outstanding stay put: a holder outside the model, such as an insider after a lock-up, sells. Investors' log shares
+held must rise by $d\Model{\mathit{sh}}$, zero except at the shocked asset, so to first order
+$dp = -\mathcal{E}^{-1}d\Model{\mathit{sh}}$, and the asset's own elasticity alone predicts
+$dp(n) = -d\Model{\mathit{sh}(n)}/\mathcal{E}_{nn}$.
+For asset 1, a shock of 0.1 gives $-0.1/0.575 = -0.174$; the full answer is $-0.175$. With every $\xi_{0,i} = 0$ the
+fall is exactly 0.100, and with every $\xi_{0,i} = 0.8$ it is 0.492. A change in shares outstanding alone, such as a
+split, is different: market equity does not move, so the price per share falls one for one at any elasticity.
+
+### The variance decomposition
+
+Clearing makes prices a function of supply, characteristics, wealth, coefficients and latent demand,
+$p = \mathcal{P}(\mathit{so}, z, W, \xi, \mathit{ld})$ (eq. 22). Between two dates, switch these to their new values
+one at a time and re-clear after each switch. Each step's price change is $\Delta p(\mathit{so})$, $\Delta p(z)$,
+$\Delta p(W)$, $\Delta p(\xi)$ and $\Delta p(\mathit{ld})$, and they add up to the change in log price. Each one's share of
+the cross-sectional variance of returns $r$ is $\operatorname{Cov}(\Delta p(\cdot), r)/\operatorname{Var}(r)$, and the
+shares add to one (eq. 25, pdf pp. 26–27).
+
+On a seeded two-date panel (seed 61, 40 assets, no dividends), the shares are 0.4% for supply, 4.4% for characteristics,
+2.6% for wealth, 5.7% for coefficients and 86.9% for latent demand. Koijen & Yogo's Table 3 (pdf p. 40), on annual
+returns from 1981 to 2017, finds 2.1% for shares outstanding, 9.7% for characteristics, 0.4% for the dividend yield,
+2.3% for assets under management, 4.7% for coefficients, and 23.3% plus 57.5% for latent demand (stocks entering or
+leaving portfolios, and weights within them). Those are theirs. Our shares follow from the changes we chose to
+simulate, so they show the method, not a fact.
+
+### What this can and cannot show
+
+The model takes characteristics and universes as exogenous, and its demand curves as stable when policy changes;
+otherwise, Koijen & Yogo note, the Lucas critique applies (pdf p. 14). Our small seeded economies show how the pieces
+fit, not how elastic real demand is.
+
+## <span class="section-tag">Playground</span> A supply shock, asset by asset
+
+This copy opens on the shock: log prices before (hollow) and after (filled) on top, the changes below, and a dashed
+bar for what the shocked asset's own elasticity alone predicts.
+
+<DemandSystem client:visible initialView="shock" />
+
+<p class="try-this"><strong>Try this:</strong> with the defaults, asset 1 falls by 0.175 and the others barely move.
+Drag the trader's $\xi_{0,1}$ to 0.95: the aggregate elasticity drops to 0.219, the fall grows to 0.459, and the solver
+needs 120 steps. At −0.50 the trader is more than unit elastic, the elasticity is 1.071 and the fall only 0.093. Now
+choose asset 8, which the trader may not hold: the slider barely moves it, from 0.245 to 0.247. Press New seed a few
+times: latent demand changes the numbers, but more elastic demand always means a smaller fall.</p>
+
+## <span class="section-tag">Check yourself</span> Three questions
+
+<Quiz
+  client:visible
+  question="An investor has $\xi_{0,i} = 1$, no slopes on other characteristics and $\mathit{ld}_i(n) = 1$. What does it hold?"
+  options={["Equal weights in every stock of its universe", "Weights proportional to market equity $\\mathit{ME}(n)$: an index fund", "Only the outside asset", "Only the stock with the highest $\\mathit{ld}_i(n)$"]}
+  answer={1}
+  explanation="Then $\delta_i(n) = e^{\xi_i'z(n)}\mathit{ME}(n)$ with the same intercept for every asset, so the weights are proportional to market equity, eq. (13)."
+/>
+
+<Quiz
+  client:visible
+  question="Every investor lowers its $\xi_{0,i}$ from 0.7 to 0.2. What happens to the price change after the same supply shock?"
+  options={["It grows", "It shrinks: demand is more elastic", "It is unchanged", "Its sign flips"]}
+  answer={1}
+  explanation="Each individual elasticity $1 - \xi_{0,i}(1 - w_i(n))$ rises, so the aggregate elasticity $\mathcal{E}_{nn}$ rises, and the price change, about $-\Delta/\mathcal{E}_{nn}$, shrinks."
+/>
+
+<Quiz
+  client:visible
+  question="Why is nonlinear least squares under $\mathbb{E}[\mathit{ld}_i(n) \mid \mathit{me}(n), z(n)] = 1$ biased?"
+  options={["Latent demand can be zero", "When investors share tastes, latent demand raises prices and so $\\mathit{me}(n)$", "The model has too many characteristics", "Market equity is measured with error"]}
+  answer={1}
+  explanation="Shared latent demand lifts the price, so $\mathit{me}(n)$ and $\mathit{ld}_i(n)$ move together. The instrument $\mathit{me}^{\mathrm{IV}}_i(n)$ uses only other investors' universes and wealth."
+/>
+
+## <span class="section-tag">Recap & next up</span> What to remember
+
+- Investors face mandates and differ in tastes, so they do not hold the market. Characteristics-based demand gives each
+  one weights $w_i(n)/w_i(0) = \exp(\xi_{0,i}\mathit{me}(n) + \xi_i'z(n))\,\mathit{ld}_i(n)$; $\xi_{0,i} = 1$ is an
+  index fund.
+- Individual elasticity is $1 - \xi_{0,i}(1 - w_i(n))$, and the aggregate one is its holdings-weighted average.
+  With $\xi_{0,i} < 1$ demand slopes down, and market clearing has one solution (Proposition 2).
+- Prices and latent demand are jointly endogenous; the instrument built from other investors' universes fixes the bias
+  that leads least squares to an index fund.
+- Inelastic demand means large price impact: in our economy 10.5% more float lowers a price by about 16%.
+- Koijen & Yogo find that latent demand explains most of the cross-sectional variance of returns.
+
+[Chapter 60](/empirical-finance-lbs/chapters/60-cip-violations-and-capital-regulation/) closed Part XVI with an
+arbitrage kept open by costly balance sheets; this chapter opened Part XVII with who holds what.
+
+**Next up:** Chapter 62, *Subjective risk premia*, asks what investors expect stocks to return, and why.
+
+### Further reading
+
+- Koijen & Yogo (2019)
