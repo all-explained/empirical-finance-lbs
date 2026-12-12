@@ -243,10 +243,12 @@ describe('subjectiveSlopes (Table 4, Panel C, pdf p. 21)', () => {
     expect(subjective['N-IP'].single.nobs).toBe(106);
   });
 
-  it('pins the EXPD slope (Table 4: −0.37) and the contrarian past-return slope with D/P (Table 4: −2.70)', () => {
+  it('pins the EXPD slope (Table 4: −0.37) and the contrarian past-return slope with D/P (Table 4: −2.78)', () => {
     expect(subjective.EXPD.single.slope).toBeCloseTo(-0.000763, 6);
     expect(subjective['D/P'].controlled.pastSlope).toBeCloseTo(-0.034025, 6);
-    for (const name of predictorNames) expect(subjective[name].controlled.pastSlope).toBeLessThan(0);
+    for (const name of predictorNames) {
+      expect(Math.sign(subjective[name].controlled.pastSlope)).toBe(Math.sign(nagelXu2023.livingstonPastSlopes[name]));
+    }
   });
 });
 

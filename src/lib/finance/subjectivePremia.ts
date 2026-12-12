@@ -687,11 +687,14 @@ export const nagelXu2023 = {
     TERM: { slope: 0.0413, biasAdjusted: 0.0440 },
     DEFAULT: { slope: 0.0332, biasAdjusted: 0.0284 },
   },
-  /** Table 4, Panel C, single-predictor slopes on the Livingston premium, and the past-return slope with D/P (pdf p. 21). */
+  /** Table 4, Panel C, slopes on the Livingston premium (pdf p. 21): each predictor alone, and the past one-year
+   * excess return beside each predictor. */
   livingstonSlopes: {
     CAY: -0.0170, 'D/P': 0.0101, EXPD: -0.0037, NTIS: -0.0105, 'N-IP': 0.0562, TERM: 0.0106, DEFAULT: 0.0418,
   },
-  livingstonPastSlope: -0.0270,
+  livingstonPastSlopes: {
+    CAY: -0.0270, 'D/P': -0.0278, EXPD: -0.0294, NTIS: -0.0283, 'N-IP': -0.0228, TERM: -0.0287, DEFAULT: -0.0179,
+  },
   /** Signed cyclicality ratio for the stock market, the paper's surveys combined: M₁ of the baseline and M₁* of the
    * shrunk forecasts with equal and exponential weights, Figure 8 (pdf pp. 46–47). */
   signedCyclicality: { baseline: 0.16, shrinkEqual: 0.46, shrinkExponential: 0.25 },
