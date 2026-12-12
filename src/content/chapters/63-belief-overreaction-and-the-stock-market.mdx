@@ -1,0 +1,400 @@
+---
+title: "Belief overreaction and the stock market"
+part: 17
+chapter: 63
+difficulty: 3
+prerequisites: [10, 54]
+summary: "With the required return held constant, long-term growth forecasts that overreact to news make prices swing more than dividends justify and make high prices predict low returns, and the forecasts' own errors reveal the overreaction."
+---
+
+import OverreactionSim from '../../components/plots/OverreactionSim';
+import Callout from '../../components/ui/Callout.astro';
+import { Quiz } from '../../components/ui/Quiz';
+
+<Callout type="note" title="What you need from Chapters 10 and 54">
+[Chapter 10](/empirical-finance-lbs/chapters/10-campbell-shiller-decomposition/) solves the return identity forward:
+the log price–dividend ratio is a constant plus discounted future dividend growth minus discounted future returns.
+[Chapter 54](/empirical-finance-lbs/chapters/54-experience-expectations-and-overreaction/) regresses forecast errors on
+forecast revisions, where a negative slope means over-reaction, and its diagnostic forecaster moves
+$1 + \theta_{\text{DE}}$ times as far as a rational one.
+</Callout>
+
+## <span class="section-tag">Hook</span> A price that moves twelve times too much
+
+Suppose that in 1881 you knew every dividend the S&P composite index would pay up to 2020. Discount those dividends
+at one fixed rate, and you get what the index was worth each year with perfect foresight: the **ex-post rational
+price**, $\Model{p^*_t}$. The widget sets it (dashed) against the log of the actual index (solid).
+
+<OverreactionSim client:visible initialView="data" />
+
+<p class="try-this"><strong>Try this:</strong> press Play and watch the lines grow; the dashed one is almost
+straight. Drag the year to 1999: the log price is 7.26 and the rational price 6.36, so the index stood about 2.5
+times its rational value. In 1941 it stood at 0.41 times.</p>
+
+On `shiller-monthly`, from 1881 to 2020, the log price changes by 18.00% a year (one standard deviation of the
+one-year change). The rational price changes by 1.51%, about 12 times less. From 1982 to 2020, 39 years, the two
+numbers are 15.71% and 0.28%. On that window Bordalo et al. (2024, Table 1, pdf p. 10) report 14.8% and 0.7% with
+their own series; those numbers are theirs. They trace the puzzle to Shiller (1981) and LeRoy & Porter (1981)
+(pdf p. 3).
+
+So here is the question. **If a stock is worth its future dividends, why does its price swing about twelve times as
+much as the value of the dividends that were actually paid, and why does a high price predict low returns?**
+
+## <span class="section-tag">Intuition</span> Good news, and too much of it
+
+The usual answer is that the required return moves: investors accept low returns in good times, so prices are high,
+and the price–dividend ratio predicts returns, as in
+[Chapter 9](/empirical-finance-lbs/chapters/09-time-varying-expected-returns/). Bordalo et al. take the other road.
+Keep the required return fixed, and let beliefs about dividend growth **over-react** to news.
+
+The widget simulates 200 years and shows the 50 around the marked year. The thin line is dividend growth. It is
+persistent, so a good year is real news about the next few. The dashed line is the rational forecast of mean growth
+over the next five years, $\mathit{LTG}_t$ (long-term growth). The solid line is the same forecast made by investors
+who move it further than the news justifies, and whose extra optimism fades only slowly. The bottom panel shows the
+log price minus the log dividend under each belief.
+
+<OverreactionSim client:visible />
+
+<p class="try-this"><strong>Try this:</strong> drag the year to 12. Good years have lifted the rational forecast to
+10.66% a year, but the over-reacting one is at 12.86%. The log price–dividend ratio is 4.44 under the distorted
+belief and 4.22 under the rational one. Over the next five years growth falls short of the distorted forecast by 1.30
+points a year. Now drag $\theta_{\text{DE}}$ to 0: the solid lines lie on the dashed ones.</p>
+
+When the good news came, the price rose more than the news justified: on the default path it changes 1.84 times as
+much as the rational price. Then the forecast disappointed and the price came back, so returns after the boom were
+low, with the required return fixed. And a revision up predicts a negative forecast error, the test of Chapter 54.
+
+<Callout type="key">Growth forecasts that over-react make the price over-react, even with a constant required return;
+when they disappoint, returns are low. One distortion gives excess volatility, return predictability and predictable
+forecast errors.</Callout>
+
+## <span class="section-tag">Formalisation</span> Prices from beliefs, a model of beliefs, and two regressions
+
+A period is a year; growth and returns are decimals a year, and prices and dividends are logs. The paper writes the
+Campbell–Shiller constants $\alpha$ and $k$ and dividend growth $g$. We keep Chapter 10's $\rho$ and $\kappa$, and
+write $\Delta d_{t+1} - \mu_d$ for the paper's $g_{t+1}$, growth measured from its mean $\mu_d$.
+
+### The price under subjective beliefs
+
+Chapter 10 solved the return identity forward. With no bubble, for the realised future,
+
+$$
+\begin{aligned}
+\Signal{pd_t} &= \frac{\kappa}{1-\rho} \\
+&\quad + \sum_{j \ge 1}\rho^{j-1}\big(\Delta d_{t+j} - \Ret{r_{t+j}}\big).
+\end{aligned}
+$$
+
+It is accounting, so investors apply it to their own beliefs. Write $\tilde{\mathbb{E}}_t$ for the market's
+subjective expectation, which may be wrong; $\mathbb{E}_t$ stays the rational one. Take $\tilde{\mathbb{E}}_t$ of both
+sides:
+
+1. $\Signal{pd_t}$ is known at $t$, so $\tilde{\mathbb{E}}_t[\Signal{pd_t}] = \Signal{pd_t}$.
+2. The required return is a constant $\bar r$ (the paper writes $r$), so
+   $\tilde{\mathbb{E}}_t[\Ret{r_{t+j}}] = \bar r$ in every year.
+3. The return terms sum to $\bar r(1 + \rho + \rho^2 + \dots) = \bar r/(1-\rho)$.
+
+Write $\tilde p_t$ for the log price these beliefs set and shift the index, $s = j - 1$:
+
+$$
+\begin{aligned}
+\tilde p_t - d_t &= \frac{\kappa - \bar r}{1-\rho} \\
+&\quad + \sum_{s \ge 0}\rho^s\,\tilde{\mathbb{E}}_t[\Delta d_{t+1+s}].
+\end{aligned}
+$$
+
+This is the paper's eq. (3) (pdf p. 8), with $\rho = 0.9774$ and $\bar r = 8.48\%$. The first term never moves, so
+the price–dividend ratio changes for one reason only: beliefs about future dividend growth changed.
+
+### Shiller's benchmark
+
+Put the growth that actually happened in place of the expected growth: $\Model{p^*_t} - d_t$ is the same constant plus
+$\sum_{s \ge 0}\rho^s\Delta d_{t+1+s}$. Under rational beliefs $\tilde p_t - d_t = \mathbb{E}_t[\Model{p^*_t} - d_t]$, so
+$\Model{p^*_t} - \tilde p_t = \Err{e_t}$ is a forecast error that nothing known at $t$ predicts. It is uncorrelated with
+$\tilde p_t - d_t$, and the variance of a sum of uncorrelated parts is the sum of their variances:
+
+$$
+\begin{aligned}
+\operatorname{Var}(\Model{p^*_t} - d_t) &= \operatorname{Var}(\tilde p_t - d_t) \\
+&\quad + \operatorname{Var}(\Err{e_t}).
+\end{aligned}
+$$
+
+A rational price–dividend ratio can vary less than $\Model{p^*_t} - d_t$, never more. To build $\Model{p^*_t}$ we follow
+the paper's footnote 8 (pdf p. 9): a Gordon price in 2020, $\Model{p^*_T} - d_T = -\log(\bar r - 0.0581)$, which
+assumes 5.81% growth after 2020, then the identity run backwards with every return at $\bar r = 8.48\%$:
+
+$$
+\begin{aligned}
+\Model{p^*_t} - d_t &= \kappa - \bar r + \Delta d_{t+1} \\
+&\quad + \rho\,(\Model{p^*_{t+1}} - d_{t+1}).
+\end{aligned}
+$$
+
+We use the December price and the year's dividends, and $\rho = 0.9636$ from the sample mean log price–dividend
+ratio, 3.277. The terminal price is a guess that pins $\Model{p^*_t}$ just before 2020, so read 1999 with care; and
+the hook, like the paper's Table 1, compares one-year changes, not levels.
+
+### A model of beliefs
+
+Bordalo et al.'s model has three parts (pdf pp. 16–17). First, dividend growth is persistent:
+
+$$
+\begin{aligned}
+\Delta d_{t+1} - \mu_d &= \phi_d(\Delta d_t - \mu_d) \\
+&\quad + v_{t+1}, \\
+v_{t+1} &= \tau_{t+1} + \eta_t.
+\end{aligned}
+$$
+
+The paper writes $\mu$ for the persistence; $\mu$ is a mean in this course, so we write $\phi_d$. Tangible news
+$\tau_{t+1}$, such as an earnings surprise, arrives at $t+1$. Intangible news $\eta_t$, such as a new technology, is
+learned at $t$ and pays off at $t+1$.
+
+Second, the rational forecast. At $t$ you know $\Delta d_t$ and $\eta_t$, and $\tau_{t+1}$ has mean zero, so
+$\mathbb{E}_t[\Delta d_{t+1}] - \mu_d = \phi_d(\Delta d_t - \mu_d) + \eta_t$. Later shocks are unknown, so each further
+year multiplies by $\phi_d$:
+
+$$
+\begin{aligned}
+\mathbb{E}_t[\Delta d_{t+s}] - \mu_d &= \phi_d^{s-1}\big(\mathbb{E}_t[\Delta d_{t+1}] \\
+&\qquad - \mu_d\big), \\
+s &\ge 1.
+\end{aligned}
+$$
+
+Third, beliefs are rational plus a distortion $\epsilon_t$ that fades with the horizon at the rate of fundamentals
+(eq. 7):
+
+$$
+\begin{aligned}
+\tilde{\mathbb{E}}_t[\Delta d_{t+s}] &= \mathbb{E}_t[\Delta d_{t+s}] + \phi_d^{s-1}\epsilon_t, \\
+\epsilon_t &= \phi_\epsilon\,\epsilon_{t-1} + u_t, \\
+u_t &= \theta_{\text{DE}}\,(\phi_d\tau_t + \eta_t).
+\end{aligned}
+$$
+
+The paper writes $\rho$ for the distortion's persistence, which would clash with Campbell–Shiller's $\rho$, so we
+write $\phi_\epsilon$; and $\theta$, which we write as Chapter 54's $\theta_{\text{DE}}$, for a reason given below.
+
+Why is $\phi_d\tau_t + \eta_t$ "the news"? At $t-1$ the forecast of $\Delta d_{t+1} - \mu_d$ was $\phi_d$ times the
+forecast of $\Delta d_t - \mu_d$. Growth at $t$ beat that forecast by $\tau_t$, which lifts next year's forecast by
+$\phi_d\tau_t$, and $\eta_t$ is new:
+
+$$
+\mathbb{E}_t[\Delta d_{t+1}] - \mathbb{E}_{t-1}[\Delta d_{t+1}] = \phi_d\tau_t + \eta_t.
+$$
+
+So on impact the subjective forecast moves $1 + \theta_{\text{DE}}$ times as far as the rational one:
+$\theta_{\text{DE}} > 0$ is **over-reaction**, $\theta_{\text{DE}} < 0$ is **under-reaction**, $\theta_{\text{DE}} = 0$
+is rational. The paper requires $\theta_{\text{DE}} > -1$, so good news is never read as bad, and
+$\phi_\epsilon < \phi_d$: optimism fades faster than fundamentals, so the forecast mean-reverts, as analysts' forecasts
+do in their Table 4 (pdf pp. 13–15).
+
+**The price.** Put the beliefs into the price. The mean growth gives $\mu_d/(1-\rho)$, and the rest is a geometric
+sum in $\rho\phi_d$:
+
+$$
+\begin{aligned}
+\tilde p_t - d_t &= \frac{\kappa - \bar r + \mu_d}{1-\rho} \\
+&\quad + \frac{\mathbb{E}_t[\Delta d_{t+1}] - \mu_d + \epsilon_t}{1 - \rho\phi_d}.
+\end{aligned}
+$$
+
+With $\rho = 0.9774$ and $\phi_d = 0.9$, a distortion of one point of growth, $\epsilon_t = 0.01$, raises the log
+price by 0.0831, about 8.3%.
+
+**The forecast.** $\mathit{LTG}_t = \tfrac15\sum_{s=1}^5\tilde{\mathbb{E}}_t[\Delta d_{t+s}]$ is $\mu_d$ plus a fixed
+positive multiple of the same sum, $\mathbb{E}_t[\Delta d_{t+1}] - \mu_d + \epsilon_t$, so the price–dividend ratio is a
+straight line in $\mathit{LTG}_t$. In the paper, $\mathit{LTG}_t$ is the median analyst forecast of earnings growth
+over three to five years from I/B/E/S, value-weighted over the S&P 500 (pdf pp. 6–7). I/B/E/S is licensed, so this
+chapter's forecasts are seeded, and dividends stand in for earnings.
+
+### Proposition 1: the forecast errors
+
+Split the forecast error of $\mathit{LTG}_t$ into the rational forecast's error and the distortion, which fades as
+$\phi_d^{s-1}$ over the five years:
+
+$$
+\begin{aligned}
+&\tfrac15\textstyle\sum_{s=1}^5\Delta d_{t+s} - \mathit{LTG}_t \\
+&\quad = \text{rational error} \\
+&\qquad - \tfrac15\textstyle\sum_{s=1}^5\phi_d^{s-1}\,\epsilon_t.
+\end{aligned}
+$$
+
+Regress the error on the revision $\Delta\mathit{LTG}_t = \mathit{LTG}_t - \mathit{LTG}_{t-1}$ and on last year's
+forecast, as the paper's Table 5 does:
+
+$$
+\begin{aligned}
+&\tfrac15\textstyle\sum_{s=1}^5\Delta d_{t+s} - \mathit{LTG}_t \\
+&\quad = a + b_1\,\Delta\mathit{LTG}_t \\
+&\qquad + b_2\,\mathit{LTG}_{t-1} + e_{t+5}.
+\end{aligned}
+$$
+
+The paper writes $\beta_0$, $\beta_1$, $\beta_2$; $\beta$ is an exposure in this course, so we write $a$, $b_1$, $b_2$.
+Its eq. (8) revises the forecast of the same future year; Table 5, and we, use the one-year change of $\mathit{LTG}$.
+
+- **Rational**, $\theta_{\text{DE}} = 0$: $\epsilon_t$ stays at zero, and the rational error is unpredictable from
+  anything known at $t$, so $b_1 = b_2 = 0$.
+- **Over-reaction**, $\theta_{\text{DE}} > 0$: good news raises $\Delta\mathit{LTG}_t$ and, through $u_t$, $\epsilon_t$,
+  which lowers the error: $b_1 < 0$.
+- **The lagged forecast**: $\mathit{LTG}_{t-1}$ carries $\epsilon_{t-1}$, a share $\phi_\epsilon$ of which is still in
+  $\epsilon_t$, so $b_2 < 0$.
+
+Proposition 1 (pdf p. 18) states it exactly: $b_1 < 0$ if and only if $\theta_{\text{DE}} > 0$, which also gives
+$b_2 < 0$. At the widget's defaults the population slopes are −0.4645 and −0.3186.
+
+### Proposition 2: the returns
+
+Put the model's price into Chapter 10's identity,
+$\Ret{r_{t+1}} = \kappa + \rho\,\Signal{pd_{t+1}} + \Delta d_{t+1} - \Signal{pd_t}$:
+
+- The constants give $\kappa - (\kappa - \bar r + \mu_d) + \mu_d = \bar r$.
+- Growth is the rational forecast plus tangible news: $\Delta d_{t+1} = \mathbb{E}_t[\Delta d_{t+1}] + \tau_{t+1}$.
+- Next year's forecast, from its mean, is $\phi_d(\Delta d_{t+1} - \mu_d) + \eta_{t+1}$, that is
+  $\phi_d(\mathbb{E}_t[\Delta d_{t+1}] - \mu_d) + \phi_d\tau_{t+1} + \eta_{t+1}$. And
+  $\epsilon_{t+1} = \phi_\epsilon\epsilon_t + \theta_{\text{DE}}(\phi_d\tau_{t+1} + \eta_{t+1})$.
+
+The terms in $\mathbb{E}_t[\Delta d_{t+1}] - \mu_d$ cancel, $1 + (\rho\phi_d - 1)/(1 - \rho\phi_d) = 0$, and what is
+left is the paper's eq. (9) (pdf p. 18):
+
+$$
+\begin{aligned}
+\Ret{r_{t+1}} &= \bar r - \frac{1 - \rho\phi_\epsilon}{1 - \rho\phi_d}\,\epsilon_t \\
+&\quad + \omega_{t+1},
+\end{aligned}
+$$
+
+<details>
+<summary>The news term in full</summary>
+
+The terms in $\tau_{t+1}$ are $1 + \rho(1 + \theta_{\text{DE}})\phi_d/(1 - \rho\phi_d)$, and those in $\eta_{t+1}$ are
+$\rho(1 + \theta_{\text{DE}})/(1 - \rho\phi_d)$. Over a common denominator,
+
+$$
+\begin{aligned}
+\omega_{t+1} &= \frac{1 + \rho\theta_{\text{DE}}\phi_d}{1 - \rho\phi_d}\,\tau_{t+1} \\
+&\quad + \frac{\rho(1 + \theta_{\text{DE}})}{1 - \rho\phi_d}\,\eta_{t+1}.
+\end{aligned}
+$$
+
+The paper prints $1 + \alpha\theta$ in the first numerator; with its own $u_t$ the algebra gives
+$1 + \alpha\theta\mu$, our $1 + \rho\theta_{\text{DE}}\phi_d$. Both shocks arrive at $t+1$.
+
+</details>
+
+where the news $\omega_{t+1}$ is unpredictable at $t$. So the rational expected return is $\bar r - 2.624\,\epsilon_t$
+at the defaults: today's optimism will be disappointed, though investors still expect $\bar r$. The five-year return
+with weights $\rho^{j-1}$ falls with $\epsilon_t$ too, and $\epsilon_t$ is what $\Delta\mathit{LTG}_t$ and
+$\mathit{LTG}_{t-1}$ reveal. Under over-reaction both predict low returns; under under-reaction the revision predicts
+high ones (Prediction 1, pdf p. 19). The population slopes are −4.0065 and −2.7475: a revision up of one point of
+growth predicts a five-year log return about 4 points lower.
+
+### Our seeded results beside theirs
+
+We simulate 200 years with seed 63 and the defaults $\phi_d = 0.9$, $\phi_\epsilon = 0.7$, $\theta_{\text{DE}} = 0.9$:
+194 annual observations, with Newey–West errors of 5 lags because five-year windows overlap
+([Chapter 4](/empirical-finance-lbs/chapters/04-autocorrelation-and-newey-west/)). We use the paper's units: the
+dependent variable and $\mathit{LTG}$ standardised, $\Delta\mathit{LTG}$ in standard deviations of $\mathit{LTG}$. Bold
+numbers are theirs: Table 5 (pdf pp. 19–20), monthly, 1982:12 to 2015:12, 397 observations, standard errors from 60
+lags.
+
+| Regression and term | Ours (t-statistic) | **Theirs** (standard error) |
+|---|---|---|
+| Error: revision, $b_1$ | −0.786 (−9.06) | **−0.8407 (0.1533)** |
+| Error: lagged forecast, $b_2$ | −0.526 (−4.92) | **−0.2157 (0.1369)** |
+| Error: adjusted $R^2$ | 34.7% | **25%** |
+| Return: revision, $b_1$ | −0.400 (−3.52) | **−0.6403 (0.0764)** |
+| Return: lagged forecast, $b_2$ | −0.265 (−2.12) | **−0.5252 (0.0864)** |
+| Return: adjusted $R^2$ | 8.1% | **31%** |
+
+Every sign matches. Their Table 2 (pdf p. 11) regresses the five-year return on $\mathit{LTG}_t$ alone, 1981:12 to
+2015:12, and finds **−0.4349 (s.e. 0.0831)** with adjusted $R^2$ **25%**. Our nearest number is the slope on
+$\mathit{LTG}_{t-1}$, −0.265, from a regression that also holds the revision fixed, so the two are not the same.
+
+What this can and cannot show. The paper calibrates none of $\phi_d$, $\phi_\epsilon$ or $\theta_{\text{DE}}$; we
+chose them to show the mechanism. One seed is one draw: on seeds 64, 65 and 66 the return slope $b_1$ is −4.389,
+−6.000 and −4.760. Our return $R^2$ is far below theirs because the model's news $\omega_{t+1}$ is large. The
+simulation shows that the mechanism gives the signs of Table 5, not that it explains the data.
+
+### Chapter 54's forecasters and time-varying required returns
+
+Chapter 54's diagnostic forecaster is this model with $\phi_\epsilon = 0$: the forecast moves $1 + \theta_{\text{DE}}$
+times as far as a rational one, and the distortion lasts one period. With $\phi_\epsilon > 0$ optimism builds and fades
+over years, which is why last year's forecast predicts; the paper's Appendix A calls this a diagnostic model with a
+slowly moving benchmark (pdf p. 17). And where Chapter 54's consensus of interest-rate forecasters under-reacted, here
+the consensus long-term forecast over-reacts, which Bordalo et al. call a strong result (pdf p. 20).
+
+Time-varying required returns explain the same two facts with rational beliefs. Three things separate the stories.
+Under rational beliefs the error regression gives $b_1 = b_2 = 0$; analysts' errors are predictable. Investors who
+required low returns in booms would expect low returns then; the paper notes that surveyed return expectations are
+higher in good times (pdf p. 3). And $\mathit{LTG}_t$ keeps its slope, between −0.4 and −0.5 standard deviations,
+when proxies for required returns are added (their Table 3, pdf pp. 12–13).
+
+A warning for [Chapter 11](/empirical-finance-lbs/chapters/11-cash-flow-and-discount-rate-news/)'s VAR: in this model
+the rational expected return $\bar r - 2.624\,\epsilon_t$ moves, so a VAR fitted to its prices would report
+discount-rate news, though the required return never moves.
+
+## <span class="section-tag">Playground</span> Revisions and returns
+
+This copy opens on the regression. Each dot is a simulated year: the revision of the long-term forecast against the
+five-year return that followed. The line is the fit with $\mathit{LTG}_{t-1}$ at its mean.
+
+<OverreactionSim client:visible initialView="regressions" />
+
+<p class="try-this"><strong>Try this:</strong> the slope is −4.18 with a Newey–West $t$ of −3.52. Drag
+$\theta_{\text{DE}}$ to 0: the slope is −0.13 ($t$ = −0.08) and the price changes no more than the rational one. At
+−0.5, under-reaction, the slope turns positive, 9.78 ($t$ = 3.54), and the price changes 0.59 times as much as the
+rational one. At 1.5 the slope is −5.25 and the ratio 2.42. Back at 0.9, drag $\phi_\epsilon$ to 0, Chapter 54's
+case: the slope stays negative, −4.51. Press New seed a few times: the slope moves but keeps its sign.</p>
+
+## <span class="section-tag">Check yourself</span> Three questions
+
+<Quiz
+  client:visible
+  question="The required return is a constant $\bar r$. Which change can move the log price–dividend ratio $\tilde p_t - d_t$?"
+  options={["A change in the required return $\\bar r$", "A change in beliefs about future dividend growth $\\tilde{\\mathbb{E}}_t[\\Delta d_{t+1+s}]$", "A change in today's dividend $d_t$ alone", "Nothing: the ratio is constant"]}
+  answer={1}
+  explanation="With $\bar r$ fixed, $\tilde p_t - d_t = (\kappa - \bar r)/(1-\rho) + \sum_{s \ge 0}\rho^s\tilde{\mathbb{E}}_t[\Delta d_{t+1+s}]$. The first term is a constant, so only beliefs about growth are left."
+/>
+
+<Quiz
+  client:visible
+  question="Regress the forecast error $\tfrac15\sum_{s=1}^5\Delta d_{t+s} - \mathit{LTG}_t$ on $\Delta\mathit{LTG}_t$ and $\mathit{LTG}_{t-1}$, and find $b_1 < 0$. What does the model say about $\theta_{\text{DE}}$?"
+  options={["$\\theta_{\\text{DE}} > 0$: over-reaction", "$\\theta_{\\text{DE}} = 0$: rational", "$-1 < \\theta_{\\text{DE}} < 0$: under-reaction", "Nothing: $b_1$ depends only on $\\phi_\\epsilon$"]}
+  answer={0}
+  explanation="By Proposition 1, $b_1 < 0$ if and only if $\theta_{\text{DE}} > 0$. An upward revision carries extra optimism $\epsilon_t$, which later growth disappoints."
+/>
+
+<Quiz
+  client:visible
+  question="Investors are rational, but their required return moves over time. Prices are volatile and high prices predict low returns. What slope $b_1$ do you expect in the forecast-error regression?"
+  options={["Negative", "Zero", "Positive", "It equals the return slope"]}
+  answer={1}
+  explanation="Rational forecast errors are unpredictable from anything known at $t$, including $\Delta\mathit{LTG}_t$ and $\mathit{LTG}_{t-1}$, so $b_1 = b_2 = 0$ although returns are predictable."
+/>
+
+## <span class="section-tag">Recap & next up</span> What to remember
+
+- On `shiller-monthly`, 1881 to 2020, the log price changes 18.00% a year and Shiller's ex-post rational price
+  1.51%, though a rational price–dividend ratio can vary less than its benchmark, never more.
+- With a constant required return, $\tilde p_t - d_t$ moves only with beliefs about dividend growth; a distortion of
+  one point of growth moves the log price by about 8.3%.
+- Beliefs are rational plus a distortion that grows by $\theta_{\text{DE}}$ times the news and fades at rate
+  $\phi_\epsilon < \phi_d$: $\theta_{\text{DE}} > 0$ over-reacts, $\theta_{\text{DE}} < 0$ under-reacts.
+- Over-reaction makes forecast errors and five-year returns fall with $\Delta\mathit{LTG}_t$ and $\mathit{LTG}_{t-1}$
+  (Propositions 1 and 2); our seeded slopes have the signs of the paper's Table 5.
+- Unlike time-varying required returns, over-reaction makes forecast errors predictable, as analysts' are.
+
+This chapter studied beliefs about growth; Chapter 62, *Subjective risk premia*, studies beliefs about returns.
+
+**Next up:** Chapter 64, *Asset embeddings*: each asset as a vector learned from the investors who hold it.
+
+### Further reading
+
+- Bordalo et al. (2024)
+- Shiller (1981)
+- Campbell & Shiller (1988)
