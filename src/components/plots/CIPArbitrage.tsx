@@ -208,7 +208,7 @@ export default function CIPArbitrage({
           <dd>{(view.charged * 1e4).toFixed(1)} bp</dd>
           <dt>Net profit</dt>
           <dd className={view.trades ? 'good' : 'bad'}>{bp(view.net)}</dd>
-          <dt>A bank</dt>
+          <dt>The bank's choice</dt>
           <dd className={view.trades ? 'good' : 'bad'}>{view.trades ? 'trades' : 'stays out'}</dd>
         </dl>
       }

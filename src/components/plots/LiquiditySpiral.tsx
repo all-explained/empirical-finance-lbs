@@ -202,9 +202,9 @@ export default function LiquiditySpiral({ initialX0 = SPIRAL_DEFAULTS.x0 }: { in
           <dd>{dec ? num(dec.marginSpiral, 4) : '—'}</dd>
           <dt>Loss spiral</dt>
           <dd>{dec ? num(dec.lossSpiral, 4) : '—'}</dd>
-          <dt>Both spirals</dt>
+          <dt>Spirals together, extra</dt>
           <dd>{dec ? num(dec.interaction, 4) : '—'}</dd>
-          <dt>After the loops shown</dt>
+          <dt>After {n} loop{n === 1 ? '' : 's'}</dt>
           <dd>{dec && sums.length ? num(sums[n], 4) : '—'}</dd>
         </dl>
       }

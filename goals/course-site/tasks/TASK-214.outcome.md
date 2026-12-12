@@ -3,7 +3,7 @@
 ## Acceptance
 
 - [x] Every exported function has a test against a reference value, and `npm test` passes, including the KaTeX macro
-  check. Evidence: after `npm ci`, `npm test` prints "Test Files 135 passed (135)" and "Tests 1842 passed (1842)",
+  check. Evidence: after `npm ci`, `npm test` prints "Test Files 140 passed (140)" and "Tests 1953 passed (1953)",
   with `tests/notation.test.ts` among them. `src/lib/finance/subjectivePremia.test.ts` has 59 tests and runs in about
   3 seconds (limit 30, issue #104). Reference values by function:
 
@@ -21,9 +21,9 @@
   | `realTimeForecasts` | recovers 0.05 + 0.02x to 1e-10 in a seeded economy where x predicts exactly, with both weightings |
   | `cyclicalityRatios` | hand computation (−0.1 and 0.3); 1 to 1e-8 when the survey equals the true premium; exponential below equal on real data |
 
-- [x] `npm run build` passes, and `astro check` reports 0 errors. Evidence: "Result (373 files): 0 errors, 0 warnings,
-  1 hint" and "61 page(s) built". The hint is the unused `Matrix` import in `src/lib/finance/news.ts` (issue #88), which
-  this task does not touch.
+- [x] `npm run build` passes, and `astro check` reports 0 errors. Evidence: "Result (384 files): 0 errors, 0 warnings,
+  2 hints" and "63 page(s) built". The hints are the unused `Matrix` import in `src/lib/finance/news.ts` (issue #88)
+  and the unused `N` in `src/lib/finance/zeroBeta.ts` (issue #238), which this task does not touch.
 - [x] The outcome sets the replicated Livingston moments and the slopes on realised returns and on the survey beside
   Nagel & Xu's Tables 1, 3 and 4 (pdf pp. 9, 19 and 21), marks their values, and explains each gap. Evidence: the
   section "Replication beside Nagel & Xu" below.
@@ -136,10 +136,11 @@ because the Livingston survey's N-IP and DEFAULT slopes are large and there are 
 
 ## Notation
 
-`docs/STYLE_GUIDE.md` §3 now has one Part XVII section: one heading, one paragraph per library (Chapters 61, 62, 63,
-65 and 66) and one table with its rows in chapter order. Merging `origin/main` after TASK-213 (Chapter 61) and
-TASK-218 (Chapter 66) kept all 47 rows of main and added Chapter 62's six; no symbol has two rows. Two rows gained a
-clause: Chapter 61's $\mathcal{P}(\cdot)$ row says it never reads as Chapter 65's bare set $\mathcal{P}$, and Chapter
+`docs/STYLE_GUIDE.md` §3 now has one Part XVII section: one heading, one paragraph per library (Chapters 61 to 66)
+and one table. Merging `origin/main` (after TASK-213, TASK-216 and TASK-218) kept all 61 rows of main and added
+Chapter 62's six after Chapter 61's rows; the $\tilde{\mathbb{E}}_t$ row moved up to open Chapter 62's rows. No symbol
+has two rows. Three rows gained a clause: Chapter 61's $\mathcal{P}(\cdot)$ row says it never reads as Chapter 65's bare
+set $\mathcal{P}$; Chapter 62's $\nu$ row says it never reads as Chapter 64's demand shifter $\nu_{ia}$; and Chapter
 62's $\hat{\mathbb{E}}_{k,t}$ row says that in Part XVII $i$ also indexes investors and signals.
 
 | Symbol | Meaning | Clash it avoids |
@@ -204,7 +205,7 @@ unshrunk forecasts of the predictors past their ten-year burn-in.
   individual-investor and CFO surveys are left out.
 
 **Verified revision.** `npm test`, `npm run build` and `git status --short` passed again after merging `origin/main`
-at `330d461` into the branch (the merge commit of this PR).
+at `9f619ff` into the branch (the last merge commit of this PR).
 
 **Follow-ups.**
 - A longer industrial production series (FRED `INDPRO` runs from 1919) would let N-IP cover the paper's sample.

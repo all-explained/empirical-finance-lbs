@@ -90,7 +90,8 @@ $$
 \end{aligned}
 $$
 
-eq. (2) of the paper with continuously compounded rates. Dealers quote **forward points**, $\mathit{FP}_{t,t+n} = F_{t,t+n} - S_t$. Since
+eq. (2) of the paper with continuously compounded rates. This $\rho_{t,t+n}$ carries two dates; it is not the
+Campbell–Shiller constant $\rho$. Dealers quote **forward points**, $\mathit{FP}_{t,t+n} = F_{t,t+n} - S_t$. Since
 $f_{t,t+n} - s_t = \log(1 + \mathit{FP}_{t,t+n}/S_t) \approx \mathit{FP}_{t,t+n}/S_t$, the paper uses
 $\rho_{t,t+n} \approx \tfrac1n\mathit{FP}_{t,t+n}/S_t$ (pdf p. 12).
 
@@ -151,7 +152,9 @@ $$
 $$
 
 At the example quotes you owe 1.00249 dollars and receive 1.00326: 0.00077 per dollar, 31.1 basis points a year,
-a little above $|x_{t,t+n}|$ because of the factor $(1 + y^{\mathrm{USD}})/(1 + y + x_{t,t+n})$. A positive basis
+a little above $|x_{t,t+n}|$ because of the factor $(1 + y^{\mathrm{USD}})/(1 + y + x_{t,t+n})$. The widget opens
+at a basis of exactly −31 basis points, so it shows 31.4 basis points and 1.00327; the quotes above, a basis of
+−30.7, give 31.1 and 1.00326. A positive basis
 runs the loop the other way: borrow the foreign currency, buy dollars spot, invest them, sell them forward.
 
 With bid and ask quotes, each leg trades at the worse side, and no arbitrage becomes two inequalities, one per
@@ -273,7 +276,7 @@ This copy opens at one week, traded on Tuesday 21 June 2016, with a basis of −
 
 <p class="try-this"><strong>Try this:</strong> the contract matures on 30 June, before the books close, so it costs
 no balance sheet: the bank nets 20.3 basis points a year and trades. Pick Wednesday 22 June. The contract now matures
-on 1 July and crosses the quarter end, costs 30 basis points, and nets −9.7: the bank stops. Drag the basis to −30 and
+on 1 July and crosses the quarter end, costs 30 basis points, and nets −9.7: the bank stays out. Drag the basis to −30 and
 it trades again, at +0.4. That is a quarter-end spike.</p>
 
 <p class="try-this"><strong>Try this too:</strong> switch to three months. Every trade date now crosses, so the date no
@@ -315,13 +318,17 @@ longer changes the cost.</p>
   a 10% return on capital need 30 basis points.
 - Contracts that cross a quarter end cost more balance sheet, so their basis spikes, most of all since 2015.
 
-**Part XVI in three lines.** *Intermediary asset pricing* priced assets with intermediaries' capital: risk premia are
-nearly flat while capital is plentiful and steep once it is scarce. *Slow-moving capital and liquidity spirals*
-showed prices that overshoot and recover slowly when capital arrives slowly, and margins that turn a small loss into a
-spiral. This chapter found the same friction where it is easiest to see: a riskless arbitrage that stays open because
-balance sheets cost money.
+Part XVI in three lines:
 
-**Next up:** Part XVII turns to frontier topics, starting with *Demand systems*.
+- **Capital in the SDF** ([Chapter 58](/empirical-finance-lbs/chapters/58-intermediary-asset-pricing/), *Intermediary asset pricing*): risk premia are nearly
+  flat while intermediary capital is plentiful and steep once it is scarce.
+- **Slow capital and spirals** ([Chapter 59](/empirical-finance-lbs/chapters/59-slow-moving-capital-and-liquidity-spirals/), *Slow-moving capital and liquidity spirals*):
+  prices overshoot and recover slowly when capital arrives slowly, and margins turn a small loss into a spiral.
+- **Costly balance sheets** (this chapter): a riskless arbitrage stays open because balance sheets cost money, most
+  of all at quarter ends.
+
+**Next up:** Part XVII turns to frontier topics, starting with *Demand systems*, which models each investor's demand
+for stocks and measures how inelastic that demand is.
 
 ### Further reading
 
