@@ -12,6 +12,7 @@ import { extent, niceTicks } from './format';
 import { capitalBetaView, INTERMEDIARY_SERIES, type IntermediaryFactor } from './intermediarySample';
 import { Label, PlotFrame } from './PlotFrame';
 import { useSeriesData } from './seriesSample';
+import { ASSET_CHOICES, ZERO_BETA_PERIODS, ZERO_BETA_SERIES, zeroBetaView, type AssetChoice, type ZeroBetaPeriod } from './zeroBetaSample';
 
 const HEIGHT = 340;
 const SIZE = ['small', 'size 2', 'size 3', 'size 4', 'big'];
@@ -30,8 +31,13 @@ const num = (v: number, digits = 2) => `${v < 0 ? '−' : ''}${Math.abs(v).toFix
  * second-pass OLS regression without an intercept, for the CAPM or FF3.
  * With `capitalBeta` (Chapter 58): average excess return against the beta on a published intermediary factor,
  * quarterly 1970Q1–2012Q4, with the fitted line of intermediaryFactors.ts.
+ * With `zeroBeta` (Chapter 66): average raw return against CAPM beta for a chosen set of test assets, with the fitted
+ * line and its free intercept, the zero-beta rate, against the CAPM line through the average bill rate (zeroBeta.ts).
  */
-export default function SMLPlot({ initialPeriod = 'post1963', fitted = false, capitalBeta = false }: { initialPeriod?: Period; fitted?: boolean; capitalBeta?: boolean }) {
+export default function SMLPlot({ initialPeriod = 'post1963', fitted = false, capitalBeta = false, zeroBeta = false, initialAssets = 'size-beta' }: {
+  initialPeriod?: Period; fitted?: boolean; capitalBeta?: boolean; zeroBeta?: boolean; initialAssets?: AssetChoice;
+}) {
+  if (zeroBeta) return <ZeroBetaPlot initialAssets={initialAssets} />;
   if (capitalBeta) return <CapitalBetaPlot />;
   return fitted ? <FittedPlot initialPeriod={initialPeriod} /> : <BetaPlot initialPeriod={initialPeriod} />;
 }
@@ -387,6 +393,115 @@ function CapitalBetaPlot() {
         )
       }
       caption={`Data: ff25-size-bm-monthly and ff3-monthly (Kenneth French Data Library), compounded to quarters, and the published factors in hkm-capital-quarterly (He, Kelly & Manela's posted series; the leverage factor is Adrian, Etula & Muir's), 1970Q1–2012Q4. First pass: OLS of each portfolio's quarterly excess return on the factor${withMarket === 'market' ? ' and the market' : ''}. Second pass: Fama–MacBeth with an intercept.${withMarket === 'market' ? " The market part of each average, its market beta times the market's price of risk, is taken off so that the line is the fit." : ''} Means and prices ×4 to annualise. The R² interval resamples quarters 100 times (seed 1), as in Chapter 28.`}
+    />
+  );
+}
+
+function ZeroBetaPlot({ initialAssets }: { initialAssets: AssetChoice }) {
+  const [assets, setAssets] = useState<AssetChoice>(initialAssets);
+  const [period, setPeriod] = useState<ZeroBetaPeriod>('paper');
+  const { data, failed } = useSeriesData(ZERO_BETA_SERIES);
+
+  const view = useMemo(() => (data ? zeroBetaView(data, assets, period) : null), [data, assets, period]);
+
+  // The axis starts left of β = 0, where the two lines meet the vertical axis of the CAPM.
+  const x0 = -0.1;
+  const x1 = view ? Math.ceil(Math.max(...view.beta) * 10) / 10 + 0.05 : 1.6;
+  const fitted = (b: number) => (view ? view.zeroBeta + view.slope * b : 0);
+  const capm = (b: number) => (view ? view.riskFree + (view.market - view.riskFree) * b : 0);
+  const [mLo, mHi] = view ? extent([...view.meanReturn, fitted(x0), fitted(x1), capm(x0), capm(x1)]) : [0, 0.2];
+  // useTweened can dip just below its start value on its first frame (GitHub issue 120); the axis is padded anyway.
+  const bottom = useTweened(Math.min(0, mLo - 0.01));
+  // Headroom keeps the axis title clear of the highest dot.
+  const top = useTweened(mHi + 0.03);
+  const choice = ASSET_CHOICES[assets].label.toLowerCase();
+
+  const plot = view ? (
+    <PlotFrame
+      x={[x0, x1]}
+      y={[bottom, top]}
+      height={HEIGHT}
+      xTicks={niceTicks(0, x1, 5)}
+      yTicks={niceTicks(bottom, top, 6)}
+      formatX={(v) => num(v, 1)}
+      formatY={(v) => pct(v, 0)}
+      xLabel="CAPM beta β"
+      yLabel={<tspan style={{ fill: 'var(--c-data)' }}>average return, % a year</tspan>}
+      marginLeft={44}
+    >
+      <Line.Segment point1={[x0, capm(x0)]} point2={[x1, capm(x1)]} color="var(--c-rf)" weight={2} style="dashed" />
+      <Line.Segment point1={[x0, fitted(x0)]} point2={[x1, fitted(x1)]} color="var(--c-model)" weight={2.5} />
+      {view.beta.map((b, i) => (
+        <Point key={`p${i}`} x={b} y={view.meanReturn[i]} color="var(--c-data)" opacity={0.9} svgCircleProps={{ r: 4 }} />
+      ))}
+      <Line.Segment point1={[0, view.riskFree]} point2={[0, view.zeroBeta]} color="var(--c-error)" weight={4} />
+      <Point x={0} y={view.zeroBeta} color="var(--c-model)" svgCircleProps={{ r: 6 }} />
+      <Point x={0} y={view.riskFree} color="var(--c-rf)" svgCircleProps={{ r: 6, style: { fill: 'var(--bg-inset)', stroke: 'var(--c-rf)', strokeWidth: 2.5 } }} />
+      <Label x={0} y={view.zeroBeta} attach="ne" attachDistance={12} size={12} color="var(--c-model)">zero-beta rate</Label>
+      <Label x={0} y={view.riskFree} attach="se" attachDistance={12} size={12} color="var(--c-rf)">bill rate</Label>
+      <Label x={0} y={(view.zeroBeta + view.riskFree) / 2} attach="e" attachDistance={8} size={12} color="var(--c-error)">spread</Label>
+    </PlotFrame>
+  ) : (
+    <p style={{ padding: '1rem', margin: 0, color: 'var(--text-muted)' }}>{failed ? 'The data did not load.' : 'Loading the data…'}</p>
+  );
+
+  return (
+    <WidgetFrame
+      title="Where does the line meet zero beta?"
+      ariaLabel={
+        view
+          ? `Scatter of the ${view.names.length} ${choice} portfolios, ${view.first} to ${view.last}: CAPM beta from ${num(Math.min(...view.beta))} to ${num(Math.max(...view.beta))} across, average return from ${pct(Math.min(...view.meanReturn))} to ${pct(Math.max(...view.meanReturn))} a year up. The solid fitted line meets zero beta at the zero-beta rate, ${pct(view.zeroBeta)} a year, with a standard error of ${pct(view.shankenSE)}. The dashed CAPM line meets it at the average bill rate, ${pct(view.riskFree)}, and rises to the average market return, ${pct(view.market)}, at a beta of one. The bar between the two intercepts is the spread, ${pct(view.spread)} a year.`
+          : 'Scatter of average return against CAPM beta for a set of test portfolios. The data is loading.'
+      }
+      plotHeight={HEIGHT}
+      plot={plot}
+      controls={
+        <>
+          <Segmented label="Test assets" value={assets} onChange={setAssets} options={
+            (Object.keys(ASSET_CHOICES) as AssetChoice[]).map((value) => ({ value, label: ASSET_CHOICES[value].label }))
+          } />
+          <Segmented label="Sample" value={period} onChange={setPeriod} options={
+            (Object.keys(ZERO_BETA_PERIODS) as ZeroBetaPeriod[]).map((value) => ({ value, label: ZERO_BETA_PERIODS[value].label }))
+          } />
+        </>
+      }
+      readout={
+        view ? (
+          <>
+          <p style={{ margin: '0 0 0.5rem' }}>
+            <span style={{ color: 'var(--c-data)' }}>● dots: portfolios</span> ·{' '}
+            <span style={{ color: 'var(--c-model)' }}>solid line: fitted</span> ·{' '}
+            <span style={{ color: 'var(--c-rf)' }}>– – dashed: CAPM</span> ·{' '}
+            <span style={{ color: 'var(--c-error)' }}>bar: spread</span>
+          </p>
+          <dl className="readout-grid">
+            <dt><RichText>{'Zero-beta rate $\\hat R^0$'}</RichText></dt>
+            <dd style={{ color: 'var(--c-model)' }}>{pct(view.zeroBeta)} a year</dd>
+            <dt>Its s.e. (Shanken)</dt>
+            <dd>{pct(view.shankenSE)} a year</dd>
+            <dt><RichText>{'Average bill rate $\\bar R^f$'}</RichText></dt>
+            <dd style={{ color: 'var(--c-rf)' }}>{pct(view.riskFree)} a year</dd>
+            <dt><RichText>{'Spread $\\hat R^0 - \\bar R^f$'}</RichText></dt>
+            <dd style={{ color: 'var(--c-error)' }}>{pct(view.spread)} a year</dd>
+            <dt>Spread over its s.e.</dt>
+            <dd>t = {num(view.spread / view.shankenSE)}</dd>
+            <dt><RichText>{'Slope $\\hat\\lambda_m$ per unit of beta'}</RichText></dt>
+            <dd style={{ color: 'var(--c-model)' }}>{pct(view.slope)} a year</dd>
+            <dt>Lowest beta</dt>
+            <dd>{num(Math.min(...view.beta))}</dd>
+            <dt>Highest beta</dt>
+            <dd>{num(Math.max(...view.beta))}</dd>
+            <dt>Portfolios</dt>
+            <dd>{view.names.length}</dd>
+            <dt>Months</dt>
+            <dd>{view.months}</dd>
+          </dl>
+          </>
+        ) : (
+          <p>{failed ? 'The data did not load.' : 'Loading the data…'}</p>
+        )
+      }
+      caption={`Data: ff25-size-beta-monthly, ff25-size-bm-monthly, ff30-industry-monthly and ff5-monthly (Kenneth French Data Library), ${view ? `${view.first} to ${view.last}` : ZERO_BETA_PERIODS[period].label}; the panel also checks goyal-welch-monthly, fed-ebp-monthly and fred-unrate-monthly for the instruments of the conditional estimate. Beta: OLS of each portfolio's monthly excess return on Mkt-RF. Fitted line: OLS of the average raw returns on the betas, with a free intercept. CAPM line: through the average bill rate RF at beta zero and the average market return at beta one. Shanken standard error, as in Chapter 18. Means ×12 to annualise.`}
     />
   );
 }
