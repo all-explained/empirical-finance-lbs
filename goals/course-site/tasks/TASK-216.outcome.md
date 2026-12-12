@@ -3,8 +3,10 @@
 ## Acceptance
 
 - [x] Every exported function has a test against a reference value, and `npm test` passes, including the KaTeX macro
-  check. Evidence: `npm ci` exit 0; `npm test` exit 0, "Test Files 134 passed (134)", "Tests 1795 passed (1795)" on
-  the branch rebased onto 9b38f1c, with `tests/notation.test.ts` (4 tests) green.
+  check. Evidence, on the final commit (rebased onto 78fb227): `npm ci` exit 0; `npm test` exit 0, "Test Files 135 passed
+  (135)", "Tests 1814 passed (1814)", with `tests/notation.test.ts` (4 tests) green. A first run on this commit had
+  one timeout, in `tests/chapter32-numbers.test.ts` (39 s against its 30 s limit), at a load average of about 60
+  from other agents' jobs; that file passes alone and in the rerun, and this task does not touch it.
   `src/lib/finance/assetEmbeddings.test.ts` has 31 tests and runs in about 1 second (issue #104 allows 30). The
   reference values, each stated in its test:
   - `simulateHoldings`: the same seed gives the same economy; 40 assets named "Tech 1" to "Health 10" in four
@@ -31,8 +33,8 @@
     |R²| < 0.05, and the five scores of each pinned to 1e-5.
   - `maskedHoldingBenchmark`: the top-10 share beats 10/A = 0.25, the random guess's 10/26 and the placebo; all six
     shares are pinned.
-- [x] `npm run build` passes (`astro check` reports 0 errors). Evidence: exit 0, "Result (371 files): 0 errors,
-  0 warnings, 1 hint". The hint is the unused `Matrix` import in `src/lib/finance/news.ts` (issue #88), which this
+- [x] `npm run build` passes (`astro check` reports 0 errors). Evidence: exit 0 on the final commit, "Result (373 files): 0
+  errors, 0 warnings, 1 hint". The hint is the unused `Matrix` import in `src/lib/finance/news.ts` (issue #88), which this
   task does not touch.
 - [x] The outcome states the estimation method and its limits, the recovery error on the noise-free economy, and the
   benchmark scores on the default seed beside the direction of Gabaix et al.'s figures (pdf pp. 26–33), without
@@ -193,8 +195,8 @@ Where the seeded economy agrees with the paper and where it does not:
 1 second), `npm run build` and the exploration runs of the library on seeded data (seconds). Nothing reads CRSP,
 option or tick data, and nothing went to the cluster or the CEMFI PC.
 
-**Verified revision.** `npm ci`, `npm test` and `npm run build` passed on db9058c plus this outcome (rebased onto
-9b38f1c). After the rebase onto 78fb227 (TASK-215), the Verify commands ran again on the final commit of this PR.
+**Verified revision.** The Verify commands passed on 48a7693 (rebased onto 78fb227, TASK-215). Only this outcome
+file changed after that.
 
 **Proposed follow-ups.** TASK-222 (Chapter 64) can draw `EmbeddingMap` from `simulateHoldings(1)` and
 `fitEmbeddings(…, 2)` and quote the numbers above. Its widget may want K and the noise as sliders; one default fit
