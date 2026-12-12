@@ -14,8 +14,9 @@ import { Quiz } from '../../components/ui/Quiz';
 
 <Callout type="note" title="What you need from Chapters 7 and 55">
 [Chapter 7](/empirical-finance-lbs/chapters/07-mean-variance-and-the-capm/) showed that a mean–variance investor
-holds the tangency portfolio, $\tfrac{1}{\gamma}\Sigma^{-1}\mu$, plus the safe asset, and that when everyone does
-this, expected excess returns line up with market betas: the CAPM.
+holds the risky assets in the proportions $\Sigma^{-1}\mu^e$, the tangency portfolio, plus the safe asset. With risk
+aversion $\gamma$, the amount is $\tfrac{1}{\gamma}\Sigma^{-1}\mu^e$. When everyone does this, expected excess returns
+line up with market betas: the CAPM.
 [Chapter 55](/empirical-finance-lbs/chapters/55-mutual-funds-in-equilibrium/) showed that money flows to managers
 whose returns beat a passive benchmark.
 </Callout>
@@ -76,8 +77,8 @@ identical stocks.</Callout>
 
 ### The benchmarked manager's demand
 
-There are $N$ risky assets with expected excess returns $\mu$ and covariance matrix $\Sigma$ over one period. A
-manager puts $\theta_B$ dollars in each risky asset per dollar managed, and the rest in the safe asset. The benchmark
+There are $N$ risky assets with covariance matrix $\Sigma$ over one period. Here $\mu$ is the vector of their
+expected excess returns, Chapter 7's $\mu^e$. A manager puts $\theta_B$ dollars in each risky asset per dollar managed, and the rest in the safe asset. The benchmark
 has weights $w_B$, zero for assets outside it, and its excess return is $w_B'R^e$. The manager chooses $\theta_B$ to
 maximise
 
@@ -130,6 +131,9 @@ Prices adjust until demand equals supply. Subtract the hedge and multiply by $\g
 $$
 \mu = \gamma\Sigma\big(\theta_{\mathrm{mkt}} - c_B\omega_Bw_B\big).
 $$
+
+The safe return $R^f$ is known at the start of the period, so $R^e$ and $R$ differ by a constant and have the same
+covariances. That is why the rows below can be written with $R$.
 
 Row $i$ of $\Sigma v$ is the covariance of $R_i$ with the portfolio return $v'R$. With $R^B = w_B'R$, the return
 of the benchmark, row $i$ reads
@@ -311,12 +315,17 @@ moves by about two points from seed to seed, as the 2.0% spread above says.</p>
 - Bandwidth trades noise against bias. Chang, Hong & Liskovich estimate about 5% for additions and 5.4% for
   deletions, with a first stage of 0.785.
 
-**Part XV in one breath.** Chapter 55 showed that competition among investors pushes a fund's expected net return
-to zero, so skill earns a large fund, not high returns. *Measuring skill* asks how to see skill in data
-when net alpha is zero by design. This chapter showed that the benchmarks used to judge managers feed back into
-prices.
+Part XV in three lines:
 
-**Next up:** Part XVI opens with *Intermediary asset pricing*, which prices assets with the wealth of the financial
+- **Flows and fund size** ([Chapter 55](/empirical-finance-lbs/chapters/55-mutual-funds-in-equilibrium/), *Mutual funds in equilibrium*):
+  competition among investors puts skill into fund size, not into expected net returns.
+- **Value added** ([Chapter 56](/empirical-finance-lbs/chapters/56-measuring-skill/), *Measuring skill*): skill is
+  value added in dollars, and it persists while net alpha does not.
+- **Benchmarks and prices** (this chapter): benchmarked money raises the prices of benchmark stocks, measured at
+  the Russell cut-off.
+
+**Next up:** Part XVI opens with [Chapter 58](/empirical-finance-lbs/chapters/58-intermediary-asset-pricing/),
+*Intermediary asset pricing*, which prices assets with the wealth of the financial
 firms that trade them, not that of households.
 
 ### Further reading
