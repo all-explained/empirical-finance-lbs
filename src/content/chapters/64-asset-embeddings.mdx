@@ -1,0 +1,327 @@
+---
+title: "Asset embeddings"
+part: 17
+chapter: 64
+difficulty: 3
+prerequisites: [6, 61]
+summary: "Who holds an asset says what investors know about it: a low-rank fit of log holdings turns each asset into a vector, the asset embedding, whose angles measure similarity and which predicts valuations, comovement and a hidden holding."
+---
+
+import EmbeddingMap from '../../components/plots/EmbeddingMap';
+import Callout from '../../components/ui/Callout.astro';
+import { Quiz } from '../../components/ui/Quiz';
+
+<Callout type="note" title="What you need from Chapters 6 and 61">
+[Chapter 6](/empirical-finance-lbs/chapters/06-principal-components/) finds the $K$ directions that keep the most
+variance of a data matrix, and shows that they are fixed only up to a rotation.
+[Chapter 61](/empirical-finance-lbs/chapters/61-demand-systems/) gives each investor a demand curve in a stock's price
+and characteristics, and clears the market with those curves.
+</Callout>
+
+## <span class="section-tag">Hook</span> Which stocks are like this one?
+
+You want the stocks most like a given bank. The usual answer is an industry code, or a few characteristics such as
+size and book-to-market. But fund managers weigh risks that no database records, and they act on what they learn by
+buying. So here is the question. **Can you learn what a stock is from who holds it, the way a language model learns
+what a word means from the sentences it appears in?**
+
+Gabaix, Koijen, Richmond & Yogo (2024) say yes. They use the stock holdings of US mutual funds, ETFs, hedge funds and
+other funds, every quarter from 2005 to 2022 (pdf p. 23). Those holdings data are licensed, so the investors and assets
+in this chapter are seeded: 60 funds and 40 stocks in four planted groups, Tech, Banks, Energy and Health. Twenty funds
+hold every stock; the other forty hold only their 15 favourites, so we see 1,400 of the 2,400 possible positions.
+
+The widget sees only the log holdings, never the group names, and places each stock in a plane.
+
+<EmbeddingMap client:visible />
+
+<p class="try-this"><strong>Try this:</strong> the ringed stock is Tech 1, joined to its three nearest neighbours,
+Tech 5, Tech 2 and Tech 6. Choose Banks 1 and then Energy 1 in the asset list: each one's neighbours come from its own
+group. On seed 1, the nearest neighbour of 39 of the 40 stocks is in the same group.</p>
+
+## <span class="section-tag">Intuition</span> Words in documents, assets in portfolios
+
+Count how often each word appears in each of many documents: a matrix with a row per document and a column per word.
+Words that mean similar things turn up in the same documents, so their columns look alike. Principal components of
+this matrix summarise each word by a short vector, its **word embedding**, and words with similar meanings get similar
+vectors (pdf pp. 10–11).
+
+Now replace documents by portfolios and words by stocks. Each row is a fund, each column a stock, and each entry the
+log of the money the fund holds in that stock. Funds that like one tech stock like the others, so the tech columns
+look alike. A low-rank fit of this matrix gives each stock a vector $x_a$, its **asset embedding**, and each fund a
+vector $\lambda_i$ of tastes. Fund $i$ then tilts towards asset $a$ by $\lambda_i'x_a$.
+
+Compare two embeddings by their angle. The **cosine similarity** of two vectors is the cosine of the angle
+between them: 1 when they point the same way, 0 at a right angle, −1 when they point in opposite directions. On the
+map, Tech 1 and Tech 5 have a cosine similarity of 0.998. Tech 1 and Energy 1 point almost opposite ways, at −0.967:
+the funds that hold more of one hold less of the other. Tech 1 and Banks 1, at 0.166, are close to a right angle.
+
+<Callout type="key">Investors hold what they like, for reasons only they fully see. A low-rank fit of their holdings
+turns that information into one vector per asset.</Callout>
+
+## <span class="section-tag">Formalisation</span> Demand, a low-rank fit and three tests
+
+Gabaix et al. write $i = 1, \dots, I$ for investors and $a = 1, \dots, A$ for assets. In this chapter $i$ is an
+investor, not the asset index $i$ of earlier Parts. Each asset has one share outstanding, so its price $P_a$ is also
+its market value. $H_{ia}$ is the money investor $i$ holds in asset $a$, and $h_{ia} = \log H_{ia}$. Lower-case
+letters are logs, so $p_a = \log P_a$.
+
+### A demand curve that uses everything investors know
+
+The model has two lines (pdf p. 8):
+
+$$
+\begin{aligned}
+h_{ia} &= \kappa_i + (1 - \zeta_i)\,p_a + \nu_{ia}, \qquad (1) \\
+\nu_{ia} &= \Lambda_i'x_a + \xi_{ia}. \qquad (2)
+\end{aligned}
+$$
+
+1. $\kappa_i$ grows with the investor's wealth $V_i$; we set $\kappa_i = \log V_i$.
+2. $\zeta_i$ is the price elasticity of demand for one stock: log shares held, $h_{ia} - p_a$, fall by $\zeta_i$
+   when $p_a$ rises by one. With $\zeta_i = 0$ the fund holds a fixed number of shares, as Chapter 61's index fund
+   nearly does.
+3. $\nu_{ia}$ is the demand shifter, with a **factor structure**: $x_a$ is a $K$-vector of everything investors know
+   about asset $a$, and $\Lambda_i$ is how strongly investor $i$ responds to each entry.
+4. $\xi_{ia}$ is the rest of $i$'s demand for $a$, idiosyncratic to the pair.
+
+This is Chapter 61's demand in logs. There, with one share outstanding so that $\mathit{me}(n) = p(n)$, log holdings
+are $\log(W_iw_i(0)) + \xi_{0,i}\,p(n) + \xi_i'z(n) + \log\mathit{ld}_i(n)$. So $1 - \zeta_i$ is Chapter 61's
+$\xi_{0,i}$, wealth $V_i$ is its $W_i$, and $\Lambda_i'x_a$ takes the place of observed characteristics and latent
+demand alike: $x_a$ holds *all* that investors use, whether a researcher sees it or not.
+
+### From demand to holdings that reveal $x_a$
+
+With one share each, markets clear when $P_a = \sum_i H_{ia}$. Write $S_i = V_i/\sum_j V_j$ for investor $i$'s share
+of wealth, and a subscript $S$ for a wealth-weighted mean: $\zeta_S = \sum_i S_i\zeta_i$, $\Lambda_S = \sum_i
+S_i\Lambda_i$, $\xi_{Sa} = \sum_i S_i\xi_{ia}$. Linearise the market-clearing condition (the steps are in the box
+below); then the log price is the wealth-weighted mean log holding plus a constant. Put (1) and (2) into it:
+
+$$
+\begin{aligned}
+p_a &= \textstyle\sum_i S_i h_{ia} + \text{const} \\
+&= (1 - \zeta_S)\,p_a + \Lambda_S'x_a \\
+&\quad + \xi_{Sa} + \text{const}.
+\end{aligned}
+$$
+
+Collect the $p_a$ terms and divide by $\zeta_S$:
+
+$$
+p_a = \underbrace{\frac{\Lambda_S'x_a + \xi_{Sa}}{\zeta_S}}_{\delta_a} + \text{const},
+$$
+
+with a constant that is the same for every asset (eqs. A3–A4, pdf p. 50). Now put this price back into (1). The term
+$(1 - \zeta_i)p_a$ becomes $(1 - \zeta_i)\,\text{const} + \delta_a - \zeta_i\delta_a$, and $\zeta_i\delta_a$ splits into
+a part in $x_a$ and a part in $\xi_{Sa}$. Grouping by what multiplies $x_a$ gives the **reduced-form demand** (eq. 3,
+pdf p. 9):
+
+$$
+\begin{aligned}
+h_{ia} &= \lambda_i'x_a + \delta_i + \delta_a + \Err{\varepsilon_{ia}}, \\
+\lambda_i &= \Lambda_i - \tfrac{\zeta_i}{\zeta_S}\Lambda_S, \\
+\delta_i &= \kappa_i + (1 - \zeta_i)\,\text{const}, \\
+\Err{\varepsilon_{ia}} &= \xi_{ia} - \tfrac{\zeta_i}{\zeta_S}\xi_{Sa}.
+\end{aligned}
+$$
+
+These are eqs. (A5)–(A8) (pdf p. 51), with the residual written $\varepsilon_{ia}$, the paper's $\epsilon_{ia}$. The
+**investor embedding** $\lambda_i$ is $i$'s taste relative to the market's. The fixed effects absorb wealth and market
+value, so $\lambda_i'x_a$ is how far each fund tilts away from market weights.
+
+<details>
+<summary>The linearised market clearing</summary>
+
+Take reference holdings $\bar h_{ia} = \log(V_iw_a)$, for weights $w_a$ that sum to one, and their clearing price
+$\bar p_a = \log(w_a\sum_i V_i)$. A first-order expansion around them turns $P_a = \sum_i H_{ia}$ into
+
+$$
+\begin{aligned}
+&e^{\bar p_a}(1 + p_a - \bar p_a) \\
+&\quad = \textstyle\sum_i e^{\bar h_{ia}}(1 + h_{ia} - \bar h_{ia})
+\end{aligned}
+$$
+
+(eq. A2, pdf p. 50). Divide by $e^{\bar p_a} = w_a\sum_j V_j$, so that $e^{\bar h_{ia}}/e^{\bar p_a} = S_i$, and use
+$\sum_i S_i = 1$: $p_a - \bar p_a = \sum_i S_i(h_{ia} - \bar h_{ia})$. The terms in $w_a$ cancel, which leaves
+$p_a = \sum_i S_i h_{ia} + \log\sum_j V_j - \sum_i S_i\log V_i$. The library uses this linear market clearing, so
+its holdings obey eq. (3) exactly.
+
+</details>
+
+### Why investors who differ are what identifies $x_a$
+
+Average the investor embeddings with wealth weights: $\sum_i S_i\lambda_i = \Lambda_S - \tfrac{\zeta_S}{\zeta_S}\Lambda_S
+= 0$. The wealth-weighted fund has no tilt, because together the funds hold the market.
+
+Now suppose every investor had the same $\Lambda_i$ and $\zeta_i$. Then every $\lambda_i$ is zero, and $x_a$ survives
+only inside $\delta_a$, as the single number $\Lambda_S'x_a/\zeta_S$. The price has squeezed $K$ numbers into one, and
+no fit of holdings can unsqueeze them. Each dimension of $x_a$ shows up in holdings only if investors weigh it
+differently, and investors whose strategies differ most tell you the most (pdf p. 9).
+
+One more condition: $\varepsilon_{ia}$ contains $-(\zeta_i/\zeta_S)\xi_{Sa}$, a factor of its own. It does no harm if
+all $\zeta_i$ are equal, when $\delta_a$ absorbs it, or if $x_a$ is uncorrelated with $\xi_{Sa}$ (pdf p. 51).
+
+### The low-rank fit and principal components
+
+Given holdings, find $\lambda_i$, $x_a$, $\delta_i$ and $\delta_a$ by penalised least squares (eq. 4, pdf p. 11):
+
+$$
+\begin{aligned}
+\min \sum_{i, a}\big(h_{ia} &- \lambda_i'x_a - \delta_i - \delta_a\big)^2 \\
+&+ \frac{\eta_\lambda}{IK}\sum_i\lambda_i'\lambda_i \\
+&+ \frac{\eta_x}{AK}\sum_a x_a'x_a.
+\end{aligned}
+$$
+
+The penalties $\eta_\lambda$ and $\eta_x$ pull the embeddings towards zero, as the ridge of
+[Chapter 30](/empirical-finance-lbs/chapters/30-shrinking-the-cross-section/) pulls the SDF weights. Stack the
+$\lambda_i'$ as the rows of an $I \times K$ matrix $U$ and the $x_a'$ as the rows of an $A \times K$ matrix $V$. Then
+the fit says $[h_{ia} - \delta_i - \delta_a] \approx UV'$: a matrix of rank $K$.
+
+**With every position held and no penalties, this is Chapter 6's PCA.** The steps:
+
+1. Normalise $\sum_a x_a = 0$, $\sum_a\delta_a = 0$ and $\sum_i\lambda_i = 0$; any other mean moves into the fixed
+   effects without changing a fitted value. Then the best $\delta_i$ is the row mean of $h_{ia}$, and the best
+   $\delta_a$ is the column mean minus the grand mean.
+2. Write $\tilde h_{ia}$ for the double-demeaned holdings and $\tilde h_i$ for row $i$ as an $A$-vector. What is left is
+   to minimise $\sum_{i,a}(\tilde h_{ia} - \lambda_i'x_a)^2$.
+3. Normalise the embeddings to unit variance and no correlation, $\tfrac1A\sum_a x_{ak}x_{al} = \mathbf{1}\{k = l\}$,
+   so the columns of $V/\sqrt A$ are $K$ orthonormal directions $w_k$. For fixed $V$, each $\lambda_i$ is an OLS fit of
+   $\tilde h_i$ on $V$, and the loss becomes $\sum_{i,a}\tilde h_{ia}^2 - I\sum_k w_k'\Sigma_h w_k$, with
+   $\Sigma_h = \tfrac1I\sum_i\tilde h_i\tilde h_i'$ the covariance of holdings across investors.
+4. That is the loss of Chapter 6's proof, with $\Sigma_h$ in place of $\Sigma$. The $K$ eigenvectors of $\Sigma_h$ with
+   the largest eigenvalues minimise it.
+
+So $x_a$ stacks $\sqrt A$ times the top $K$ eigenvectors, the PCA loadings of the holdings matrix. Dimension $k$
+explains $I\ell_k$, with $\ell_k$ its eigenvalue, out of the sum of squares of $h_{ia}$ around their mean, as a
+component's share does in Chapter 6.
+
+In real portfolios most positions are zero. Gabaix et al. try several readings of a zero (pdf pp. 12–13); in the
+variant we use, a position not held is missing, not a view, and the sums run only over the positions held. There is
+no closed form then. The library alternates ridge regressions: each fund's log holdings on the $x_a$ of the assets it
+holds, then each asset's on the $\lambda_i$ of its holders. We set $\eta_\lambda = \eta_x = 1$; the paper picks the
+penalties by ten-fold cross-validation (pdf p. 13).
+
+On seed 1, the first dimension explains 23.4% of the variance of log holdings and the second 16.9%, 40.3% together.
+The fixed effects alone explain 54.5%. With positions missing, the parts are not at right angles, so the shares need
+not add up to 100%. And our funds hold their favourites, so the missing positions are not missing at random.
+
+### Fixed only up to a rotation
+
+Take any $K \times K$ orthogonal matrix $H$: its columns are orthonormal, so $HH'$ is the identity. Replace $x_a$ by
+$H'x_a$ and $\lambda_i$ by $H'\lambda_i$. Every fitted value stays the same,
+$(H'\lambda_i)'(H'x_a) = \lambda_i'HH'x_a = \lambda_i'x_a$, and so does the normalisation. This is the rotation $H$ of
+[Chapter 31](/empirical-finance-lbs/chapters/31-latent-and-observable-factors/) once more. So the axes of the map
+have no names, and a new seed can turn or mirror the picture.
+
+What does survive the rotation is every angle. The cosine similarity of assets $a$ and $b$,
+
+$$
+\cos\angle(x_a, x_b) = \frac{x_a'x_b}{\lVert x_a\rVert\,\lVert x_b\rVert},
+$$
+
+is unchanged, because $(H'x_a)'(H'x_b) = x_a'x_b$ and rotations keep lengths. So similarities and nearest
+neighbours are identified, though the coordinates are not. On seed 1, after the best rotation the fitted embeddings
+miss the planted ones by 0.105 (root mean square; each coordinate has unit variance). That rotation maps the fitted
+first dimension mostly onto the planted second, with weight 0.968.
+
+### Three tests on the seeded economy
+
+The paper judges embeddings on three tasks that need only one quarter of data (pdf p. 4). "Characteristics" are four
+noisy observed proxies of $x_a$, and the "placebo" is $K$ random normal numbers per asset (Table 1, pdf p. 25).
+
+**Valuation.** Each quarter, regress log market value $p_a$ on log book value $b_a$ across assets; the residual
+$p^\perp_a$ is a valuation, a generalised market-to-book. Then fit $p^\perp_a = \text{const} + \beta'x_a + \varepsilon_a$
+by ridge on a random 80% of the assets, and score it on the other 20% with an **out-of-sample $R^2$**, one minus the
+variance of the errors over the variance of $p^\perp_a$, averaged over quarters (eqs. 10–12, pdf p. 20). Our seeded
+valuations load on the planted $x_a$. Over 20 quarters the fitted embeddings score 0.738, the characteristics
+0.433 and the placebo 0.007; the planted embeddings score 0.770.
+
+**Comovement.** Each month $m$, fit the cross-section of returns, $R_{am} = \text{const}_m + f_m'x_a + \varepsilon_{am}$,
+where $f_m$ are the month's factor realisations, and score it out of sample in the same way (eqs. 13–14, pdf p. 21).
+Over 36 seeded months the embeddings score 0.279, the characteristics 0.130 and the placebo −0.008.
+
+**A masked holding.** Fit the embeddings without 12 test funds, drawn from those that hold part of the universe. For
+each test fund, hide its second-largest position, and score the hidden stock and the 25 stocks the fund does not hold
+by their cosine similarity to the mean embedding of what it still holds: the rule of Word2Vec (eq. 5, pdf p. 14). The
+paper scores recommender fits by a logit instead (eq. 15, pdf p. 21). The hidden stock ranks first for 9 of the 12
+funds and in the top ten for 10. Placebo embeddings rank it first for none and in the top ten for 4; a random guess
+ranks it first with probability 1/26, about 3.8%.
+
+What this can and cannot show. Our valuations and returns load only on $x_a$, so embeddings must win once the fit
+recovers them; adding the characteristics even lowers the valuation score, to 0.711. The paper's findings, by
+direction only:
+
+- **Valuation:** four-dimensional embeddings beat the four characteristics, ten dimensions do better still, and the
+  placebo explains nothing (Figure 4, pdf p. 27). Adding the characteristics gains little (Figure 5, pdf p. 28).
+- **Comovement:** decades of selection make characteristics a high bar: ten-dimensional embeddings fall
+  short of six of them (Figure 8, pdf p. 31); adding the embeddings to the characteristics helps (Figure 9,
+  pdf p. 32), and embeddings of many more dimensions overtake them (Figure 10, pdf pp. 32–33).
+- **Masked holding:** Word2Vec beats both the characteristics and the recommender fits (Figure 11, pdf pp. 32–33), and
+  a transformer trained on masked positions beats everything at every dimension (Figure 12, pdf p. 34).
+
+Our funds hold exactly their favourites, which makes the masked guess easier than in data. One seed is one draw: on
+seeds 2 and 3, the hit rate is 8 and 5 of 12.
+
+### What the paper adds
+
+Gabaix et al. also borrow two newer tools from language models (pdf pp. 11 and 13–15). **Word2Vec** is a shallow
+neural network: order each portfolio by weight, and train the embeddings to predict a stock from its neighbours in
+that list. A **transformer** such as BERT gives each stock a *contextual* embedding, which depends on the other
+stocks in the portfolio, as "cold" means different things in "a cold drink" and "a cold welcome".
+
+## <span class="section-tag">Playground</span> Make the investors alike
+
+This copy opens on the Fit view.
+
+<EmbeddingMap client:visible initialView="fit" />
+
+<p class="try-this"><strong>Try this:</strong> drag "How much investors differ" to 0. The two dimensions now explain
+1.5% of the variance, the masked stock ranks first for 1 fund in 12, and on the map only 9 of the 40 stocks have a
+nearest neighbour from their own group. Drag it to 2: 74.6%, 9 of 12, and all 40. Back at 1, set the noise to 1.5: the
+share falls to 26.5% and the hit rate to 2 of 12. Press New seed a few times on the map: the cloud turns and flips,
+but the groups stay together.</p>
+
+## <span class="section-tag">Check yourself</span> Three questions
+
+<Quiz
+  client:visible
+  question="Every investor has the same demand loadings $\Lambda_i$ and the same elasticity $\zeta_i$. What can a fit of log holdings $h_{ia}$ learn about the embeddings $x_a$?"
+  options={["Each $x_a$ up to a rotation", "Only the single number $\\Lambda_S'x_a/\\zeta_S$ per asset, inside $\\delta_a$", "Each $x_a$ exactly", "Each $x_a$ up to its sign"]}
+  answer={1}
+  explanation="Then every $\lambda_i = \Lambda_i - (\zeta_i/\zeta_S)\Lambda_S$ is zero, and $x_a$ enters $h_{ia}$ only through the asset fixed effect $\delta_a$. Differences across investors are what reveal each dimension."
+/>
+
+<Quiz
+  client:visible
+  question="Replace every $x_a$ by $H'x_a$ and every $\lambda_i$ by $H'\lambda_i$, with $H$ orthogonal. Which of these changes?"
+  options={["The fitted values $\\lambda_i'x_a$", "The cosine similarity of two assets", "The coordinates of $x_a$ on the map", "The nearest neighbours of an asset"]}
+  answer={2}
+  explanation="$(H'\lambda_i)'(H'x_a) = \lambda_i'x_a$, and rotations keep inner products and lengths, so fits, angles and neighbours stay. Only the coordinates move, which is why the axes have no names."
+/>
+
+<Quiz
+  client:visible
+  question="Two assets have embeddings $x_a = (3, 4)'$ and $x_b = (4, 3)'$. What is their cosine similarity?"
+  options={["$0.96$", "$1$", "$24$", "$0.48$"]}
+  answer={0}
+  explanation="$x_a'x_b = 12 + 12 = 24$ and both lengths are $5$, so $\cos\angle(x_a, x_b) = 24/25 = 0.96$: the two point in almost the same direction."
+/>
+
+## <span class="section-tag">Recap & next up</span> What to remember
+
+- If investors use all they know, log holdings have a factor structure, $h_{ia} = \lambda_i'x_a + \delta_i + \delta_a +
+  \varepsilon_{ia}$, and the asset loadings $x_a$ are the asset embeddings.
+- Investors who differ identify the embeddings; with identical tastes, prices squeeze $x_a$ into one number per asset.
+- With every position held and no penalty, the fit is PCA of the double-demeaned holdings matrix. It fixes $x_a$ only
+  up to a rotation, but cosine similarities and nearest neighbours survive.
+- On our seeded economy the embeddings beat noisy characteristics and a placebo on all three tests. In the paper they
+  win on valuation, characteristics stay hard to beat on comovement, and language models win on the masked holding.
+
+**Next up:** Chapter 65, *Does peer review help predict returns?*: published predictors against predictors found by
+data mining.
+
+### Further reading
+
+- Gabaix, Koijen, Richmond & Yogo (2024)
+- Koijen & Yogo (2019)
