@@ -1,0 +1,355 @@
+---
+title: "Intermediary asset pricing"
+part: 16
+chapter: 58
+difficulty: 3
+prerequisites: [17, 26]
+summary: "When financial intermediaries are the marginal investors, their capital sets risk premia: nearly flat while capital is plentiful, steep once it is scarce, and factors built from their balance sheets price the cross-section."
+---
+
+import IntermediaryModel from '../../components/plots/IntermediaryModel';
+import SMLPlot from '../../components/plots/SMLPlot';
+import Callout from '../../components/ui/Callout.astro';
+import { Quiz } from '../../components/ui/Quiz';
+
+<Callout type="note" title="What you need from Chapters 17 and 26">
+[Chapter 17](/empirical-finance-lbs/chapters/17-cross-sectional-regressions-and-fama-macbeth/) estimates betas by
+time-series regressions, then prices of risk $\lambda$ by regressing average returns on the betas.
+[Chapter 26](/empirical-finance-lbs/chapters/26-gmm-for-asset-pricing-models/) writes a linear SDF,
+$\SDF{M_{t+1}} = 1 - b'(\Factor{f_{t+1}} - \mathbb{E}\Factor{f})$, and shows that $\lambda = \Sigma_f b$.
+</Callout>
+
+## <span class="section-tag">Hook</span> Two balance sheets in one crisis
+
+The primary dealers are the banks and broker-dealers that trade directly with the New York Fed. Divide the market
+value of their equity by their assets and you get their **capital ratio**. In June 2007 it was 7.0%. In February
+2009 it was 2.2%, the lowest month from 1970 to 2018 in He, Kelly & Manela's series. Their market leverage, assets over equity, rose from 14.2 in the second quarter of 2007
+to 37.7 in the first quarter of 2009.
+
+The Financial Accounts tell another story. Broker-dealers' book leverage, assets over assets minus liabilities,
+fell over the same quarters, from 45.0 to 28.1. One measure says intermediaries took on far more leverage in the
+crisis. The other says they cut it.
+
+If these firms, not households, set the prices of bonds, options and currencies, should their balance sheets
+enter the SDF in place of consumption? And if so, which balance sheet?
+
+## <span class="section-tag">Intuition</span> When the middlemen run short of capital
+
+The Euler equation of [Chapter 8](/empirical-finance-lbs/chapters/08-euler-equation-and-sdf/) holds for an investor
+who trades the asset freely. A household that never trades mortgage bonds or index options need not satisfy it
+for those assets, so its consumption says little about their prices.
+[Chapter 35](/empirical-finance-lbs/chapters/35-equity-premium-and-risk-free-rate-puzzles/) showed that consumption
+struggles to price even stocks. Where intermediaries do the trading, the **marginal investor**, whose Euler
+equation holds, is the intermediary, and its marginal value of wealth is the SDF.
+
+He & Krishnamurthy (2013) build an economy around this idea. It has two groups.
+
+- **Specialists** run the intermediaries and put all their wealth $E_t$ into them as equity.
+- **Households** cannot hold the risky asset themselves. A share $\omega_{\text{bond}}$ of them hold only bonds.
+  The rest want to invest through the intermediaries.
+
+The friction: households put at most $\chi$ dollars into an intermediary for each dollar of the
+specialists' own equity:
+
+$$
+H_t \le \chi E_t.
+$$
+
+He & Krishnamurthy motivate it by moral hazard: households want the managers' own money at stake (pdf p. 9).
+
+Track one number, the **capital share** $E_t/P_t$: the specialists' equity as a share of the assets that
+intermediaries hold. When it is high, the constraint is slack, and the asset's risk is spread over everyone's
+money. When it falls far enough, the constraint binds. Households cannot add money, so each dollar of specialist
+equity must carry more of the asset. Specialists' consumption swings more, and they demand a higher premium.
+
+The widget solves the economy at the paper's Table 2 values (pdf p. 23). The constraint binds in the shaded
+region.
+
+<IntermediaryModel client:visible />
+
+<p class="try-this"><strong>Try this:</strong> with $\chi = 4$ the cut-off is a capital share of 9.1%. The ring sits
+at 15%, where the premium is 3.20% a year. The default loss of 10 points moves the economy to 5%: the premium is
+4.76% and the Sharpe ratio rises from 0.35 to 0.51. Now set $\chi$ to 8. The cut-off falls to 4.8%, so at 5% the
+constraint is slack and the premium is only 3.24%.</p>
+
+<p class="try-this"><strong>Try this too:</strong> switch to "Shock" and press Play. With seed 1 the capital share
+climbs back as specialists earn the high premium; the constraint first stops binding after 64 months. New seeds
+show paths that sink deeper first.</p>
+
+<Callout type="key">When intermediaries are the marginal investors, risk premia depend on their capital. Plentiful
+capital leaves premia nearly flat; once the equity constraint binds, premia rise steeply as capital falls.</Callout>
+
+## <span class="section-tag">Formalisation</span> From the constraint to the cross-section
+
+### The economy
+
+The dividend follows $dD_t/D_t = \mu_d\,dt + \sigma_d\,dB_t$, where $dB_t$ is the increment of a Brownian motion
+(eq. 1, pdf p. 7). Specialists maximise $\mathbb{E}\int_0^\infty \delta^t C_t^{1-\gamma}/(1-\gamma)\,dt$. Households
+have log utility, consume $(-\log\delta)W^H_t$ and earn labour income $\iota D_t$ (pdf pp. 12–14). Bonds are in
+zero net supply, so $E_t + W^H_t = P_t$. Table 2 sets
+$\chi = 4$, $\omega_{\text{bond}} = 0.6$, $\mu_d = 1.84\%$, $\sigma_d = 9\%$, $-\log\delta = 5\%$, $\gamma = 2$ and
+$\iota = 1.3$, all a year.
+
+The paper writes $m$ for $\chi$, $w_t$ for $E_t$, $\lambda$ for $\omega_{\text{bond}}$, $\alpha^I_t$ for $w^I_t$ below,
+and $\rho$ for $-\log\delta$. We change them because $m_{t+1}$ is the log SDF, $w$ a portfolio weight, $\lambda$ a
+price of risk, $\alpha$ a pricing error and $\rho$ a Campbell–Shiller constant.
+
+### Where the constraint binds
+
+Households that hold risky assets have wealth $(1 - \omega_{\text{bond}})W^H_t$ and would put all of it into the
+intermediaries. The constraint stops them when that sum exceeds $\chi E_t$. Write $W^H_t = P_t - E_t$ and solve:
+
+$$
+\begin{aligned}
+(1 {-} \omega_{\text{bond}})(P_t {-} E_t) &> \chi E_t \\
+(1 {-} \omega_{\text{bond}})P_t &> (1 {+} \chi {-} \omega_{\text{bond}})E_t \\
+\frac{E_t}{P_t} &< \frac{1 - \omega_{\text{bond}}}{1 + \chi - \omega_{\text{bond}}}.
+\end{aligned}
+$$
+
+At Table 2's values the cut-off is $0.4/4.4 = 9.1\%$, the figure the paper reports (pdf p. 24).
+
+### The intermediary's leverage
+
+Only intermediaries hold the risky asset, so their portfolio weight on it is
+$w^I_t = P_t/(E_t + H_t)$: assets over all the money invested. When the constraint is slack,
+$H_t = (1 - \omega_{\text{bond}})(P_t - E_t)$. Divide top and bottom by $P_t$ and collect terms:
+
+$$
+\begin{aligned}
+w^I_t &= \frac{1}{E_t/P_t + (1 - \omega_{\text{bond}})(1 - E_t/P_t)} \\
+&= \frac{1}{1 - \omega_{\text{bond}}(1 - E_t/P_t)}.
+\end{aligned}
+$$
+
+When it binds, $H_t = \chi E_t$, so
+
+$$
+w^I_t = \frac{1}{(1 + \chi)\,E_t/P_t}.
+$$
+
+Both give 2.2 at the cut-off. Above it, $w^I_t$ drifts down slowly: 2.04 at a capital share of 15%. Below it,
+$w^I_t$ doubles each time the capital share halves: 4.0 at 5%.
+
+### Why the premium is flat, then steep
+
+Specialists are the marginal investors, so their consumption prices the asset (eq. 15, pdf p. 17):
+
+$$
+\mathbb{E}_t[dR_t]/dt - r^f_t = \gamma\,\sigma_{C,t}\,\sigma_{R,t},
+$$
+
+where $\sigma_{C,t}$ is the volatility of $dC_t/C_t$, $\sigma_{R,t}$ that of the return and $r^f_t$ the riskless
+rate. The paper's intuition (pdf p. 25) takes one more step. To first order, specialists' consumption moves with
+their wealth, whose return is $r^f_t\,dt + w^I_t(dR_t - r^f_t\,dt)$. So $\sigma_{C,t} \approx w^I_t\sigma_{R,t}$, and
+
+$$
+\mathbb{E}_t[dR_t]/dt - r^f_t \approx \gamma\,w^I_t\,\sigma_{R,t}^2.
+$$
+
+The paper prints $(w^I_t)^2$ here, but its step gives one power, which the dashed curve draws. The premium follows
+$w^I_t$, because $\sigma_{R,t}$ barely moves: from 9.2% to 9.6% a year for capital shares from 4% to 60%. Slack,
+$w^I_t$ changes little, so the premium is nearly flat: 2.34% at a capital share of 60%, 3.20% at 15%. Binding,
+$w^I_t$ grows like one over the capital share, and so does the premium: 9.11% at 2%. The approximation overstates
+the level (3.51% at 15%) but gets the shape.
+
+### How often the constraint binds
+
+We simulate one seeded path (seed 1) of 100,000 years month by month, after 1,000 years of burn-in, and average
+over the months in each region. The paper's Table 3 (pdf p. 29) averages over 5,000 paths.
+
+| | Ours: all / slack / binds | He & Krishnamurthy: all / slack / binds |
+|---|---|---|
+| Share of months | 100 / 66.1 / 33.9% | 100 / 64.45 / 33.55% |
+| Risk premium | 3.43 / 3.14 / 3.98% | 3.41 / 3.14 / 3.99% |
+| Sharpe ratio | 0.37 / 0.34 / 0.43 | 0.37 / 0.34 / 0.43 |
+| Riskless rate | 0.62 / 0.87 / 0.13% | 0.62 / 0.87 / 0.12% |
+
+Their table's two shares sum to 98%; their text says the economy is slack 66.45% of the time. The binding region
+is common, but the steep part is rare: the premium exceeds 6% in 1.47% of our months (their probability: 1.58%).
+As in the habit model of [Chapter 37](/empirical-finance-lbs/chapters/37-internal-and-external-habits/), the price
+of risk rises in bad times; here bad times mean scarce intermediary capital.
+
+### From the model to an SDF you can test
+
+He, Kelly & Manela (2017) take the idea to data. They write the intermediary's marginal value of wealth as
+$\Lambda_t \propto \delta^t(\eta_tW_t)^{-\gamma}$ (eq. 2, pdf p. 10), where $\eta_t$ is the intermediaries' capital
+ratio (not the SDF intercept of Chapter 22) and $W_t$ aggregate wealth. The SDF is the ratio
+$\SDF{M_{t+1}} = \Lambda_{t+1}/\Lambda_t$, so
+
+$$
+\begin{aligned}
+\log\SDF{M_{t+1}} = {} & \log\delta - \gamma\log\frac{\eta_{t+1}}{\eta_t} \\
+& - \gamma\log\frac{W_{t+1}}{W_t}.
+\end{aligned}
+$$
+
+Over a quarter the changes are small. Use $e^x \approx 1 + x$ and $\log(1 + g) \approx g$: $\SDF{M_{t+1}}$ is, to
+first order, linear in the growth of the capital ratio and the return on wealth, the form of Chapter 26 with two
+factors. Then $\mathbb{E}[\Ret{R^e_i}\SDF{M}] = 0$ gives
+
+$$
+\mathbb{E}[\Ret{R^e_{i,t+1}}] = \lambda_0 + \beta_{i,\eta}\lambda_\eta + \beta_{i,W}\lambda_W,
+$$
+
+with $\lambda_\eta = \gamma\sigma^2_{\eta^\Delta}$ and $\lambda_W = \gamma\sigma^2_W$ (eq. 3, pdf p. 12): both prices
+are positive, because a dollar is worth more when intermediaries' capital falls. Here $\lambda_\eta$ is a premium
+per unit of beta, not Chapter 38's price per unit of variance. The tests also fit a zero-beta rate $\lambda_0$,
+and the market's excess return stands in for the return on wealth. This is the two-pass test of Chapter 17.
+
+Adrian, Etula & Muir (2014) use one factor: $\SDF{M_{t+1}} = 1 - b(\Factor{\mathit{LevFac}_{t+1}} -
+\mathbb{E}\,\Factor{\mathit{LevFac}})$, with $b > 0$ (pdf p. 14; they leave out the mean, which does not change
+$b$).
+
+### Two ways to measure intermediary capital
+
+**Leverage.** Adrian, Etula & Muir take broker-dealers' total financial assets and liabilities from the Federal
+Reserve's Financial Accounts. Book leverage is $\mathit{Lev}_t = \text{assets}/(\text{assets} - \text{liabilities})$
+(pdf p. 10). The factor $\Factor{\mathit{LevFac}_{t+1}}$ is $\Delta\log\mathit{Lev}_{t+1} = \log\mathit{Lev}_{t+1} -
+\log\mathit{Lev}_t$ with its seasonal pattern removed by quarter-of-year dummies, estimated in real time on the data
+up to each date (pdf p. 12).
+
+**Capital ratio.** He, Kelly & Manela sum over the primary dealers' holding companies (eq. 6, pdf p. 15):
+
+$$
+\eta_t = \frac{\sum_i \text{equity}_{i,t}}{\sum_i(\text{equity}_{i,t} + \text{debt}_{i,t})}.
+$$
+
+Equity is at market value and debt at book value, because the market value of debt is not observed.
+
+The ratio is persistent, so they take its AR(1) innovation, $\eta_{t+1} = \mu_\eta + \phi_\eta\eta_t + u_{t+1}$, and
+scale it into a growth rate, $\Factor{\eta^\Delta_{t+1}} = u_{t+1}/\eta_t$. On 1970–2012 we estimate
+$\phi_\eta = 0.945$ a quarter; they report 0.94 (pdf p. 15).
+
+The capital ratio used here is He, Kelly & Manela's posted series, which they allow for non-commercial use; we use it
+for teaching. Today's Financial Accounts differ from the vintage Adrian, Etula & Muir used: our rebuilt
+$\Factor{\mathit{LevFac}}$ correlates only 0.668 with their published factor over 1970–2012. So every test below
+uses the published factor, which comes with He, Kelly & Manela's files.
+
+### Why the two signs disagree
+
+Leverage is one over the capital ratio. Adrian, Etula & Muir find a positive price on leverage growth; He, Kelly &
+Manela find a positive price on capital-ratio growth, so a negative one on leverage growth (pdf p. 6). Both say
+that intermediary distress means bad times. They disagree on what leverage does then: broker-dealers' book leverage
+is pro-cyclical, their holding companies' market leverage counter-cyclical. The Hook showed both in 2008.
+Broker-dealers shrank their assets faster than their book equity, while the holding companies' share prices fell
+faster than their assets. The firms also differ: a sector in the Financial Accounts against a list of primary
+dealers (pdf p. 6). Over 1970–2012 the two factors correlate only 0.14.
+
+### The tests
+
+Prices of risk are per quarter, as He, Kelly & Manela report them. Each test has the factor, the market and an
+intercept, on 1970Q1–2012Q4 for the 25 portfolios and 1986Q1–2012Q4 for the Treasury zeros. In parentheses are
+the Fama–MacBeth $t$-statistic and then Shanken's (Chapter 18); their second one is from GMM. The $R^2$ intervals
+are the bootstrap of [Chapter 28](/empirical-finance-lbs/chapters/28-skeptical-look-at-asset-pricing-tests/).
+
+| Assets, factor | Ours: price of risk | Ours: $R^2$ [interval] | Theirs: price, $R^2$ |
+|---|---|---|---|
+| 25 size–B/M, capital | 0.050 (1.80, 1.61) | 0.445 [0.04, 0.79] | 0.07 (2.14, 2.16), 0.53 |
+| 25 size–B/M, leverage | 0.127 (2.90, 2.25) | 0.625 [0.13, 0.83] | 0.14 (3.11, 2.54), 0.70 |
+| 10 Treasury zeros, capital | −0.122 (−2.13, −1.56) | 0.999 | — |
+| 10 Treasury zeros, leverage | −0.116 (−0.91, −0.58) | 1.000 | — |
+
+"Theirs" is He, Kelly & Manela's Table 5 (capital) and Table 8 (leverage), pdf pp. 53 and 56. On the 25
+portfolios both prices are positive, and ours are a little smaller, perhaps because French revises his portfolios. The $R^2$ intervals are wide, from 0.04 to 0.79 for the capital factor:
+as Chapter 28 warned, the 25 portfolios cannot tell a good fit from a poor one.
+
+On Treasuries an $R^2$ near 1 means nothing: three coefficients fit ten average returns that lie almost on a line
+in maturity. Both prices come out negative. Adrian, Etula & Muir (Table VI, pdf p. 51) find 52.90% a year on six
+CRSP maturity portfolios, 1968–2009, with the factor alone ($t$-Shanken 1.65). Our zero-coupon bonds start in 1986,
+when our copy of the public Treasury curve begins, so we do not reproduce their result.
+
+He, Kelly & Manela test seven asset classes: equities, US government and corporate bonds, sovereign bonds,
+options, credit default swaps, commodities and currencies (pdf pp. 16–17). Most of those portfolios rest on licensed
+data, such as Markit's swap spreads, which this site cannot publish. So we test only equities and Treasuries.
+
+The price over the factor's variance, $\lambda_\eta/\sigma^2_{\eta^\Delta}$, is the $\gamma$ of
+$\lambda_\eta = \gamma\sigma^2_{\eta^\Delta}$, the intermediary's risk aversion: 3.07 for us, 4.21 in their
+Table 5.
+
+### Why a non-traded factor's price looks large
+
+The leverage price, 0.127 a quarter, is 51.0% a year. Adrian, Etula & Muir explain why (pdf p. 20). Project the
+factor on returns, $\Factor{f_t} = a + w'\Ret{R^e_t} + \text{noise}$, where $w'\Ret{R^e_t}$
+is the **mimicking portfolio** and the noise is uncorrelated with every return. The noise adds variance to the
+factor but no covariance. So
+
+$$
+\begin{aligned}
+\beta_{i,f} &= \frac{\operatorname{Cov}(\Ret{R^e_i}, \Factor{f})}{\operatorname{Var}(\Factor{f})}
+= \frac{\operatorname{Cov}(\Ret{R^e_i}, w'\Ret{R^e})}{\operatorname{Var}(\Factor{f})} \\
+&= \frac{\operatorname{Cov}(\Ret{R^e_i}, w'\Ret{R^e})}{\operatorname{Var}(w'\Ret{R^e})}\cdot\frac{\operatorname{Var}(w'\Ret{R^e})}{\operatorname{Var}(\Factor{f})}.
+\end{aligned}
+$$
+
+Every beta shrinks by the variance ratio $\operatorname{Var}(\Factor{f})/\operatorname{Var}(w'\Ret{R^e})$, so
+$\hat\lambda$ grows by it, and the $R^2$ does not change. Projected on the 25
+portfolios, the leverage factor's ratio is 4.39, so its traded price is 2.91% a quarter, or 11.6% a year. Adrian,
+Etula & Muir find a price of 62% a year, a ratio of about 6 and a traded price of about 10%. The capital factor's
+ratio is only 1.37: it is built from share prices, so it is nearly a return already.
+
+## <span class="section-tag">Playground</span> Intermediary betas and average returns
+
+This is the plot of [Chapter 7](/empirical-finance-lbs/chapters/07-mean-variance-and-the-capm/) with an
+intermediary beta in place of the market beta. With the market in both passes, each dot is its average less its
+market part, so the line is the fit and the vertical gaps are the pricing errors.
+
+<SMLPlot client:visible capitalBeta />
+
+<p class="try-this"><strong>Try this:</strong> start with the capital ratio and the market. The slope is 19.9% a year
+per unit of beta, and the $R^2$ is 0.44. Small growth stocks have a beta of −0.08 and a pricing error of −5.4% a
+year; small value stocks have 0.23 and +2.0%. Now choose "Factor alone". The slope falls to 0.2% and the $R^2$ to
+0.00: without the market, the capital betas, from 0.49 to 0.84, mostly measure market risk.</p>
+
+<p class="try-this"><strong>Try this too:</strong> switch to leverage. The slope is 51.0% a year with the market and
+52.6% without it, and the $R^2$ is 0.62 either way. With the market its betas run only from −0.05 to 0.11, which is
+why the price per unit of beta is so large.</p>
+
+## <span class="section-tag">Check yourself</span> Three questions
+
+<Quiz
+  client:visible
+  question="With $\chi = 4$ and $\omega_{\text{bond}} = 0.6$, a loss takes the capital share $E_t/P_t$ from 15% to 5%. What is the intermediary's weight $w^I_t$ on the risky asset after the loss?"
+  options={["2.2, as at the cut-off", "4.0, from $w^I_t = 1/((1 + \\chi)E_t/P_t)$", "1.0", "20"]}
+  answer={1}
+  explanation="The cut-off is $0.4/4.4 = 9.1\%$, so at 5% the constraint binds. Then $w^I_t = 1/(5 \times 0.05) = 4.0$: each dollar of specialist equity carries four dollars of the asset, and the premium rises with it."
+/>
+
+<Quiz
+  client:visible
+  question="In 2008 broker-dealers' book leverage fell while primary dealers' market leverage rose. What does this imply for the two factors?"
+  options={["One paper has a sign error", "Leverage growth gets a positive price in one paper and a negative one in the other", "The two factors are the same", "Only consumption can be the SDF"]}
+  answer={1}
+  explanation="Both papers say intermediary distress means bad times. Book leverage falls then and market leverage rises, so Adrian, Etula & Muir price leverage growth positively and He, Kelly & Manela price capital-ratio growth positively."
+/>
+
+<Quiz
+  client:visible
+  question="A non-traded factor has a price of risk of 40% a year, and its variance is 4 times that of its mimicking portfolio. What is the price of the traded risk?"
+  options={["160% a year", "40% a year", "10% a year", "It cannot be known"]}
+  answer={2}
+  explanation="Noise uncorrelated with returns shrinks every beta by the variance ratio, so the estimated price grows by it. The mimicking portfolio's price is $40\% / 4 = 10\%$ a year."
+/>
+
+## <span class="section-tag">Recap & next up</span> What to remember
+
+- Where intermediaries do the trading, their marginal value of wealth is the SDF.
+- If households invest at most $\chi$ per dollar of specialist equity, the constraint binds when
+  $E_t/P_t < (1 - \omega_{\text{bond}})/(1 + \chi - \omega_{\text{bond}})$, 9.1% at Table 2's values.
+- The premium is about $\gamma w^I_t\sigma^2_{R,t}$. Slack, $w^I_t$ hardly moves and the premium is nearly flat;
+  binding, $w^I_t = 1/((1 + \chi)E_t/P_t)$ and the premium rises steeply.
+- The book leverage factor and the capital ratio factor both price the 25 portfolios, with opposite signs on
+  leverage: book leverage is pro-cyclical, market leverage counter-cyclical.
+- The $R^2$ intervals are wide, and a non-traded factor's price is inflated by its noise.
+
+**Where this fits.** [Chapter 57](/empirical-finance-lbs/chapters/57-agency-benchmarking-and-indexing/) showed
+benchmarks moving prices; Part XVI puts intermediaries' capital into the SDF.
+
+**Next up:** *Slow-moving capital and liquidity spirals* asks why prices recover slowly after a shock when capital
+arrives slowly, and how margins can turn a loss into a spiral. *CIP violations and capital regulation* follows.
+
+### Further reading
+
+- He & Krishnamurthy (2013)
+- Adrian, Etula & Muir (2014)
+- He, Kelly & Manela (2017)
