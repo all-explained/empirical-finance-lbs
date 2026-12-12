@@ -588,6 +588,23 @@ points, as in the paper's tables.
 | $\mathit{ts}^{\mathrm{3m}-\mathrm{1m}}_{i,t}$ | — | Term spread of the basis (Chapter 60), $\lvert x^{\mathrm{3m}}_{i,t}\rvert - \lvert x^{\mathrm{1m}}_{i,t}\rvert$, regressed on $\mathit{QendM}_t$ as in eq. (18) of the paper, which writes $ts_{t,3M-1M}$. Italic letters, as in $\mathit{tp}^{(n)}_t$; not the term premium $\mathit{tp}$ |
 
 
+### Part XVII: frontier topics (Chapters 61–66)
+
+Chapter 65 compares published predictors with data-mined signals in `src/lib/finance/peerReview.ts`, after Chen,
+Lopez-Lira & Zimmermann (2024). Means are decimals per month. A strategy is normalised when it is scaled so that its
+in-sample mean is 100 bps a month; its post-sample mean on that scale is then 100 times its retention
+$\bar R^{\text{PS}}_i/\bar R^{\text{IS}}_i$.
+
+| Symbol | Macro | Meaning |
+|---|---|---|
+| $\bar R^{\text{IS}}_i$, $\bar R^{\text{PS}}_i$ | — | Mean long–short return of signal $i$ in its original (in-sample) period and after it (post-sample), per month (Chapter 65). The paper writes $\bar r^{\text{IS}}_i$ and $\bar r^{\text{PS}}_i$; here a lower-case $r$ is a log return and these returns are simple, so they take the capital $R$ and the bar of §3's sample mean $\bar R_i$. The curriculum writes $\hat\mu^{\text{IS}}$ and $\mu^{\text{OOS}}$, replaced by this pair: a hat is a posterior mean in Part XIV, and OOS labels the out-of-sample $R^2$ of Chapters 13 and 53 |
+| $\mu_i$, $\Delta\mu_i$ | — | Stable and unstable parts of signal $i$'s expected return (Chapter 65), the paper's symbols: $\bar R^{\text{IS}}_i = \mu_i + \bar\varepsilon^{\text{IS}}_i$ and $\bar R^{\text{PS}}_i = \mu_i + \Delta\mu_i + \bar\varepsilon^{\text{PS}}_i$ (eqs. 3–4). §3's mean $\mu$ with a signal index; the drifting mean $\mu_t$ of Part XIV carries a date instead. $\Delta$ marks a change, as in $\Delta d_{t+1}$ |
+| $\bar\varepsilon^{\text{IS}}_i$, $\bar\varepsilon^{\text{PS}}_i$ | — | Sampling noise in the two means of signal $i$ (Chapter 65), the paper's symbols: the time average of §3's shock $\varepsilon$, with mean zero and standard deviation $\sigma_e$ in sample |
+| $d$ | — | Decay (Chapter 65): the share of the in-sample mean lost after the sample, $\mathbb{E}[\bar R^{\text{PS}}_i] = (1 - d)\,\bar R^{\text{IS}}_i$, so $1 - d$ is the retention. The paper uses the word. It never carries a date, so it never reads as the log dividend $d_t$ of §3 |
+| $\bar\mu$, $\sigma_\mu$; $\sigma_e$ | — | Prior mean and standard deviation of the stable means across signals, $\mu_i \sim N(\bar\mu, \sigma_\mu^2)$, and the sampling standard deviation of $\bar R^{\text{IS}}_i$, $\sigma_e = \sigma/\sqrt T$ (Chapter 65), the curriculum's symbols. Shrinkage gives $\mathbb{E}[\mu_i \mid \bar R^{\text{IS}}_i] = \bar\mu + (1 - \tfrac{\sigma_e^2}{\sigma_e^2 + \sigma_\mu^2})(\bar R^{\text{IS}}_i - \bar\mu)$. This is Chapter 50's update with $\mu_0 = \bar\mu$, $\tau_0 = \sigma_\mu$ and one observation of noise $\sigma_e$: Part XIV's prior describes one mean, this one the spread of means across signals. The bar is not the long-run mean $\bar\mu$ of Chapter 50's drifting mean, and the $e$ is a label, not the regression error $e$ of Part XIV |
+| $\mathcal{P}$, $\mathcal{D}$ | — | The set of peer-reviewed (published) signals and the set of data-mined signals (Chapter 65), the paper's symbols. Calligraphic, so they never read as a price $P_t$, a dividend $D_t$ or the measure $\mathbb{P}$; Chapter 39's disaster factors $\mathcal{D}_0$, $\mathcal{D}_i$ always carry a subscript |
+| $R^a_{i,t}$; $\hat\beta^{\text{IS}}_i$, $\hat\beta^{\text{PS}}_i$ | — | Abnormal return of signal $i$ in month $t$ (Chapter 65, eq. 2): $R^a_{i,t} = R_{i,t} - \hat\beta^{\text{IS}\prime}_i f_t$ in the original sample and $R_{i,t} - \hat\beta^{\text{PS}\prime}_i f_t$ after it, with betas from a regression on a constant and the factors in that period, so its mean there is the period's alpha. The paper writes $r^a_{i,t} = r_{i,t} - \hat\beta^{(s)}_i f_t$; here a lower-case $r$ is a log return, and a superscript in parentheses is a bond maturity. The superscript $a$ is a label, not the intercept $a_i$ |
+
 ### Probability and statistics
 
 | Symbol | Macro | Meaning |
