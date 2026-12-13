@@ -230,7 +230,7 @@ export default function EmbeddingMap({ initialView = 'map' }: { initialView?: Vi
             ))}
             <dt>{K} dims explain</dt>
             <dd style={{ color: 'var(--c-model)' }}>{pct(twoDimensions)}</dd>
-            <dt>Masked hit rate</dt>
+            <dt>Masked stock ranked first</dt>
             <dd>{masked.ranks.filter((r) => r === 1).length} of {masked.ranks.length} funds</dd>
           </dl>
         </>

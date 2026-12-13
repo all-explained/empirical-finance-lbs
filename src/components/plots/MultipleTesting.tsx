@@ -261,7 +261,7 @@ function PublishedAgainstMined() {
               <dd>{pct1(decay.meanRetention)}</dd>
               <dt>● Mined retention</dt>
               <dd>{pct1(mined.retention)}</dd>
-              <dt>Shrinkage alone</dt>
+              <dt>Retention, shrinkage alone</dt>
               <dd>{pct1(shrinkage.retention)}</dd>
               <dt>Seed</dt>
               <dd>{seed}</dd>
