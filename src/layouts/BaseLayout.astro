@@ -1,6 +1,8 @@
 ---
 import '../styles/global.css';
 import ThemeToggle from '../components/layout/ThemeToggle.astro';
+import CourseNav from '../components/layout/CourseNav.astro';
+import { PANE_STORAGE_KEY, PANE_WIDE_QUERY } from '../lib/pane';
 import { url } from '../data/curriculum';
 
 interface Props {
@@ -8,7 +10,7 @@ interface Props {
   description?: string;
 }
 const { title, description = 'An interactive, visual course on empirical asset pricing — from first principles to PhD level.' } = Astro.props;
-const fullTitle = title === 'Empirical Finance, Explained' ? title : `${title} · Empirical Finance, Explained`;
+const fullTitle = `${title} · Empirical Finance, Explained`;
 const canonicalUrl = new URL(Astro.url.pathname, Astro.site ?? 'https://all-explained.github.io').href;
 const previewImage = new URL(url('course-preview.svg'), Astro.site ?? 'https://all-explained.github.io').href;
 ---
@@ -37,10 +39,22 @@ const previewImage = new URL(url('course-preview.svg'), Astro.site ?? 'https://a
         if (saved === 'light' || saved === 'dark') document.documentElement.dataset.theme = saved;
       } catch {}
     </script>
+    <script is:inline define:vars={{ key: PANE_STORAGE_KEY, query: PANE_WIDE_QUERY }}>
+      // Runs before first paint, so the pane never flashes. The same rule as initialPaneState in src/lib/pane.ts.
+      try {
+        let saved = null;
+        try { saved = localStorage.getItem(key); } catch {}
+        document.documentElement.dataset.pane = matchMedia(query).matches && saved !== 'closed' ? 'open' : 'closed';
+      } catch {}
+    </script>
   </head>
   <body>
     <a class="skip-link" href="#main">Skip to content</a>
     <header class="site-header">
+      <button class="pane-toggle" type="button" aria-controls="course-pane" aria-expanded="false" title="Show or hide the course contents">
+        <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="4.5" width="17" height="15" rx="2.5"/><path d="M9.5 4.5v15"/></g></svg>
+        <span>Contents</span>
+      </button>
       <a class="brand" href={url()}>
         <svg viewBox="0 0 32 32" width="26" height="26" aria-hidden="true">
           <path d="M3 24 L10 17 L17 20 L29 8" fill="none" stroke="var(--ui-accent)" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" />
@@ -49,11 +63,18 @@ const previewImage = new URL(url('course-preview.svg'), Astro.site ?? 'https://a
         <span>Empirical Finance, Explained</span>
       </a>
       <div class="header-actions">
-        <slot name="header-actions" />
         <ThemeToggle />
       </div>
     </header>
-    <slot />
+    <div class="shell">
+      <aside id="course-pane" class="course-pane" aria-label="Course contents">
+        <CourseNav />
+      </aside>
+      <div id="shell-main" class="shell-main">
+        <slot />
+      </div>
+    </div>
+    <div class="pane-backdrop" aria-hidden="true"></div>
     <footer class="site-footer">
       <span>© 2026 Jesus Villota Miranda</span>
       <span aria-hidden="true">·</span>
@@ -64,20 +85,131 @@ const previewImage = new URL(url('course-preview.svg'), Astro.site ?? 'https://a
   </body>
 </html>
 
+<script>
+  import { PANE_STORAGE_KEY, PANE_WIDE_QUERY, initialPaneState, type PaneState } from '../lib/pane';
+
+  const root = document.documentElement;
+  const toggle = document.querySelector<HTMLButtonElement>('.pane-toggle')!;
+  const pane = document.querySelector<HTMLElement>('#course-pane')!;
+  const behind = [document.querySelector<HTMLElement>('#shell-main')!, document.querySelector<HTMLElement>('.site-footer')!];
+  const backdrop = document.querySelector<HTMLElement>('.pane-backdrop')!;
+  const wide = matchMedia(PANE_WIDE_QUERY);
+
+  const saved = () => {
+    try { return localStorage.getItem(PANE_STORAGE_KEY); } catch { return null; }
+  };
+
+  /** Put the current chapter in the middle of the pane without scrolling the page itself. */
+  function showCurrent() {
+    const current = pane.querySelector<HTMLElement>('[aria-current="page"]');
+    if (!current) return;
+    const box = current.getBoundingClientRect();
+    const frame = pane.getBoundingClientRect();
+    pane.scrollTop += box.top - frame.top - (frame.height - box.height) / 2;
+  }
+
+  function apply(state: PaneState) {
+    root.dataset.pane = state;
+    toggle.setAttribute('aria-expanded', String(state === 'open'));
+    // The drawer covers the page: the page behind it cannot be reached by keyboard or screen reader until it closes.
+    const covered = state === 'open' && !wide.matches;
+    for (const element of behind) element.toggleAttribute('inert', covered);
+    if (state === 'open') showCurrent();
+  }
+
+  toggle.addEventListener('click', () => {
+    const next: PaneState = root.dataset.pane === 'open' ? 'closed' : 'open';
+    apply(next);
+    // Only a choice made on a wide screen is remembered; the drawer on a phone always starts closed.
+    if (wide.matches) {
+      try { localStorage.setItem(PANE_STORAGE_KEY, next); } catch { /* storage unavailable */ }
+    } else if (next === 'open') {
+      (pane.querySelector<HTMLElement>('[aria-current="page"]') ?? pane.querySelector<HTMLElement>('a'))?.focus({ preventScroll: true });
+    }
+  });
+
+  function closeDrawer() {
+    apply('closed');
+    toggle.focus();
+  }
+  backdrop.addEventListener('click', closeDrawer);
+  document.addEventListener('keydown', (event) => {
+    if (event.key === 'Escape' && root.dataset.pane === 'open' && !wide.matches) closeDrawer();
+  });
+  // A link in the drawer leads to another page; close the drawer first so the page behind is live again.
+  pane.addEventListener('click', (event) => {
+    if (!wide.matches && (event.target as Element).closest('a')) apply('closed');
+  });
+  // Crossing the breakpoint (a rotated phone, a resized window) starts over with the rule for the new size.
+  wide.addEventListener('change', () => apply(initialPaneState(wide.matches, saved())));
+
+  apply(root.dataset.pane === 'open' ? 'open' : 'closed');
+  // Animate only after the first paint, so a page that loads open does not slide in.
+  requestAnimationFrame(() => requestAnimationFrame(() => root.classList.add('pane-ready')));
+</script>
+
 <style>
   .skip-link { position: absolute; left: -999px; top: 0; }
   .skip-link:focus { left: 1rem; top: 0.5rem; z-index: 100; background: var(--bg-raised); padding: 0.5rem 1rem; }
+  /* 44px controls + 2 × 0.5rem padding + 1px border. The pane sits right below the header. */
+  :global(:root) { --header-h: 61px; }
   .site-header {
-    position: sticky; top: 0; z-index: 20;
-    display: flex; align-items: center; justify-content: space-between; gap: 1rem;
+    position: sticky; top: 0; z-index: 40;
+    display: flex; align-items: center; gap: 0.75rem;
     padding: 0.5rem 1rem;
     background: color-mix(in srgb, var(--bg) 88%, transparent);
     backdrop-filter: blur(8px);
     border-bottom: 1px solid var(--border);
     font-family: var(--font-ui);
   }
-  .brand { display: inline-flex; align-items: center; gap: 0.6rem; color: var(--text); text-decoration: none; font-weight: 600; font-size: 1rem; }
-  .header-actions { display: flex; align-items: center; gap: 0.5rem; }
+  .pane-toggle {
+    display: inline-flex; align-items: center; justify-content: center; gap: 0.4rem; flex: none;
+    height: 44px; min-width: 44px; padding: 0 0.85rem 0 0.7rem;
+    border: 1px solid var(--border); border-radius: 999px;
+    background: transparent; color: var(--text-muted); cursor: pointer;
+    font-family: var(--font-ui); font-size: 0.85rem;
+  }
+  .pane-toggle:hover, :global(:root[data-pane='open']) .pane-toggle { color: var(--text); }
+  :global(:root[data-pane='open']) .pane-toggle { background: var(--bg-raised); }
+  /* On a narrow phone the brand text wraps onto two lines so the header controls keep their size. */
+  .brand { display: inline-flex; align-items: center; gap: 0.6rem; min-width: 0; color: var(--text); text-decoration: none; font-weight: 600; font-size: 1rem; line-height: 1.15; }
+  .brand svg { flex: none; }
+  @media (max-width: 400px) {
+    .site-header { gap: 0.5rem; }
+    .brand { font-size: 0.9rem; gap: 0.4rem; }
+    .brand svg { display: none; }
+  }
+  .header-actions { display: flex; flex: none; margin-left: auto; align-items: center; gap: 0.5rem; }
+
+  /* The pane: a column beside the page on a wide screen, a drawer over it on a narrow one (src/lib/pane.ts). */
+  .shell { display: grid; grid-template-columns: 17.5rem minmax(0, 1fr); align-items: start; }
+  .shell-main { min-width: 0; }
+  .course-pane {
+    position: sticky; top: var(--header-h); height: calc(100vh - var(--header-h)); height: calc(100dvh - var(--header-h));
+    overflow-y: auto; overscroll-behavior: contain;
+    padding: 1rem 0.75rem 2rem 1rem; border-right: 1px solid var(--border); background: var(--bg);
+  }
+  .pane-backdrop { display: none; }
+  :global(:root[data-pane='closed']) .shell { grid-template-columns: 0 minmax(0, 1fr); }
+  :global(:root[data-pane='closed']) .course-pane { visibility: hidden; padding: 0; border: 0; overflow: hidden; }
+  @media (max-width: 960px) {
+    .shell { display: block; }
+    .course-pane,
+    :global(:root[data-pane='closed']) .course-pane {
+      position: fixed; z-index: 30; top: var(--header-h); bottom: 0; left: 0; height: auto;
+      width: min(20rem, 88vw); padding: 0.75rem 0.75rem 3rem 0.9rem; overflow-y: auto;
+      border-right: 1px solid var(--border); box-shadow: var(--shadow);
+    }
+    :global(:root[data-pane='closed']) .course-pane { transform: translateX(-102%); }
+    :global(:root[data-pane='open']) .pane-backdrop {
+      display: block; position: fixed; inset: var(--header-h) 0 0 0; z-index: 25;
+      background: color-mix(in srgb, var(--bg-inset) 75%, transparent);
+    }
+    :global(:root[data-pane='open']) body { overflow: hidden; }
+  }
+  /* The global prefers-reduced-motion rule in global.css shortens these transitions to nothing. */
+  :global(:root.pane-ready) .course-pane { transition: transform 0.2s ease, visibility 0.2s; }
+  :global(:root.pane-ready) .shell { transition: grid-template-columns 0.2s ease; }
   .site-footer {
     display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 0.4rem;
     padding: 1.5rem 1rem; border-top: 1px solid var(--border);
@@ -85,4 +217,8 @@ const previewImage = new URL(url('course-preview.svg'), Astro.site ?? 'https://a
   }
   .site-footer a { color: inherit; }
   .site-footer a:hover { color: var(--link); }
+  @media print {
+    .course-pane, .pane-backdrop, .pane-toggle { display: none; }
+    .shell { display: block; }
+  }
 </style>
