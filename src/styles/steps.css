@@ -1,0 +1,116 @@
+/* Derivations, worked examples, numbered steps and the symbol table (docs/STYLE_GUIDE.md §3 and §6). */
+
+/* A dimension written under a symbol by \dims. */
+.katex .dims { color: var(--text-muted); }
+
+/* Derivation toggle: closed by default, the title says what is derived, the count says how long it is. */
+/* Derivations and worked examples may use the wide column, as figures do, to fit a line of algebra beside its reason. */
+.prose > details.derivation, .prose > .worked-example { max-width: 52rem; }
+.prose details.derivation {
+  padding: 0; border-left: 3px solid var(--ui-accent);
+  background: var(--bg-raised);
+}
+.prose details.derivation > summary {
+  list-style: none; display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.2rem 0.6rem;
+  padding: 0.7rem 1rem; min-height: 44px; color: var(--text); font-weight: 600;
+}
+.prose details.derivation > summary::-webkit-details-marker { display: none; }
+.prose details.derivation > summary::before {
+  content: '▸'; color: var(--ui-accent); display: inline-block; width: 0.8rem;
+  transition: transform 0.15s ease;
+}
+.prose details.derivation[open] > summary { margin-bottom: 0; border-bottom: 1px solid var(--border); }
+.prose details.derivation[open] > summary::before { transform: rotate(90deg); }
+.derivation-label {
+  font-size: 0.7rem; letter-spacing: 0.08em; text-transform: uppercase; color: var(--ui-accent);
+}
+.derivation-title { flex: 1 1 12rem; }
+.derivation-count { font-size: 0.78rem; font-weight: 500; color: var(--text-muted); }
+.derivation-body { padding: 0.4rem 1rem 0.8rem; }
+@media (max-width: 560px) {
+  .derivation-body { padding: 0.3rem 0.6rem 0.6rem; }
+  .prose details.derivation > summary { padding: 0.6rem 0.7rem; }
+  .prose .worked-example { padding: 0.8rem 0.6rem 0.5rem; }
+}
+.derivation-body > .widget { margin: 0.8rem 0 1rem; box-shadow: none; }
+.derivation-body > p { font-size: 1.02rem; margin: 0.6rem 0; }
+
+/* Numbered steps: number, one line of algebra, the reason beside it (below it in a narrow column). */
+.steps { counter-reset: step; container-type: inline-size; }
+.step {
+  counter-increment: step;
+  display: grid; grid-template-columns: 1.9rem minmax(0, 1fr) minmax(8rem, 30%);
+  column-gap: 0.9rem; align-items: center;
+  padding: 0.35rem 0; border-top: 1px solid var(--border);
+}
+.step::before {
+  content: counter(step);
+  grid-column: 1; grid-row: 1 / span 3; align-self: start; margin-top: 0.6rem;
+  width: 1.6rem; height: 1.6rem; border-radius: 50%; display: grid; place-items: center;
+  font: 600 0.75rem/1 var(--font-ui); color: var(--ui-accent);
+  border: 1px solid color-mix(in srgb, var(--ui-accent) 50%, transparent);
+}
+.step-math { grid-column: 2; grid-row: 1; min-width: 0; }
+.step-math .katex-display { margin: 0.25rem 0; text-align: left; }
+/* A line wider than its column scrolls sideways; a shadow at the edge shows that more of it lies beyond. */
+.step-math .katex-display {
+  background:
+    linear-gradient(to right, var(--bg-raised) 30%, transparent) 0 0 / 1.5rem 100% no-repeat local,
+    linear-gradient(to left, var(--bg-raised) 30%, transparent) 100% 0 / 1.5rem 100% no-repeat local,
+    linear-gradient(to right, color-mix(in srgb, var(--text) 22%, transparent), transparent) 0 0 / 0.7rem 100% no-repeat scroll,
+    linear-gradient(to left, color-mix(in srgb, var(--text) 22%, transparent), transparent) 100% 0 / 0.7rem 100% no-repeat scroll;
+}
+.step-math .katex-display > .katex { text-align: left; }
+.step-why { grid-column: 3; grid-row: 1; font: 0.86rem/1.45 var(--font-ui); color: var(--text-muted); }
+.step-why .katex { font-size: 1.05em; }
+.step-note { grid-column: 2 / -1; grid-row: 2; font-size: 1.02rem; }
+.step-note > :last-child { margin-bottom: 0.3rem; }
+.step:not(:has(.step-math)) .step-why { grid-column: 2 / -1; }
+.step.stacked { grid-template-columns: 1.9rem minmax(0, 1fr); }
+.step.stacked .step-why { grid-column: 2; grid-row: 2; padding-bottom: 0.2rem; }
+.step.stacked .step-note { grid-column: 2; grid-row: 3; }
+@container (max-width: 36rem) {
+  .step { grid-template-columns: 1.5rem minmax(0, 1fr); column-gap: 0.6rem; }
+  .step::before { width: 1.35rem; height: 1.35rem; font-size: 0.7rem; }
+  .step-math .katex { font-size: 0.86em; }
+  .step-why { grid-column: 2; grid-row: 2; padding-bottom: 0.2rem; }
+  .step-note { grid-column: 2; grid-row: 3; }
+}
+
+/* The worked example: one calculation, step by step. */
+.prose .worked-example {
+  margin: 1.5rem auto 2rem; padding: 1rem 1.1rem 0.6rem;
+  border: 1px solid var(--border); border-radius: var(--radius); background: var(--bg-raised);
+}
+.worked-label {
+  font: 700 0.72rem var(--font-ui); letter-spacing: 0.08em; text-transform: uppercase;
+  color: var(--ui-highlight); margin: 0 0 0.2rem;
+}
+.prose .worked-title { font-weight: 600; font-size: 1.15rem; margin: 0 0 0.8rem; }
+.worked-example > p { margin: 0.8rem 0; }
+.worked-example > .callout { margin: 1rem 0 0.6rem; }
+
+/* "Symbols in this chapter". */
+.prose .symbol-table { margin: 1.25rem auto 1.75rem; container-type: inline-size; }
+.symbol-table-title {
+  font: 700 0.72rem var(--font-ui); letter-spacing: 0.08em; text-transform: uppercase;
+  color: var(--text-muted); margin: 0 0 0.4rem;
+}
+.symbol-table table { width: 100%; border-collapse: collapse; font: 0.88rem/1.45 var(--font-ui); }
+.symbol-table th, .symbol-table td {
+  padding: 0.45rem 0.5rem; border-bottom: 1px solid var(--border); text-align: left; vertical-align: top;
+}
+.symbol-table th { color: var(--text-muted); font-size: 0.72rem; font-weight: 600; text-transform: uppercase; letter-spacing: 0.05em; }
+.symbol-table td:first-child { white-space: nowrap; }
+.symbol-table td:last-child { font-weight: 600; }
+@container (max-width: 30rem) {
+  .symbol-table table { font-size: 0.8rem; }
+  .symbol-table th, .symbol-table td { padding: 0.35rem 0.25rem; }
+}
+
+@media print {
+  .prose details.derivation { border: 1px solid var(--border); background: none; }
+  .prose details.derivation > summary::before { content: none; }
+  .prose .worked-example { background: none; }
+  .step { break-inside: avoid; }
+}

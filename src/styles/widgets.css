@@ -112,3 +112,27 @@
 @media (max-width: 560px) {
   .iter-table th, .iter-table td { padding-right: 0.55rem; }
 }
+
+/* Static figures: Diagram (SVG + TeX labels) and MatrixShapes (boxes sized by their dimensions). */
+.diagram { margin: 0 auto; max-width: 40rem; }
+.diagram-label {
+  position: absolute; white-space: nowrap; pointer-events: none; font-size: 0.95rem; line-height: 1.2;
+  padding: 0 0.15rem; border-radius: 4px; background: color-mix(in srgb, var(--bg-inset) 80%, transparent);
+}
+.matrix-shapes {
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: center;
+  gap: 0.9rem 0.6rem; padding: 1rem 0.5rem 0.8rem;
+}
+.matrix-shapes { --matrix-unit: 18px; }
+@media (max-width: 560px) { .matrix-shapes { --matrix-unit: 12px; gap: 0.8rem 0.4rem; } }
+.matrix-term { display: inline-flex; flex-direction: column; align-items: center; gap: 0.25rem; }
+.matrix-name { font-size: 0.95rem; color: var(--text); white-space: nowrap; margin-top: 0.15rem; }
+.matrix-box {
+  display: grid; place-items: center; box-sizing: border-box;
+  border: 2px solid var(--box); border-radius: 3px;
+  background: color-mix(in srgb, var(--box) 12%, transparent);
+  color: var(--text); font-size: 0.95rem;
+}
+.matrix-entries { gap: 0.25rem 1rem; padding: 0.45rem 0.7rem; font-size: 0.9rem; }
+.matrix-dims { font-size: 0.8rem; color: var(--text-muted); white-space: nowrap; }
+.matrix-op { font-size: 1.15rem; color: var(--text-muted); }

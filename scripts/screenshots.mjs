@@ -2,7 +2,9 @@
  * Visual check of every page: builds must exist (npm run build). Serves dist/
  * with `astro preview`, then for each page × theme × viewport takes a
  * screenshot into screenshots/ and reports console errors, KaTeX errors and
- * horizontal overflow. Exits non-zero if any problem is found.
+ * horizontal overflow. A page with derivation toggles gets a second shot with
+ * every toggle open (…-open.png); at desktop width, a step whose line of
+ * algebra still scrolls is a problem. Exits non-zero if any problem is found.
  *
  *   npm run screenshots              # all pages
  *   npm run screenshots -- 02        # only pages whose path contains "02"
@@ -52,6 +54,15 @@ await withPreview(async (browser, BASE) => {
         if (errors.length) issues.push(`console errors: ${errors.join(' | ')}`);
         if (katexErrors) issues.push(`${katexErrors} KaTeX error(s)`);
         if (overflow > 1) issues.push(`horizontal overflow of ${overflow}px`);
+        if (await page.locator('details.derivation').count()) {
+          await page.evaluate(() => document.querySelectorAll('details.derivation').forEach((d) => { d.open = true; }));
+          await page.waitForTimeout(300);
+          const clipped = await page.evaluate(() => [...document.querySelectorAll('.step-math .katex-display')]
+            .filter((d) => d.scrollWidth > d.clientWidth + 1).length);
+          await page.screenshot({ path: join(OUT, name.replace(/\.png$/, '-open.png')), fullPage: true });
+          if (clipped && vpName === 'desktop') issues.push(`${clipped} derivation step(s) wider than their column`);
+          else if (clipped) console.log(`  ${name}: ${clipped} step(s) scroll sideways at phone width`);
+        }
         problems += issues.length;
         console.log(`${issues.length ? '✗' : '✓'} ${name}${issues.length ? `\n    ${issues.join('\n    ')}` : ''}`);
         await context.close();

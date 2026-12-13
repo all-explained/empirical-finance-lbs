@@ -5,12 +5,20 @@ chapter: 10
 difficulty: 2
 prerequisites: [5, 9]
 summary: "A log-linear return identity shows that a high price–dividend ratio must forecast low returns, high dividend growth or an explosive bubble, and the data measure each share."
+standard: true
 ---
 
 import LogLinearCheck from '../../components/plots/LogLinearCheck';
+import TangentLine from '../../components/plots/TangentLine';
+import ForwardSum from '../../components/plots/ForwardSum';
+import GeometricSumDiagram from '../../components/plots/GeometricSumDiagram';
+import LongRunSum from '../../components/plots/LongRunSum';
 import VarianceShares from '../../components/plots/VarianceShares';
 import Callout from '../../components/ui/Callout.astro';
-import { Quiz } from '../../components/ui/Quiz';
+import Derivation from '../../components/ui/Derivation.astro';
+import Step from '../../components/ui/Step.astro';
+import SymbolTable from '../../components/ui/SymbolTable.astro';
+import WorkedExample from '../../components/ui/WorkedExample.astro';
 
 ## <span class="section-tag">Hook</span> Prices at 87 times dividends
 
@@ -58,61 +66,113 @@ higher ratio later. This is accounting, not a theory. The open question is how m
 
 ## <span class="section-tag">Formalisation</span> Linearise, iterate, decompose
 
+Each result below comes with a picture of what it does. The algebra behind it sits in a **Derivation** toggle just
+after it: open it to follow every step, or skip it on a first reading.
+
+<SymbolTable>
+
+| Symbol | Meaning | Size or units | Colour |
+|---|---|---|---|
+| $P_t$, $D_t$; $p_t$, $d_t$ | Index level at the end of year $t$, dividends paid during year $t$; their logs | index points | none |
+| $\Ret{R_{t+1}}$, $\Ret{r_{t+1}}$ | Total return from the end of year $t$ to the end of $t+1$, and its log $\log(1 + R_{t+1})$ | decimal a year | <span class="c-return">return</span> |
+| $\Signal{pd_t}$, $\Signal{dp_t}$ | Log price–dividend ratio $p_t - d_t$, and its negative $d_t - p_t$ | log units | <span class="c-signal">signal</span> |
+| $\Delta d_{t+1}$ | Log dividend growth $d_{t+1} - d_t$ | decimal a year | none |
+| $\overline{pd}$ | Sample mean of $pd_t$, the point where the line touches the curve | log units | none |
+| $\rho$, $\kappa$ | Slope and intercept of that tangent line | number | none |
+| $k$, $j$ | A horizon in years, and the year inside it | count | none |
+| $\mathcal{R}^{(k)}_t$, $\mathcal{G}^{(k)}_t$ | Discounted sums over $k$ years: $\sum_{j=1}^k \rho^{j-1}r_{t+j}$ and $\sum_{j=1}^k \rho^{j-1}\Delta d_{t+j}$ | log units | none |
+| $b_r^{(k)}$, $b_d^{(k)}$, $b_{dp}^{(k)}$ | Slopes on $dp_t$ of $k$-year discounted returns, dividend growth and the ratio $k$ years on | number | none |
+| $b_r$, $b_d$, $\phi$ | One-year slopes on $dp_t$ of $r_{t+1}$, $\Delta d_{t+1}$ and $dp_{t+1}$ | number | none |
+| $b_r^{\text{lr}}$, $b_d^{\text{lr}}$ | Long-run slopes under an AR(1) for $dp_t$ | number | none |
+| $\hat b_r$, $\hat\phi$, … | The same slopes estimated on data: a hat marks an estimate | number | none |
+
+</SymbolTable>
+
 ### The exact identity
 
-Write $P_t$ for the price at the end of year $t$ and $D_{t+1}$ for the dividends paid during year $t+1$. The
-gross return is $1 + \Ret{R_{t+1}} = (P_{t+1} + D_{t+1})/P_t$. Multiply and divide by $D_{t+1}$ and by $D_t$:
+Write $P_t$ for the price at the end of year $t$ and $D_{t+1}$ for the dividends paid during year $t+1$. The gross
+return is what you get back for each dollar of price: next year's price plus the dividends,
 
 $$
-1 + \Ret{R_{t+1}} = \left(\frac{P_{t+1}}{D_{t+1}} + 1\right)\frac{D_{t+1}}{D_t}\,\frac{D_t}{P_t}.
+1 + \Ret{R_{t+1}} = \frac{P_{t+1} + D_{t+1}}{P_t}. \eqtag{10.1}
 $$
 
-Take logs. Use lower-case letters for logs, so $\Signal{pd_t} = p_t - d_t$ is the log price–dividend ratio,
-$\Delta d_{t+1} = d_{t+1} - d_t$ is log dividend growth and $\Ret{r_{t+1}} = \log(1 + \Ret{R_{t+1}})$. Since
-$P_{t+1}/D_{t+1} = e^{\Signal{pd_{t+1}}}$,
+Use lower-case letters for logs, so $\Signal{pd_t} = p_t - d_t$ is the log price–dividend ratio,
+$\Delta d_{t+1} = d_{t+1} - d_t$ is log dividend growth and $\Ret{r_{t+1}} = \log(1 + \Ret{R_{t+1}})$. In logs, (10.1)
+becomes three pieces:
 
 $$
-\Ret{r_{t+1}} = \log\!\left(1 + e^{\Signal{pd_{t+1}}}\right) + \Delta d_{t+1} - \Signal{pd_t}.
+\Ret{r_{t+1}} = \undernote{\log\!\left(1 + e^{\Signal{pd_{t+1}}}\right)}{ratio at the end} + \undernote{\Delta d_{t+1}}{dividend growth} - \undernote{\Signal{pd_t}}{ratio at the start}. \eqtag{10.2}
 $$
 
-This holds exactly. It is the solid line in the widget. Note that $\Ret{r}$ here is the total return, not the
+This holds exactly. It is the solid line in the widget above. Note that $\Ret{r}$ here is the total return, not the
 excess return of [Chapter 9](/empirical-finance-lbs/chapters/09-time-varying-expected-returns/), because the identity is about prices and dividends only.
+
+<Derivation title="From prices and dividends to the log identity (10.2)">
+<Step tex="1 + \Ret{R_{t+1}} = \frac{P_{t+1} + D_{t+1}}{P_t}" why="the gross return, (10.1)" />
+<Step tex="= \left(\frac{P_{t+1}}{D_{t+1}} + 1\right)\frac{D_{t+1}}{P_t}" why="take $D_{t+1}$ out of the top: $P_{t+1} + D_{t+1} = D_{t+1}(P_{t+1}/D_{t+1} + 1)$" />
+<Step tex="= \left(\frac{P_{t+1}}{D_{t+1}} + 1\right)\frac{D_{t+1}}{D_t}\,\frac{D_t}{P_t}" why="multiply and divide by $D_t$" />
+<Step tex="\Ret{r_{t+1}} = \log\!\left(\frac{P_{t+1}}{D_{t+1}} + 1\right) + \log\frac{D_{t+1}}{D_t} + \log\frac{D_t}{P_t}" why="take logs, with $r_{t+1} = \log(1 + R_{t+1})$: the log of a product is the sum of the logs" />
+<Step tex="\log\frac{D_{t+1}}{D_t} = d_{t+1} - d_t = \Delta d_{t+1}" why="the log of a ratio is the difference of the logs" />
+<Step tex="\log\frac{D_t}{P_t} = d_t - p_t = -\Signal{pd_t}" why="the same rule, with $pd_t = p_t - d_t$" />
+<Step tex="\frac{P_{t+1}}{D_{t+1}} = e^{\log P_{t+1} - \log D_{t+1}} = e^{\Signal{pd_{t+1}}}" why="a positive number is $e$ to its log, and the log of a ratio is a difference" />
+<Step tex="\Ret{r_{t+1}} = \log\!\left(1 + e^{\Signal{pd_{t+1}}}\right) + \Delta d_{t+1} - \Signal{pd_t}" why="put steps 5, 6 and 7 into step 4. This is (10.2)" />
+</Derivation>
 
 ### The straight-line approximation
 
-Only the first term is not linear. Call it $f(x) = \log(1 + e^x)$. Its slope is
+Only the first term is not linear. Call it $f(x) = \log(1 + e^x)$. Campbell and Shiller replace the curve by its
+tangent line at the sample mean $\overline{pd}$, the straight line that touches it there. The tangent has a slope
+$\rho$ and an intercept $\kappa$:
 
 $$
-f'(x) = \frac{e^x}{1 + e^x}.
+\rho = \frac{e^{\overline{pd}}}{1 + e^{\overline{pd}}}, \qquad \kappa = \log\!\left(1 + e^{\overline{pd}}\right) - \rho\,\overline{pd}. \eqtag{10.3}
 $$
 
-Replace $f$ by its tangent line at the sample mean $\overline{pd}$. That is a first-order Taylor expansion:
+Then $f(\Signal{pd_{t+1}}) \approx \kappa + \rho\,\Signal{pd_{t+1}}$, and the return identity becomes a straight line in
+the two ratios:
 
 $$
-f(\Signal{pd_{t+1}}) \approx f(\overline{pd}) + f'(\overline{pd})\,(\Signal{pd_{t+1}} - \overline{pd}).
+\Ret{r_{t+1}} \approx \kappa + \rho\,\Signal{pd_{t+1}} + \Delta d_{t+1} - \Signal{pd_t}. \eqtag{10.4}
 $$
 
-Give the slope and the constant their own names:
+The widget draws the curve, the tangent and the gap between them. The ticks at the bottom mark the ratio of every
+year since 1872: they all sit where the two lines are close.
 
-$$
-\rho = \frac{e^{\overline{pd}}}{1 + e^{\overline{pd}}}, \qquad \kappa = \log\!\left(1 + e^{\overline{pd}}\right) -
-\rho\,\overline{pd}.
-$$
+<TangentLine client:visible />
 
-Then $f(\Signal{pd_{t+1}}) \approx \kappa + \rho\,\Signal{pd_{t+1}}$, and the return identity becomes
-
-$$
-\Ret{r_{t+1}} \approx \kappa + \rho\,\Signal{pd_{t+1}} + \Delta d_{t+1} - \Signal{pd_t}.
-$$
+<p class="try-this"><strong>Try this:</strong> the slider sets next year's price–dividend ratio. At 60, the gap is
+0.93%. Move it to 10, near the 1917 low, and the gap grows to 2.27%. At 88, the 1999 high, it is 1.80%.</p>
 
 On our data the mean log ratio $\overline{pd}$ is the log of 26.4, so $\rho = 26.4/27.4 = 0.964$ and $\kappa = 0.157$. The number $\rho$ is a
 little below 1. It works like a discount factor, as you will see in a moment.
 
-The function $f$ curves upward, and a tangent line lies below a curve that bends up. So the approximation is never
+<Derivation title="The tangent line and its two constants (10.3)">
+<Step tex="f(x) = \log(1 + e^x)" why="the only curved term of (10.2), with $x = pd_{t+1}$" />
+<Step tex="f'(x) = \frac{1}{1 + e^x}\cdot e^x = \frac{e^x}{1 + e^x}" why="chain rule: the derivative of $\log u$ is $u'/u$, and the derivative of $u = 1 + e^x$ is $e^x$" />
+<Step tex="f(x) \approx f(\overline{pd}) + f'(\overline{pd})\,(x - \overline{pd})" why="the tangent line at $\overline{pd}$: it has the curve's value and the curve's slope there (a first-order Taylor expansion)" />
+<Step tex="= \big[f(\overline{pd}) - f'(\overline{pd})\,\overline{pd}\big] + f'(\overline{pd})\,x" why="multiply out and group: an intercept plus a slope times $x$" />
+<Step tex="\rho = f'(\overline{pd}) = \frac{e^{\overline{pd}}}{1 + e^{\overline{pd}}}, \qquad \kappa = f(\overline{pd}) - \rho\,\overline{pd}" why="name the slope and the intercept. This is (10.3)" />
+<Step tex="\log\!\left(1 + e^{\Signal{pd_{t+1}}}\right) \approx \kappa + \rho\,\Signal{pd_{t+1}}" why="step 4 at $x = pd_{t+1}$" />
+<Step tex="\Ret{r_{t+1}} \approx \kappa + \rho\,\Signal{pd_{t+1}} + \Delta d_{t+1} - \Signal{pd_t}" why="put step 6 into (10.2). This is (10.4)" />
+<Step tex="0 < \rho < 1" why="$e^{\overline{pd}} > 0$, so the top of $\rho$ is positive and smaller than the bottom" />
+</Derivation>
+
+The curve $f$ bends upward, and a tangent line lies below a curve that bends up. So the approximation is never
 above the exact return, and the error is never negative. It grows when $\Signal{pd_{t+1}}$ is far from the mean.
 Campbell and Shiller (1988, p. 5) also linearise around a sample mean, and they too find the error small.
 
-<p class="try-this"><strong>Try this:</strong> in the widget above, choose "error" and move the slider. It moves
+<Derivation title="Why the error is never negative">
+<Step tex="g(x) = f(x) - \kappa - \rho\,x" why="the gap between the curve and the tangent: exact minus approximate, the lower panel of the widget" />
+<Step tex="g(\overline{pd}) = f(\overline{pd}) - \kappa - \rho\,\overline{pd} = 0" why="by (10.3), $\kappa = f(\overline{pd}) - \rho\,\overline{pd}$" />
+<Step tex="g'(x) = f'(x) - \rho = f'(x) - f'(\overline{pd})" why="differentiate; $\rho = f'(\overline{pd})$ by (10.3)" />
+<Step tex="f'(x) = \frac{e^x}{1 + e^x} = \frac{(1 + e^x) - 1}{1 + e^x} = 1 - \frac{1}{1 + e^x}" why="add and subtract 1 on top" />
+<Step tex="x_1 < x_2 \;\Rightarrow\; f'(x_1) < f'(x_2)" why="as $x$ rises, $1 + e^x$ rises, so $1/(1 + e^x)$ falls and $f'(x)$ rises: the curve bends upward" />
+<Step tex="g'(x) < 0 \text{ for } x < \overline{pd}, \qquad g'(x) > 0 \text{ for } x > \overline{pd}" why="steps 3 and 5" />
+<Step tex="g(x) \ge g(\overline{pd}) = 0" why="the gap falls until $\overline{pd}$ and rises after it, so its lowest value is at $\overline{pd}$, where it is zero by step 2" />
+</Derivation>
+
+<p class="try-this"><strong>Try this:</strong> in the first widget, choose "error" and move the slider. It moves
 the point of the tangent away from the mean. At $-1.0$, the tangent sits at a ratio of 9.7, and the largest error
 grows to 11.9%, in 1999. At $+1.0$, the tangent sits at 71.8, and the largest error is 5.6%. The rule is only good
 near the ratios it was built for.</p>
@@ -122,99 +182,165 @@ near the ratios it was built for.</p>
 Rearrange the approximation to put today's ratio on the left:
 
 $$
-\Signal{pd_t} \approx \kappa + \Delta d_{t+1} - \Ret{r_{t+1}} + \rho\,\Signal{pd_{t+1}}.
+\Signal{pd_t} \approx \kappa + \Delta d_{t+1} - \Ret{r_{t+1}} + \rho\,\Signal{pd_{t+1}}. \eqtag{10.5}
 $$
 
-The same equation holds one year later, for $\Signal{pd_{t+1}}$. Substitute it in:
+The same equation holds one year later, for $\Signal{pd_{t+1}}$. Substitute it in, and again for the year after.
+Each substitution adds one more year, discounted by one more power of $\rho$. After $k$ years,
 
 $$
-\Signal{pd_t} \approx \kappa(1 + \rho) + (\Delta d_{t+1} - \Ret{r_{t+1}}) + \rho\,(\Delta d_{t+2} - \Ret{r_{t+2}})
-+ \rho^2\,\Signal{pd_{t+2}}.
+\Signal{pd_t} \approx \kappa\,\frac{1 - \rho^k}{1 - \rho} + \sum_{j=1}^{k} \rho^{j-1}\Delta d_{t+j} - \sum_{j=1}^{k} \rho^{j-1}\Ret{r_{t+j}} + \undernote{\rho^k\,\Signal{pd_{t+k}}}{bubble term}. \eqtag{10.6}
 $$
 
-Each substitution adds one more year, discounted by one more power of $\rho$. After $k$ steps, and with the
-geometric sum $1 + \rho + \dots + \rho^{k-1} = (1 - \rho^k)/(1 - \rho)$,
+This holds for whatever happened next, so you can check it on history. The widget adds up the four terms of (10.6)
+for a chosen year and compares the total with that year's ratio.
 
-$$
-\Signal{pd_t} \approx \kappa\,\frac{1 - \rho^k}{1 - \rho} + \sum_{j=1}^{k} \rho^{j-1}\left(\Delta d_{t+j} -
-\Ret{r_{t+j}}\right) + \rho^k\,\Signal{pd_{t+k}}.
-$$
+<ForwardSum client:visible />
 
-The last term is the **bubble term**. If the ratio does not explode faster than $1/\rho$ per year, then
+<p class="try-this"><strong>Try this:</strong> the widget opens at the end of 1999, the peak, with $k = 10$. Of the
+log ratio of 4.48, dividend growth over the next ten years explains only 0.26. Returns were negative over the
+decade, so minus the returns adds 0.11. The largest bar is the future ratio: in 2009 the ratio was still 49.8, and
+$\rho^{10}$ times its log is 2.69. Now move $k$ to 26, the end of the data: the future ratio shrinks to 1.70 and
+discounted returns turn positive, 0.98.</p>
+
+<Derivation title="Iterating forward to (10.6)">
+<Step tex="\Signal{pd_t} \approx \kappa + \Delta d_{t+1} - \Ret{r_{t+1}} + \rho\,\Signal{pd_{t+1}}" why="add $pd_t - r_{t+1}$ to both sides of (10.4). This is (10.5)" />
+<Step tex="\Signal{pd_{t+1}} \approx \kappa + \Delta d_{t+2} - \Ret{r_{t+2}} + \rho\,\Signal{pd_{t+2}}" why="the same equation one year later: add 1 to every date" />
+<Step tex="\Signal{pd_t} \approx \kappa + \Delta d_{t+1} - \Ret{r_{t+1}} + \rho\big[\kappa + \Delta d_{t+2} - \Ret{r_{t+2}} + \rho\,\Signal{pd_{t+2}}\big]" why="put step 2 into step 1" />
+<Step tex="= \kappa(1 + \rho) + (\Delta d_{t+1} - \Ret{r_{t+1}}) + \rho\,(\Delta d_{t+2} - \Ret{r_{t+2}}) + \rho^2\,\Signal{pd_{t+2}}" why="multiply out the bracket" />
+<Step tex="\Signal{pd_{t+2}} \approx \kappa + \Delta d_{t+3} - \Ret{r_{t+3}} + \rho\,\Signal{pd_{t+3}}" why="(10.5) two years later" />
+<Step tex="\Signal{pd_t} \approx \kappa(1 + \rho + \rho^2) + \sum_{j=1}^{3}\rho^{j-1}(\Delta d_{t+j} - \Ret{r_{t+j}}) + \rho^3\,\Signal{pd_{t+3}}" why="put step 5 into step 4 and multiply out: the new year enters with $\rho^2$, the leftover ratio with $\rho^3$" />
+<Step tex="\Signal{pd_t} \approx \kappa\sum_{j=0}^{k-1}\rho^j + \sum_{j=1}^{k}\rho^{j-1}(\Delta d_{t+j} - \Ret{r_{t+j}}) + \rho^k\,\Signal{pd_{t+k}}" why="each round adds one year and one power of $\rho$, so after $k$ rounds the pattern of steps 4 and 6 reaches $k$" />
+<Step tex="\sum_{j=0}^{k-1}\rho^j = \frac{1 - \rho^k}{1 - \rho}" why="the geometric sum: see the next derivation" />
+<Step tex="\Signal{pd_t} \approx \kappa\,\frac{1 - \rho^k}{1 - \rho} + \sum_{j=1}^{k}\rho^{j-1}\Delta d_{t+j} - \sum_{j=1}^{k}\rho^{j-1}\Ret{r_{t+j}} + \rho^k\,\Signal{pd_{t+k}}" why="put step 8 into step 7 and split the sum in two. This is (10.6)" />
+</Derivation>
+
+<Derivation title="The geometric sum $1 + \rho + \dots + \rho^{k-1}$">
+<GeometricSumDiagram />
+<Step tex="G = 1 + \rho + \rho^2 + \dots + \rho^{k-1}" why="the sum to find: the top row of bars" />
+<Step tex="\rho\,G = \rho + \rho^2 + \dots + \rho^{k-1} + \rho^k" why="multiply every term by $\rho$: each bar moves one place right, the bottom row" />
+<Step tex="G - \rho\,G = 1 - \rho^k" why="subtract step 2 from step 1: every term from $\rho$ to $\rho^{k-1}$ appears in both and cancels" />
+<Step tex="G\,(1 - \rho) = 1 - \rho^k" why="take $G$ out of the left side" />
+<Step tex="G = \frac{1 - \rho^k}{1 - \rho}" why="divide by $1 - \rho$, which is not zero because $\rho < 1$" />
+<Step tex="\lim_{k \to \infty} G = \frac{1}{1 - \rho}" why="$0 < \rho < 1$, so $\rho^k$ shrinks to zero as $k$ grows" />
+</Derivation>
+
+The last term of (10.6) is the **bubble term**. If the ratio does not explode faster than $1/\rho$ per year, then
 $\rho^k\,\Signal{pd_{t+k}}$ goes to zero as $k$ grows, and
 
 $$
-\Signal{pd_t} = \frac{\kappa}{1 - \rho} + \sum_{j \ge 1} \rho^{j-1}\left(\Delta d_{t+j} - \Ret{r_{t+j}}\right).
+\Signal{pd_t} = \frac{\kappa}{1 - \rho} + \sum_{j \ge 1} \rho^{j-1}\left(\Delta d_{t+j} - \Ret{r_{t+j}}\right). \eqtag{10.7}
 $$
 
-This holds for the realised future, so it also holds for its expectation given what you know at $t$. A high
-$\Signal{pd_t}$ today must come with high expected dividend growth, low expected returns, or both.
+This holds for the realised future, so it also holds for its expectation given what you know at $t$:
+
+$$
+\Signal{pd_t} = \frac{\kappa}{1 - \rho} + \sum_{j \ge 1} \rho^{j-1}\left(\mathbb{E}_t[\Delta d_{t+j}] - \mathbb{E}_t[\Ret{r_{t+j}}]\right). \eqtag{10.8}
+$$
+
+A high $\Signal{pd_t}$ today must come with high expected dividend growth, low expected returns, or both.
+
+<Derivation title="From (10.6) to (10.7) and (10.8)">
+<Step tex="\rho^k\,\Signal{pd_{t+k}} \to 0 \text{ as } k \to \infty" why="assume no bubble: $pd_{t+k}$ grows more slowly than $(1/\rho)^k$, so $\rho^k$ shrinks faster than $pd_{t+k}$ can grow" />
+<Step tex="\kappa\,\frac{1 - \rho^k}{1 - \rho} \to \frac{\kappa}{1 - \rho}" why="$\rho^k \to 0$, as in the geometric sum" />
+<Step tex="\Signal{pd_t} = \frac{\kappa}{1 - \rho} + \sum_{j \ge 1}\rho^{j-1}\left(\Delta d_{t+j} - \Ret{r_{t+j}}\right)" why="let $k$ grow in (10.6). This is (10.7), still up to the linearisation error" />
+<Step tex="\mathbb{E}_t[\Signal{pd_t}] = \Signal{pd_t}" why="$pd_t$ is known at $t$, so its forecast at $t$ is itself" />
+<Step tex="\Signal{pd_t} = \frac{\kappa}{1 - \rho} + \sum_{j \ge 1}\rho^{j-1}\left(\mathbb{E}_t[\Delta d_{t+j}] - \mathbb{E}_t[\Ret{r_{t+j}}]\right)" why="take $\mathbb{E}_t$ of both sides of step 3: the forecast of a sum is the sum of the forecasts, and constants stay. This is (10.8)" />
+</Derivation>
 
 ### From the identity to variance shares
 
 The predictability literature uses $\Signal{dp_t} = -\Signal{pd_t}$, the log dividend–price ratio of Chapter 9.
-Multiply the $k$-step equation by $-1$:
+Give the two discounted sums of (10.6) short names, $\mathcal{R}^{(k)}_t = \sum_{j=1}^k \rho^{j-1}\Ret{r_{t+j}}$ for
+returns and $\mathcal{G}^{(k)}_t = \sum_{j=1}^k \rho^{j-1}\Delta d_{t+j}$ for dividend growth. Take the covariance of
+the $k$-year identity with $\Signal{dp_t}$ and divide by its variance. Each ratio of a covariance to a variance is a
+regression slope, as in Chapter 3, so three slopes must add up to one:
 
 $$
-\Signal{dp_t} \approx \text{constant} + \sum_{j=1}^{k} \rho^{j-1}\Ret{r_{t+j}} - \sum_{j=1}^{k}
-\rho^{j-1}\Delta d_{t+j} + \rho^k\,\Signal{dp_{t+k}}.
+1 \approx \underbrace{\frac{\operatorname{Cov}(\Signal{dp_t}, \mathcal{R}^{(k)}_t)}{\operatorname{Var}(\Signal{dp_t})}}_{b_r^{(k)}}
+- \underbrace{\frac{\operatorname{Cov}(\Signal{dp_t}, \mathcal{G}^{(k)}_t)}{\operatorname{Var}(\Signal{dp_t})}}_{b_d^{(k)}}
++ \rho^k \underbrace{\frac{\operatorname{Cov}(\Signal{dp_t}, \Signal{dp_{t+k}})}{\operatorname{Var}(\Signal{dp_t})}}_{b_{dp}^{(k)}}. \eqtag{10.9}
 $$
 
-Take the covariance of both sides with $\Signal{dp_t}$. The left side gives $\operatorname{Var}(\Signal{dp_t})$,
-and the constant gives zero. Divide by $\operatorname{Var}(\Signal{dp_t})$:
+Read them as shares: $b_r^{(k)}$ is the share of the variance of $\Signal{dp}$ that future returns carry,
+$-b_d^{(k)}$ the share of dividend growth, and $\rho^k b_{dp}^{(k)}$ the share of the bubble term. The playground
+below draws the three shares as bars, horizon by horizon.
 
-$$
-1 \approx \underbrace{\frac{\operatorname{Cov}\!\left(\Signal{dp_t}, \sum_j \rho^{j-1}\Ret{r_{t+j}}\right)}
-{\operatorname{Var}(\Signal{dp_t})}}_{b_r^{(k)}} - \underbrace{\frac{\operatorname{Cov}\!\left(\Signal{dp_t},
-\sum_j \rho^{j-1}\Delta d_{t+j}\right)}{\operatorname{Var}(\Signal{dp_t})}}_{b_d^{(k)}} + \rho^k
-\underbrace{\frac{\operatorname{Cov}(\Signal{dp_t}, \Signal{dp_{t+k}})}{\operatorname{Var}(\Signal{dp_t})}}_{b_{dp}^{(k)}}.
-$$
-
-Each ratio is the slope of a regression on $\Signal{dp_t}$, with an intercept. So the three slopes must add up
-to 1. Read them as shares: $b_r^{(k)}$ is the share of the variance of $\Signal{dp}$ that future returns carry,
-$-b_d^{(k)}$ the share of dividend growth, and $\rho^k b_{dp}^{(k)}$ the share of the bubble term.
+<Derivation title="From the $k$-year identity to the shares (10.9)">
+<Step tex="\Signal{pd_t} \approx \kappa\,\frac{1 - \rho^k}{1 - \rho} + \mathcal{G}^{(k)}_t - \mathcal{R}^{(k)}_t + \rho^k\,\Signal{pd_{t+k}}" why="(10.6) with the two sums named" />
+<Step tex="\Signal{dp_t} \approx -\kappa\,\frac{1 - \rho^k}{1 - \rho} + \mathcal{R}^{(k)}_t - \mathcal{G}^{(k)}_t + \rho^k\,\Signal{dp_{t+k}}" why="multiply by $-1$; $-pd_t = dp_t$ and $-\rho^k pd_{t+k} = \rho^k dp_{t+k}$" />
+<Step tex="\operatorname{Cov}(\Signal{dp_t}, \Signal{dp_t}) \approx \operatorname{Cov}(\Signal{dp_t}, \mathcal{R}^{(k)}_t) - \operatorname{Cov}(\Signal{dp_t}, \mathcal{G}^{(k)}_t) + \rho^k\operatorname{Cov}(\Signal{dp_t}, \Signal{dp_{t+k}})" why="take the covariance of both sides with $dp_t$: covariance is linear in each argument, and a constant has zero covariance with anything" />
+<Step tex="\operatorname{Cov}(\Signal{dp_t}, \Signal{dp_t}) = \operatorname{Var}(\Signal{dp_t})" why="the covariance of a variable with itself is its variance" />
+<Step tex="1 \approx \frac{\operatorname{Cov}(\Signal{dp_t}, \mathcal{R}^{(k)}_t)}{\operatorname{Var}(\Signal{dp_t})} - \frac{\operatorname{Cov}(\Signal{dp_t}, \mathcal{G}^{(k)}_t)}{\operatorname{Var}(\Signal{dp_t})} + \rho^k\,\frac{\operatorname{Cov}(\Signal{dp_t}, \Signal{dp_{t+k}})}{\operatorname{Var}(\Signal{dp_t})}" why="divide step 3 by $\operatorname{Var}(dp_t)$, which is positive, and use step 4 on the left" />
+<Step tex="\text{slope of } y \text{ on } \Signal{dp_t} = \frac{\operatorname{Cov}(y, \Signal{dp_t})}{\operatorname{Var}(\Signal{dp_t})}" why="Chapter 3, equation 3.4: the OLS slope with an intercept is the covariance over the variance" />
+<Step tex="1 \approx b_r^{(k)} - b_d^{(k)} + \rho^k\,b_{dp}^{(k)}" why="name each ratio of step 5 after its slope. This is (10.9)" />
+</Derivation>
 
 ### The long-run version with an AR(1)
 
 You can also get the shares from one-year regressions. Regress $\Ret{r_{t+1}}$, $\Delta d_{t+1}$ and
 $\Signal{dp_{t+1}}$ on $\Signal{dp_t}$, and call the three slopes $b_r$, $b_d$ and $\phi$. The last one is the
-persistence of an AR(1), as in [Chapter 5](/empirical-finance-lbs/chapters/05-persistence-ar1-and-var/). Write
-the one-year identity in $\Signal{dp}$ form, $\Ret{r_{t+1}} \approx \kappa - \rho\,\Signal{dp_{t+1}} + \Delta
-d_{t+1} + \Signal{dp_t}$, and regress both sides on $\Signal{dp_t}$:
+persistence of an AR(1), as in [Chapter 5](/empirical-finance-lbs/chapters/05-persistence-ar1-and-var/). The
+one-year identity in slopes is
 
 $$
-b_r \approx -\rho\phi + b_d + 1, \qquad \text{so} \qquad 1 \approx b_r - b_d + \rho\phi.
+1 \approx b_r - b_d + \rho\phi. \eqtag{10.10}
 $$
 
-Now suppose $\Signal{dp}$ is an AR(1), so that $\mathbb{E}_t[\Signal{dp_{t+j-1}}] = \text{constant} +
-\phi^{j-1}\Signal{dp_t}$. The forecast of the return in year $t+j$ is $b_r$ times that, so its slope on
-$\Signal{dp_t}$ is $b_r\phi^{j-1}$. Sum over all years with weights $\rho^{j-1}$:
+If $\Signal{dp}$ is an AR(1), the forecast of the ratio $j - 1$ years ahead moves with $\phi^{j-1}$ times today's
+ratio. Add up the one-year slopes over all years, with weights $\rho^{j-1}$, to get the long-run slopes:
 
 $$
 b_r^{\text{lr}} = b_r\sum_{j \ge 1} (\rho\phi)^{j-1} = \frac{b_r}{1 - \rho\phi}, \qquad b_d^{\text{lr}} =
-\frac{b_d}{1 - \rho\phi}.
+\frac{b_d}{1 - \rho\phi}. \eqtag{10.11}
 $$
 
-The bubble term has slope $\rho^k\phi^k$, which goes to zero. Divide the one-year identity $b_r - b_d \approx 1 -
-\rho\phi$ by $1 - \rho\phi$, and you get the long-run identity
+Divide (10.10) by $1 - \rho\phi$, and you get the long-run identity
 
 $$
-1 \approx b_r^{\text{lr}} - b_d^{\text{lr}}.
+1 \approx b_r^{\text{lr}} - b_d^{\text{lr}}. \eqtag{10.12}
 $$
 
 In words: over the long run, every bit of variation in $\Signal{dp}$ is either a forecast of returns or a forecast
-of dividend growth.
+of dividend growth. The widget builds (10.11) bar by bar: each year adds the one-year slopes times $(\rho\phi)^{j-1}$,
+and the running total climbs towards 100%.
+
+<LongRunSum client:visible />
+
+<p class="try-this"><strong>Try this:</strong> on the full sample the bars start small, 11% in the first year, and
+the total climbs to 97% only because the weights shrink slowly. Move $\phi$ from 0.92 to 0.96: the multiplier
+$1/(1 - \rho\phi)$ jumps from 8.7 to 13.3. Then choose "from 1946": almost all the bar is returns.</p>
+
+<Derivation title="The one-year identity in slopes (10.10)">
+<Step tex="\Ret{r_{t+1}} \approx \kappa - \rho\,\Signal{dp_{t+1}} + \Delta d_{t+1} + \Signal{dp_t}" why="(10.4) with $pd = -dp$" />
+<Step tex="\operatorname{Cov}(\Ret{r_{t+1}}, \Signal{dp_t}) \approx -\rho\operatorname{Cov}(\Signal{dp_{t+1}}, \Signal{dp_t}) + \operatorname{Cov}(\Delta d_{t+1}, \Signal{dp_t}) + \operatorname{Var}(\Signal{dp_t})" why="take the covariance of both sides with $dp_t$; the constant $\kappa$ drops out" />
+<Step tex="b_r \approx -\rho\,\phi + b_d + 1" why="divide by $\operatorname{Var}(dp_t)$: each ratio is a one-year slope on $dp_t$, as in (10.9)" />
+<Step tex="1 \approx b_r - b_d + \rho\phi" why="move $-\rho\phi + b_d$ to the left. This is (10.10)" />
+</Derivation>
+
+<Derivation title="The long-run slopes (10.11) and identity (10.12)">
+<Step tex="\Signal{dp_{t+1}} = \mu_{dp} + \phi\,\Signal{dp_t} + v_{t+1}, \qquad \mathbb{E}_t[v_{t+1}] = 0" why="the AR(1) of Chapter 5, with intercept $\mu_{dp}$ and a shock $v_{t+1}$ that cannot be forecast at $t$" />
+<Step tex="\mathbb{E}_t[\Signal{dp_{t+2}}] = \mu_{dp} + \phi\,\mathbb{E}_t[\Signal{dp_{t+1}}] = \mu_{dp}(1 + \phi) + \phi^2\,\Signal{dp_t}" why="the AR(1) a year later, forecast at $t$: $\mathbb{E}_t[v_{t+2}] = 0$, then put in step 1" />
+<Step tex="\mathbb{E}_t[\Signal{dp_{t+j-1}}] = \text{constant} + \phi^{j-1}\,\Signal{dp_t}" why="repeat: each year multiplies the $dp_t$ term by $\phi$" />
+<Step tex="\Ret{r_{t+j}} = a_r + b_r\,\Signal{dp_{t+j-1}} + \Err{\varepsilon_{t+j}}, \qquad \mathbb{E}_{t+j-1}[\Err{\varepsilon_{t+j}}] = 0" why="the one-year return regression, $j - 1$ years later; its error cannot be forecast a year ahead" />
+<Step tex="\mathbb{E}_t[\Ret{r_{t+j}}] = a_r + b_r\,\mathbb{E}_t[\Signal{dp_{t+j-1}}] = \text{constant} + b_r\,\phi^{j-1}\,\Signal{dp_t}" why="forecast step 4 at $t$: $\mathbb{E}_t[\varepsilon_{t+j}] = \mathbb{E}_t\big[\mathbb{E}_{t+j-1}[\varepsilon_{t+j}]\big] = 0$ (a forecast of a forecast is the earlier forecast); then step 3" />
+<Step tex="\mathbb{E}_t\Big[\sum_{j \ge 1}\rho^{j-1}\Ret{r_{t+j}}\Big] = \text{constant} + b_r\sum_{j \ge 1}(\rho\phi)^{j-1}\,\Signal{dp_t}" why="weight year $j$ by $\rho^{j-1}$ and add up: $\rho^{j-1}\phi^{j-1} = (\rho\phi)^{j-1}$" />
+<Step tex="b_r^{\text{lr}} = b_r\sum_{j \ge 1}(\rho\phi)^{j-1} = \frac{b_r}{1 - \rho\phi}" why="the forecast is linear in $dp_t$ and its error is uncorrelated with $dp_t$, so its coefficient is the slope of the sum on $dp_t$; then the geometric sum with $\rho\phi < 1$. This is (10.11)" />
+<Step tex="b_d^{\text{lr}} = \frac{b_d}{1 - \rho\phi}" why="steps 4 to 7 with $\Delta d_{t+j}$ in place of $r_{t+j}$" />
+<Step tex="\rho^k\,b_{dp}^{(k)} = \rho^k\phi^k \to 0" why="the bubble share: by step 3 the slope of $dp_{t+k}$ on $dp_t$ is $\phi^k$, and $\rho\phi < 1$" />
+<Step tex="\frac{b_r - b_d}{1 - \rho\phi} \approx \frac{1 - \rho\phi}{1 - \rho\phi} \;\Rightarrow\; 1 \approx b_r^{\text{lr}} - b_d^{\text{lr}}" why="divide (10.10), rearranged as $b_r - b_d \approx 1 - \rho\phi$, by $1 - \rho\phi$. This is (10.12)" />
+</Derivation>
 
 ### What the data say
 
 On goyal-welch-annual, with $\Signal{dp}$ at the end of 1872 to 2024 and the following year's return, the one-year
-slopes are $b_r = 0.024$, $b_d = -0.088$ and $\phi = 0.92$. The identity $b_r - b_d + \rho\phi$ comes to 1 up to
-a gap of 0.003, which is the linearisation error. The long-run slopes are $b_r^{\text{lr}} = 0.21$ and
-$b_d^{\text{lr}} = -0.76$. Over the full sample, most of the variation in the ratio forecast dividend growth: low
+slopes are $\hat b_r = 0.024$, $\hat b_d = -0.088$ and $\hat\phi = 0.92$. The identity $\hat b_r - \hat b_d + \rho\hat\phi$ comes to 1 up to
+a gap of 0.003, which is the linearisation error. The long-run slopes are $\hat b_r^{\text{lr}} = 0.21$ and
+$\hat b_d^{\text{lr}} = -0.76$. Over the full sample, most of the variation in the ratio forecast dividend growth: low
 prices came before falling dividends.
 
 Now start with $\Signal{dp}$ at the end of 1946. On the same data, the long-run slopes become
-$b_r^{\text{lr}} = 1.11$ and $b_d^{\text{lr}} = 0.10$. After the war, the ratio forecast returns almost one for
+$\hat b_r^{\text{lr}} = 1.11$ and $\hat b_d^{\text{lr}} = 0.10$. After the war, the ratio forecast returns almost one for
 one, and dividend growth hardly at all. Cochrane (2011, p. 1050) reports the same post-war pattern on CRSP data
 for 1947–2009. He reads it to mean that the variation in the ratio comes from expected returns, not from
 expected dividends or bubbles.
@@ -226,7 +352,7 @@ give opposite answers. Neither is a precise measurement.</Callout>
 ## <span class="section-tag">Playground</span> Split the variance yourself
 
 The widget runs the decomposition directly, with no AR(1) assumption. For each horizon $k$, it computes the three
-covariances of the last derivation on the same dates. The bar to the right of zero stacks the positive shares. A
+covariances of (10.9) on the same dates. The bar to the right of zero stacks the positive shares. A
 negative share stacks to the left. The dashed line marks 100%, the whole variance of $\Signal{dp}$.
 
 <VarianceShares client:visible />
@@ -252,31 +378,31 @@ move a lot when the sample changes, as the two samples show.
 Finally, the identity cannot say *why* expected returns or dividends change. It only says that one of them must,
 whenever the ratio moves. Explaining why is the job of the asset pricing models later in the course.
 
-## <span class="section-tag">Check yourself</span> Three questions
+## <span class="section-tag">Worked example</span> The long-run shares, by hand
 
-<Quiz
-  client:visible
-  question="The average price–dividend ratio in a sample is 24. What is the linearisation constant $\rho$?"
-  options={["0.24", "0.96", "1.04", "0.50"]}
-  answer={1}
-  explanation="$\rho = e^{\overline{pd}}/(1 + e^{\overline{pd}})$, and $e^{\overline{pd}}$ is the ratio itself. So $\rho = 24/25 = 0.96$."
-/>
+<WorkedExample title="From the mean price–dividend ratio to the long-run shares, full sample">
 
-<Quiz
-  client:visible
-  question="There is no bubble term in the long run, and the long-run return slope is $b_r^{\text{lr}} = 0.9$. What must the long-run dividend slope be?"
-  options={["0.9", "0.1", "−0.1", "1.9"]}
-  answer={2}
-  explanation="The long-run identity is $1 \approx b_r^{\text{lr}} - b_d^{\text{lr}}$. So $b_d^{\text{lr}} = 0.9 - 1 = -0.1$: a high dividend–price ratio forecasts slightly lower dividend growth."
-/>
+We start from the mean log ratio and three one-year regression slopes, all on goyal-welch-annual since 1872, and
+carry six or seven digits so that the rounding never shows.
 
-<Quiz
-  client:visible
-  question="Why is the approximate log return never above the exact one when the expansion is at the sample mean?"
-  options={["Because $\\rho$ is less than 1", "Because $\\log(1 + e^x)$ curves upward, so its tangent line lies below it", "Because dividends always grow", "Because the sample mean is the best guess"]}
-  answer={1}
-  explanation="The approximation replaces the convex function $\log(1 + e^x)$ by its tangent line. A tangent lies below a convex curve at every point, so the error, exact minus approximate, is never negative."
-/>
+<Step tex="\overline{pd} = 3.27391, \qquad e^{\overline{pd}} = e^{3.27391} = 26.4144" why="the mean log price–dividend ratio over 1872 to 2025, turned back into a ratio: the typical level of 26.4 in the hook" />
+<Step tex="\rho = \frac{26.4144}{1 + 26.4144} = \frac{26.4144}{27.4144} = 0.9635228" why="the slope of the tangent, (10.3): rounded, 0.964" />
+<Step tex="\kappa = \log 27.4144 - 0.9635228 \times 3.27391 = 3.311069 - 3.154487 = 0.156582" why="the intercept, (10.3): rounded, 0.157" />
+<Step tex="\hat b_r = 0.023872, \qquad \hat b_d = -0.087519, \qquad \hat\phi = 0.9190304" why="the three one-year OLS slopes on $dp_t$, from 153 years of data" />
+<Step tex="\rho\,\hat\phi = 0.9635228 \times 0.9190304 = 0.885507" why="the weight that discounts and fades each year ahead" />
+<Step tex="\hat b_r - \hat b_d + \rho\hat\phi = 0.023872 + 0.087519 + 0.885507 = 0.996898" why="the one-year identity (10.10): it misses 1 by 0.003102, the linearisation error" />
+<Step tex="1 - \rho\,\hat\phi = 1 - 0.885507 = 0.114493, \qquad \frac{1}{0.114493} = 8.734" why="the denominator of (10.11), and the multiplier it gives: the sum of all the weights $(\rho\phi)^{j-1}$" />
+<Step tex="\hat b_r^{\text{lr}} = \frac{0.023872}{0.114493} = 0.2085, \qquad \hat b_d^{\text{lr}} = \frac{-0.087519}{0.114493} = -0.7644" why="the long-run slopes, (10.11): rounded, 0.21 and $-0.76$" />
+<Step tex="\hat b_r^{\text{lr}} - \hat b_d^{\text{lr}} = 0.2085 + 0.7644 = 0.9729" why="the long-run identity (10.12): it misses 1 by $0.0271 = 0.003102/0.114493$, the one-year gap times the multiplier" />
+
+<Callout type="key" title="What the numbers mean">
+On the full sample, about 21% of the movements in the dividend–price ratio forecast returns over the long run, and
+about 76% forecast dividend growth, with a negative sign: a high dividend yield came before falling dividends. The
+missing 3% is the linearisation error, blown up 8.7 times by the multiplier. The same multiplier blows up any error
+in $\hat\phi$, which is why these shares are imprecise.
+</Callout>
+
+</WorkedExample>
 
 ## <span class="section-tag">Recap & next up</span> What to remember
 

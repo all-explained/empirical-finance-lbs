@@ -29,8 +29,10 @@ The scaffold is adapted from `all-explained/options-explained`.
 - Chapters live in `src/content/chapters/NN-slug.mdx`, with title, part, chapter, difficulty,
   prerequisites and summary in frontmatter. Keep `src/data/curriculum.ts` in sync with the curriculum.
   Its `parts` list stays empty until TASK-005.
-- Follow the chapter template: Hook → Intuition → Formalisation → Playground → Check yourself →
+- Follow the chapter template: Hook → Intuition → Formalisation → Playground → Worked example →
   Recap & next up. Start each `##` heading with `<span class="section-tag">Hook</span>` (etc.).
+  Every derivation shows every step in a `<Derivation>` toggle; no quizzes or exercises (STYLE_GUIDE §2, §6).
+  `npm run standard` checks chapters marked `standard: true`.
 - Use the colour tokens in `src/styles/theme.css` and the KaTeX macros in `src/lib/katexMacros.ts`.
   A new symbol or colour goes into the `docs/STYLE_GUIDE.md` tables in the same PR.
 - `$…$` is math. Write literal dollars as `\$` in MDX prose. In widget and quiz strings,

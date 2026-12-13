@@ -5,11 +5,19 @@ chapter: 3
 difficulty: 1
 prerequisites: [2]
 summary: "Fit a line by ordinary least squares, read its slope, t-statistic and R², and see when White standard errors must replace the classical ones."
+standard: true
 ---
 
 import RegressionLab from '../../components/plots/RegressionLab';
+import SquaresLab from '../../components/plots/SquaresLab';
+import PlankWeights from '../../components/plots/PlankWeights';
+import TRuler from '../../components/plots/TRuler';
+import { MatrixShapes } from '../../components/plots/MatrixShapes';
 import Callout from '../../components/ui/Callout.astro';
-import { Quiz } from '../../components/ui/Quiz';
+import Derivation from '../../components/ui/Derivation.astro';
+import Step from '../../components/ui/Step.astro';
+import SymbolTable from '../../components/ui/SymbolTable.astro';
+import WorkedExample from '../../components/ui/WorkedExample.astro';
 
 <Callout type="note" title="What you need from Chapter 2">
 [Chapter 2](/empirical-finance-lbs/chapters/02-expected-return-and-risk/), *Expected return and risk*, builds
@@ -71,103 +79,285 @@ corrects it.</Callout>
 
 ## <span class="section-tag">Formalisation</span> The OLS estimator and its standard errors
 
+Each result below comes with a picture of what it does. The algebra behind it sits in a **Derivation** toggle just
+after it: open it to follow every step, or skip it on a first reading.
+
+<SymbolTable>
+
+| Symbol | Meaning | Size or units | Colour |
+|---|---|---|---|
+| $\Ret{R^e_{i,t}}$, $\Ret{R^e_t}$ | Excess return of portfolio $i$ and of the market in month $t$ | decimal a month | <span class="c-return">return</span> |
+| $y_t$, $x_t$ | The same two returns, renamed as the left- and right-hand variables | decimal a month | none |
+| $a$, $\beta$ | True intercept and slope. Never observed | number | none |
+| $\Model{\hat a}$, $\Model{\hat\beta}$ | Their OLS estimates: a hat marks an estimate | number | <span class="c-model">model</span> |
+| $\Err{\varepsilon_t}$, $\Err{\hat\varepsilon_t}$ | True error, and the residual $y_t - \hat a - \hat\beta x_t$ | decimal a month | <span class="c-error">error</span> |
+| $\bar x$, $\bar y$ | Sample means over the $T$ months | decimal a month | none |
+| $S_{xx}$, $S_{xy}$, $S_{yy}$ | Sums of products of deviations from the means | squared units | none |
+| $T$, $K$ | Number of months, number of coefficients | count | none |
+| $\vv{x}_t$ | Regressors of month $t$, a column; here $(1, x_t)'$ | $K \times 1$ | none |
+| $\vv{y}$, $\mm{X}$ | All the $y_t$ stacked; all the rows $\vv{x}_t'$ stacked | $T \times 1$, $T \times K$ | none |
+| $\vv\beta$, $\Model{\hat{\vv\beta}}$ | Coefficients and their estimates | $K \times 1$ | <span class="c-model">model</span> for the estimate |
+| $\Err{\vv\varepsilon}$ | All the errors stacked | $T \times 1$ | <span class="c-error">error</span> |
+| $w_t$ | Weight of month $t$'s error in $\hat\beta$ (not a portfolio weight here) | one over the units of $x$ | none |
+| $\sigma_t^2$, $\sigma^2$ | Error variance of month $t$; one variance for all months | squared units | none |
+
+</SymbolTable>
+
+Bold letters are vectors and matrices; plain italic letters are numbers. So $x_t$ is the market's return in
+month $t$, and $\vv{x}_t$ is the column of regressors of that month.
+
 ### The line with one regressor
 
 Write $\Ret{R^e_{i,t}}$ for the excess return of portfolio $i$ in month $t$ and $\Ret{R^e_t}$ for the market's. The
 regression is
 
 $$
-\Ret{R^e_{i,t}} = a_i + \beta_i\,\Ret{R^e_t} + \Err{\varepsilon_{i,t}}, \qquad t = 1, \dots, T.
+\Ret{R^e_{i,t}} = a_i + \beta_i\,\Ret{R^e_t} + \Err{\varepsilon_{i,t}}, \qquad t = 1, \dots, T. \eqtag{3.1}
 $$
 
 We call the intercept $a_i$. Chapter 7 gives it a meaning and the name alpha. To keep the algebra short, write
-$y_t$ for the left-hand return and $x_t$ for the market's. OLS picks $a$ and $b$ to minimise the sum of squared
-residuals,
+$y_t$ for the left-hand return, $x_t$ for the market's, and drop the $i$: $y_t = a + \beta x_t + \Err{\varepsilon_t}$.
+Any line $a + b\,x_t$ leaves a gap $y_t - a - b\,x_t$ in each month. OLS picks the $a$ and $b$ that make the sum of
+the squared gaps as small as possible:
 
 $$
-S(a, b) = \sum_{t=1}^T (y_t - a - b\,x_t)^2.
+S(a, b) = \sum_{t=1}^T \Err{\big(y_t - a - b\,x_t\big)}^2. \eqtag{3.2}
 $$
 
-At the minimum, both derivatives are zero. The derivative with respect to $a$ gives
+Each squared gap is the area of a square whose side is the gap. The widget draws them. Every line it shows passes
+through the **point of means** $(\bar x, \bar y)$, the average month; the slider tilts the line about that point,
+and the panel below tracks the total area.
+
+<SquaresLab client:visible />
+
+<p class="try-this"><strong>Try this:</strong> the line starts with slope 0.50, and the squares cover 1,959 %².
+Move the slider. The total area falls, bottoms out at 1,434 %² when the slope is 1.14, then rises again. Press "Go
+to the lowest point", then choose the "rectangles" view.</p>
+
+The lowest point of the curve gives the two OLS formulas:
 
 $$
--2 \sum_t (y_t - a - b\,x_t) = 0 \quad\Rightarrow\quad \bar y = a + b\,\bar x \quad\Rightarrow\quad a = \bar y - b\,\bar x.
+\Model{\hat a} = \bar y - \Model{\hat\beta}\,\bar x, \eqtag{3.3}
 $$
 
-So the OLS line always passes through the point of means $(\bar x, \bar y)$. That is the pivot of the plank. The
-derivative with respect to $b$ gives $\sum_t x_t (y_t - a - b\,x_t) = 0$. Replace $a$ by $\bar y - b\,\bar x$:
-
 $$
-\sum_t x_t\big[(y_t - \bar y) - b\,(x_t - \bar x)\big] = 0.
+\Model{\hat\beta} = \frac{S_{xy}}{S_{xx}} = \frac{\sum_t (x_t - \bar x)(y_t - \bar y)}{\sum_t (x_t - \bar x)^2}. \eqtag{3.4}
 $$
 
-Both $\sum_t (y_t - \bar y)$ and $\sum_t (x_t - \bar x)$ are zero, so we may replace the first $x_t$ by $x_t - \bar
-x$ without changing the sum. Solve for $b$:
+<Derivation title="Where the intercept (3.3) and the slope (3.4) come from">
+<Step tex="S(a, b) = \sum_t \big(y_t - a - b\,x_t\big)^2" why="start from the sum of squared gaps, (3.2)" />
+<Step tex="\frac{\partial S}{\partial a} = \sum_t 2\big(y_t - a - b\,x_t\big)\cdot(-1)" why="differentiate each square by the chain rule: the derivative of $u^2$ is $2u$ times the derivative of $u$, and $u = y_t - a - b\,x_t$ falls by 1 when $a$ rises by 1" />
+<Step tex="-2\sum_t \big(y_t - a - b\,x_t\big) = 0" why="at the lowest point the slope in the $a$ direction is zero" />
+<Step tex="\sum_t y_t - T a - b\sum_t x_t = 0" why="divide by $-2$ and split the sum: the constant $a$ is added $T$ times" />
+<Step tex="\bar y - a - b\,\bar x = 0" why="divide by $T$; a sum over $T$ is $T$ times the mean, $\sum_t y_t = T\bar y$" />
+<Step tex="a = \bar y - b\,\bar x" why="solve for $a$: for any slope $b$, the best line passes through the point of means. At $b = \hat\beta$ this is (3.3)" />
+<Step tex="\frac{\partial S}{\partial b} = \sum_t 2\big(y_t - a - b\,x_t\big)\cdot(-x_t) = 0" why="chain rule again: now $u$ falls by $x_t$ when $b$ rises by 1. Set it to zero at the lowest point" />
+<Step tex="\sum_t x_t\big(y_t - a - b\,x_t\big) = 0" why="divide by $-2$" />
+<Step tex="\sum_t x_t\big[(y_t - \bar y) - b\,(x_t - \bar x)\big] = 0" why="replace $a$ by $\bar y - b\,\bar x$ from step 6: $y_t - \bar y + b\,\bar x - b\,x_t$" />
+<Step tex="\sum_t (y_t - \bar y) = 0, \qquad \sum_t (x_t - \bar x) = 0" why="deviations from a mean add up to zero: $\sum_t (y_t - \bar y) = T\bar y - T\bar y$" />
+<Step tex="\sum_t (x_t - \bar x)\big[(y_t - \bar y) - b\,(x_t - \bar x)\big] = 0" why="subtract $\bar x$ times the bracket summed over $t$, which is zero by step 10" />
+<Step tex="\sum_t (x_t - \bar x)(y_t - \bar y) - b\sum_t (x_t - \bar x)^2 = 0" why="multiply out the bracket" />
+<Step tex="S_{xy} - b\,S_{xx} = 0" why="name the two sums: $S_{xy} = \sum_t (x_t - \bar x)(y_t - \bar y)$ and $S_{xx} = \sum_t (x_t - \bar x)^2$" />
+<Step tex="\Model{\hat\beta} = \frac{S_{xy}}{S_{xx}}" why="solve for $b$; $S_{xx} > 0$ whenever $x_t$ varies. The solution is an estimate, so it gets a hat: this is (3.4)" />
+<Step tex="S(\bar y - b\,\bar x,\, b) = \sum_t \big[(y_t - \bar y) - b\,(x_t - \bar x)\big]^2" why="check that zero slope means lowest, not highest: put $a$ from step 6 into (3.2)" />
+<Step tex="= S_{yy} - 2b\,S_{xy} + b^2 S_{xx}" why="expand $(p - bq)^2 = p^2 - 2bpq + b^2q^2$ and sum term by term; $S_{yy} = \sum_t (y_t - \bar y)^2$" />
+<Step tex="\frac{d^2 S}{d b^2} = 2\,S_{xx} > 0" why="the curve in $b$ is a parabola that opens upward, the curve under the widget: its only flat point is its bottom" />
+</Derivation>
 
-$$
-\hat\beta = \frac{\sum_t (x_t - \bar x)(y_t - \bar y)}{\sum_t (x_t - \bar x)^2}.
-$$
-
-Divide the top and the bottom by $T$. The top becomes the sample covariance of $x$ and $y$, the average product of
-their distances from their means. The bottom becomes the sample variance of $x$. So the beta is
+So the OLS line always passes through the point of means: that is the pivot of the plank. Divide the top and the
+bottom of (3.4) by $T$. The top becomes the sample covariance of $x$ and $y$, the average product of their distances
+from their means. The bottom becomes the sample variance of $x$. So the beta is
 $\operatorname{Cov}(y, x)/\operatorname{Var}(x)$: how much $y$ moves with $x$, per unit of $x$'s own movement.
+
+The "rectangles" view draws the top of (3.4). Each month spans a rectangle from the point of means to its dot.
+Rectangles up and to the right, or down and to the left, count positive; the other two corners count negative. On
+the last five years the net area is 1,450 %², and dividing by $S_{xx}$ = 1,268 %² gives the slope 1.14.
 
 ### The same estimator with matrices
 
-With $K$ right-hand variables, stack them in a row vector $x_t'$ whose first entry is 1 for the intercept. In this
-chapter $x_t$ is that vector of regressors; in Part II the same letter names a predictor, which is one kind of
-regressor. Stack the $T$ rows into a $T \times K$ matrix $X$, and the $y_t$ into a vector $y$. The model is
-$y = X\beta + \Err{\varepsilon}$. The sum of squared residuals is $(y - X\beta)'(y - X\beta)$. Its derivative with
-respect to $\beta$ is $-2X'(y - X\beta)$. Set it to zero:
+With $K$ right-hand variables, put the regressors of month $t$ in a column $\vv{x}_t$, whose first entry is 1 for
+the intercept. With one regressor, $\vv{x}_t = (1, x_t)'$ and $K = 2$. Stack the $T$ rows $\vv{x}_t'$ into a matrix
+$\mm{X}$, and the $y_t$ into a column $\vv{y}$:
 
 $$
-X'X\,\hat\beta = X'y \quad\Rightarrow\quad \hat\beta = (X'X)^{-1}X'y.
+\dims{\vv{y}}{T \times 1} = \dims{\mm{X}}{T \times K}\,\dims{\vv\beta}{K \times 1} + \dims{\Err{\vv\varepsilon}}{T \times 1},
+\qquad
+\mm{X} = \begin{pmatrix} 1 & x_1 \\ 1 & x_2 \\ \vdots & \vdots \\ 1 & x_T \end{pmatrix}. \eqtag{3.5}
 $$
 
-The inverse exists when no regressor is an exact combination of the others. With $K = 2$, writing out $X'X$ and
-$X'y$ gives back the two formulas above.
+The small labels under each symbol give its size: rows times columns. OLS picks $\vv\beta$ to make the sum of
+squared residuals, now written $(\vv{y} - \mm{X}\vv\beta)'(\vv{y} - \mm{X}\vv\beta)$, as small as possible. The
+answer is
+
+$$
+\Model{\hat{\vv\beta}} = (\mm{X}'\mm{X})^{-1}\mm{X}'\vv{y}. \eqtag{3.6}
+$$
+
+The picture shows why the sizes fit. $\mm{X}'$ turns a tall $T$-column into a short $K$-column, and
+$(\mm{X}'\mm{X})^{-1}$ is a small $K \times K$ matrix.
+
+<MatrixShapes
+  title="The shapes in (3.6)"
+  ariaLabel="Boxes drawn to scale: the K by 1 estimate equals the K by K inverse of X'X, times the K by T matrix X', times the T by 1 column y. The tall column y becomes a short column of K coefficients."
+  caption="Each box is drawn to scale, with its number of rows down and columns across; $T$, the number of months, is much larger than $K$, the number of coefficients."
+  terms={[
+    { tex: "\\Model{\\hat{\\vv\\beta}}", rows: 2, cols: 1, dims: "K \\times 1", color: "var(--c-model)" },
+    { op: "=" },
+    { tex: "(\\mm{X}'\\mm{X})^{-1}", rows: 2, cols: 2, dims: "K \\times K" },
+    { tex: "\\mm{X}'", rows: 2, cols: 8, dims: "K \\times T" },
+    { tex: "\\vv{y}", rows: 8, cols: 1, dims: "T \\times 1" },
+  ]}
+/>
+
+<Derivation title="Where the matrix formula (3.6) comes from">
+<Step tex="S(\vv\beta) = (\vv{y} - \mm{X}\vv\beta)'(\vv{y} - \mm{X}\vv\beta)" why="the sum of squared residuals: for a column $\vv{e}$, $\vv{e}'\vv{e} = \sum_t e_t^2$" />
+<Step tex="= \vv{y}'\vv{y} - \vv{y}'\mm{X}\vv\beta - \vv\beta'\mm{X}'\vv{y} + \vv\beta'\mm{X}'\mm{X}\vv\beta" why="multiply out; the transpose of a product reverses the order, $(\mm{X}\vv\beta)' = \vv\beta'\mm{X}'$" />
+<Step tex="= \vv{y}'\vv{y} - 2\,\vv\beta'\mm{X}'\vv{y} + \vv\beta'\mm{X}'\mm{X}\vv\beta" why="$\vv{y}'\mm{X}\vv\beta$ is a $1 \times 1$ number, so it equals its own transpose $\vv\beta'\mm{X}'\vv{y}$" />
+<Step tex="\frac{\partial}{\partial \vv\beta}\big(\vv\beta'\vv{c}\big) = \vv{c}" why="first rule: $\vv\beta'\vv{c} = \beta_1c_1 + \dots + \beta_Kc_K$, whose derivative in $\beta_k$ is $c_k$. Here $\vv{c} = \mm{X}'\vv{y}$" />
+<Step tex="\frac{\partial}{\partial \vv\beta}\big(\vv\beta'\mm{A}\vv\beta\big) = 2\mm{A}\vv\beta" why="second rule, for a symmetric $\mm{A}$: $\vv\beta'\mm{A}\vv\beta = \sum_j\sum_k \beta_jA_{jk}\beta_k$; its derivative in $\beta_k$ is $\sum_j A_{kj}\beta_j + \sum_j \beta_jA_{jk} = 2(\mm{A}\vv\beta)_k$. Here $\mm{A} = \mm{X}'\mm{X}$" />
+<Step tex="\frac{\partial S}{\partial \vv\beta} = -2\,\mm{X}'\vv{y} + 2\,\mm{X}'\mm{X}\vv\beta" why="apply the two rules to step 3; $\vv{y}'\vv{y}$ does not depend on $\vv\beta$" />
+<Step tex="\mm{X}'\mm{X}\,\Model{\hat{\vv\beta}} = \mm{X}'\vv{y}" why="set the derivative to zero and divide by 2: the normal equations, $K$ equations in $K$ unknowns" />
+<Step tex="\Model{\hat{\vv\beta}} = (\mm{X}'\mm{X})^{-1}\mm{X}'\vv{y}" why="multiply both sides on the left by $(\mm{X}'\mm{X})^{-1}$. It exists when no column of $\mm{X}$ is an exact combination of the others. This is (3.6)" />
+<Step tex="\vv\beta'\mm{X}'\mm{X}\vv\beta = (\mm{X}\vv\beta)'(\mm{X}\vv\beta) \ge 0" why="a sum of squares is never negative, so $S(\vv\beta)$ is a bowl and the flat point is its bottom" />
+</Derivation>
+
+With one regressor, the matrix formula must give back (3.3) and (3.4). Writing out $\mm{X}'\mm{X}$ shows what it
+holds: the number of months and the sums of $x_t$ and of $x_t^2$.
+
+<MatrixShapes
+  title="What is inside X'X and X'y with one regressor"
+  ariaLabel="The 2 by 2 matrix X'X holds T, the sum of x, the sum of x again, and the sum of x squared. The 2 by 1 column X'y holds the sum of y and the sum of x times y."
+  terms={[
+    { tex: "\\mm{X}'\\mm{X}", rows: 2, cols: 2, dims: "2 \\times 2", entries: [["T", "\\sum_t x_t"], ["\\sum_t x_t", "\\sum_t x_t^2"]] },
+    { op: "\\quad" },
+    { tex: "\\mm{X}'\\vv{y}", rows: 2, cols: 1, dims: "2 \\times 1", entries: [["\\sum_t y_t"], ["\\sum_t x_t y_t"]] },
+  ]}
+/>
+
+<Derivation title="With one regressor, (3.6) gives back (3.3) and (3.4)">
+<Step tex="\mm{X}'\mm{X} = \begin{pmatrix} T & \sum_t x_t \\ \sum_t x_t & \sum_t x_t^2 \end{pmatrix}, \quad \mm{X}'\vv{y} = \begin{pmatrix} \sum_t y_t \\ \sum_t x_t y_t \end{pmatrix}" why="entry $(j, k)$ of $\mm{X}'\mm{X}$ is $\sum_t X_{tj}X_{tk}$; the two columns of $\mm{X}$ are 1 and $x_t$" />
+<Step tex="\sum_t x_t^2 - T\bar x^2 = \sum_t (x_t - \bar x)^2 = S_{xx}" why="expand $\sum_t (x_t - \bar x)^2 = \sum_t x_t^2 - 2\bar x\sum_t x_t + T\bar x^2$ and use $\sum_t x_t = T\bar x$" />
+<Step tex="\sum_t x_ty_t - T\bar x\bar y = S_{xy}" why="the same expansion for the cross products" />
+<Step tex="\det(\mm{X}'\mm{X}) = T\sum_t x_t^2 - \Big(\sum_t x_t\Big)^2 = T\,S_{xx}" why="determinant of a $2 \times 2$ matrix: $ad - bc$; then $(\sum_t x_t)^2 = T^2\bar x^2$ and step 2" />
+<Step tex="(\mm{X}'\mm{X})^{-1} = \frac{1}{T\,S_{xx}}\begin{pmatrix} \sum_t x_t^2 & -\sum_t x_t \\ -\sum_t x_t & T \end{pmatrix}" why="inverse of a $2 \times 2$ matrix: swap the diagonal, flip the sign of the other two entries, divide by the determinant" />
+<Step tex="\Model{\hat\beta} = \frac{-\sum_t x_t\sum_t y_t + T\sum_t x_ty_t}{T\,S_{xx}} = \frac{\sum_t x_ty_t - T\bar x\bar y}{S_{xx}} = \frac{S_{xy}}{S_{xx}}" why="second row of the inverse times $\mm{X}'\vv{y}$; cancel $T$, then step 3. This is (3.4)" />
+<Step tex="\Model{\hat a} = \frac{\sum_t x_t^2\sum_t y_t - \sum_t x_t\sum_t x_ty_t}{T\,S_{xx}} = \frac{\bar y\sum_t x_t^2 - \bar x\sum_t x_ty_t}{S_{xx}}" why="first row of the inverse times $\mm{X}'\vv{y}$; $\sum_t y_t = T\bar y$ and $\sum_t x_t = T\bar x$" />
+<Step tex="= \frac{\bar y\,(S_{xx} + T\bar x^2) - \bar x\,(S_{xy} + T\bar x\bar y)}{S_{xx}} = \bar y - \bar x\,\frac{S_{xy}}{S_{xx}}" why="write $\sum_t x_t^2 = S_{xx} + T\bar x^2$ (step 2) and $\sum_t x_ty_t = S_{xy} + T\bar x\bar y$ (step 3); the $T\bar x^2\bar y$ terms cancel. This is (3.3)" />
+<Step tex="\big[(\mm{X}'\mm{X})^{-1}\big]_{22} = \frac{T}{T\,S_{xx}} = \frac{1}{S_{xx}}" why="the bottom-right entry of the inverse in step 5; the standard error of the slope uses it" />
+</Derivation>
 
 ### How precise is the slope?
 
-Put the true model into the estimator. In the one-regressor case, $y_t - \bar y = \beta(x_t - \bar x) +
-(\Err{\varepsilon_t} - \Err{\bar\varepsilon})$. Substitute this into $\hat\beta$. The term in $\Err{\bar\varepsilon}$
-drops out, because $\sum_t (x_t - \bar x) = 0$:
+Put the true model into the estimator. The estimate turns out to be the truth plus a weighted sum of the errors:
 
 $$
-\hat\beta = \beta + \frac{\sum_t (x_t - \bar x)\,\Err{\varepsilon_t}}{\sum_t (x_t - \bar x)^2}.
+\Model{\hat\beta} = \beta + \sum_t w_t\,\Err{\varepsilon_t}, \qquad w_t = \frac{x_t - \bar x}{S_{xx}}. \eqtag{3.7}
 $$
 
-The estimate is the truth plus a weighted sum of the errors. The weights grow with the distance $x_t - \bar x$:
-that is the plank. Assume the errors have mean zero given the $x$'s and are uncorrelated from month to month
-(Chapter 4 drops that second assumption). Let month $t$ have its own error variance $\sigma_t^2$. The variance of a
-sum of uncorrelated terms is the sum of their variances, so
+The weights grow with the distance $x_t - \bar x$: that is the plank. The "weights" view below draws them, a
+straight line through zero at the average month. On the last five years, the 6 months farthest from the mean, a
+tenth of the sample, carry 41% of the sum of the squared weights. On all 1,202 months, the farthest tenth carries
+62%.
+
+<PlankWeights client:visible />
+
+<Derivation title="Where the weights in (3.7) come from">
+<Step tex="y_t = a + \beta\,x_t + \Err{\varepsilon_t}" why="the true model, with the true $a$ and $\beta$" />
+<Step tex="\bar y = a + \beta\,\bar x + \Err{\bar\varepsilon}" why="average both sides over the $T$ months; $\bar\varepsilon$ is the mean error" />
+<Step tex="y_t - \bar y = \beta\,(x_t - \bar x) + (\Err{\varepsilon_t} - \Err{\bar\varepsilon})" why="subtract step 2 from step 1: the intercept drops out" />
+<Step tex="S_{xy} = \beta\,S_{xx} + \sum_t (x_t - \bar x)(\Err{\varepsilon_t} - \Err{\bar\varepsilon})" why="multiply both sides by $x_t - \bar x$ and add up over $t$" />
+<Step tex="\sum_t (x_t - \bar x)\,\Err{\bar\varepsilon} = \Err{\bar\varepsilon}\sum_t (x_t - \bar x) = 0" why="$\bar\varepsilon$ is the same in every term, and deviations from a mean add up to zero" />
+<Step tex="\Model{\hat\beta} = \frac{S_{xy}}{S_{xx}} = \beta + \frac{\sum_t (x_t - \bar x)\,\Err{\varepsilon_t}}{S_{xx}}" why="divide step 4 by $S_{xx}$, drop the zero of step 5, and use (3.4)" />
+<Step tex="= \beta + \sum_t w_t\,\Err{\varepsilon_t}" why="name each month's share of the sum $w_t = (x_t - \bar x)/S_{xx}$. This is (3.7)" />
+</Derivation>
+
+Now assume that the errors have mean zero given the $x$'s and are uncorrelated from month to month (Chapter 4
+drops that second assumption). Let month $t$ have its own error variance $\sigma_t^2$. Then
 
 $$
-\operatorname{Var}(\hat\beta) = \frac{\sum_t (x_t - \bar x)^2\,\sigma_t^2}{\Big(\sum_t (x_t - \bar x)^2\Big)^2}.
+\operatorname{Var}(\Model{\hat\beta}) = \sum_t w_t^2\,\sigma_t^2 = \frac{\sum_t (x_t - \bar x)^2\,\sigma_t^2}{S_{xx}^2}. \eqtag{3.8}
 $$
 
-With matrices, the same steps read $\hat\beta = \beta + (X'X)^{-1}X'\Err{\varepsilon}$, and
+Each month adds its own noise $\sigma_t^2$, times its squared weight. The noisy months that matter are the far ones.
+
+<Derivation title="Where the variance (3.8) comes from">
+<Step tex="\mathbb{E}[\Model{\hat\beta}] = \beta + \sum_t w_t\,\mathbb{E}[\Err{\varepsilon_t}] = \beta" why="take the mean of (3.7). The weights depend only on the $x$'s, so given them they are constants; each error has mean zero. So OLS is unbiased" />
+<Step tex="\operatorname{Var}(\Model{\hat\beta}) = \mathbb{E}\Big[\big(\Model{\hat\beta} - \beta\big)^2\Big] = \mathbb{E}\Big[\Big(\sum_t w_t\,\Err{\varepsilon_t}\Big)^2\Big]" why="a variance is the mean squared distance from the mean, which is $\beta$ by step 1; then use (3.7)" />
+<Step tex="\Big(\sum_t w_t\,\Err{\varepsilon_t}\Big)^2 = \sum_t\sum_s w_tw_s\,\Err{\varepsilon_t}\Err{\varepsilon_s}" why="the square of a sum is the sum of the products of all pairs of its terms" />
+<Step tex="\operatorname{Var}(\Model{\hat\beta}) = \sum_t\sum_s w_tw_s\,\mathbb{E}[\Err{\varepsilon_t}\Err{\varepsilon_s}]" why="the mean of a sum is the sum of the means, with the weights as constants" />
+<Step tex="\mathbb{E}[\Err{\varepsilon_t}\Err{\varepsilon_s}] = 0 \text{ if } s \ne t, \qquad \mathbb{E}[\Err{\varepsilon_t^2}] = \sigma_t^2" why="errors of different months are uncorrelated; the variance of a mean-zero error is its mean square" />
+<Step tex="\operatorname{Var}(\Model{\hat\beta}) = \sum_t w_t^2\,\sigma_t^2" why="only the pairs with $s = t$ are left" />
+<Step tex="= \sum_t \frac{(x_t - \bar x)^2}{S_{xx}^2}\,\sigma_t^2" why="put in $w_t = (x_t - \bar x)/S_{xx}$ and take $S_{xx}^2$, the same in every term, out of the sum. This is (3.8)" />
+</Derivation>
+
+With matrices, the same steps give a formula with a memorable shape:
 
 $$
-\operatorname{Var}(\hat\beta) = (X'X)^{-1}\Big(\sum_t \sigma_t^2\,x_t x_t'\Big)(X'X)^{-1}.
+\operatorname{Var}(\Model{\hat{\vv\beta}}) = (\mm{X}'\mm{X})^{-1}\Big(\sum_t \sigma_t^2\,\vv{x}_t\vv{x}_t'\Big)(\mm{X}'\mm{X})^{-1}. \eqtag{3.9}
 $$
 
-This shape is called a **sandwich**: the same $(X'X)^{-1}$ on the outside, the noise in the middle.
+This shape is called a **sandwich**: the same $(\mm{X}'\mm{X})^{-1}$ on the outside, the noise in the middle.
+
+<MatrixShapes
+  title="The sandwich (3.9)"
+  ariaLabel="Three K by K squares side by side: the inverse of X'X, then the sum of sigma squared times x x prime in the error colour, then the inverse of X'X again. Their product is the K by K variance matrix of the estimates."
+  caption="Only the middle slice holds the noise. Its slope entry, with one regressor and an intercept, is (3.8)."
+  terms={[
+    { tex: "\\operatorname{Var}(\\Model{\\hat{\\vv\\beta}})", rows: 2, cols: 2, dims: "K \\times K", color: "var(--c-model)" },
+    { op: "=" },
+    { tex: "(\\mm{X}'\\mm{X})^{-1}", rows: 2, cols: 2, dims: "K \\times K" },
+    { tex: "\\textstyle\\sum_t \\sigma_t^2 \\vv{x}_t\\vv{x}_t'", rows: 2, cols: 2, dims: "K \\times K", color: "var(--c-error)" },
+    { tex: "(\\mm{X}'\\mm{X})^{-1}", rows: 2, cols: 2, dims: "K \\times K" },
+  ]}
+/>
+
+<Derivation title="Where the sandwich (3.9) comes from, and why its slope entry is (3.8)">
+<Step tex="\Model{\hat{\vv\beta}} = (\mm{X}'\mm{X})^{-1}\mm{X}'(\mm{X}\vv\beta + \Err{\vv\varepsilon})" why="put the true model (3.5) into (3.6)" />
+<Step tex="= \vv\beta + (\mm{X}'\mm{X})^{-1}\mm{X}'\Err{\vv\varepsilon}" why="$(\mm{X}'\mm{X})^{-1}\mm{X}'\mm{X} = \mm{I}$, the identity matrix" />
+<Step tex="\operatorname{Var}(\Model{\hat{\vv\beta}}) = \mathbb{E}\big[(\Model{\hat{\vv\beta}} - \vv\beta)(\Model{\hat{\vv\beta}} - \vv\beta)'\big]" why="the variance of a vector is the $K \times K$ matrix of mean products of its deviations; the mean is $\vv\beta$, as in the last derivation" />
+<Step tex="= (\mm{X}'\mm{X})^{-1}\mm{X}'\,\mathbb{E}\big[\Err{\vv\varepsilon}\Err{\vv\varepsilon}'\big]\,\mm{X}(\mm{X}'\mm{X})^{-1}" why="put in step 2; $(\mm{A}\Err{\vv\varepsilon})' = \Err{\vv\varepsilon}'\mm{A}'$, the inverse of the symmetric $\mm{X}'\mm{X}$ is symmetric, and given $\mm{X}$ the matrices are constants" />
+<Step tex="\mathbb{E}\big[\Err{\vv\varepsilon}\Err{\vv\varepsilon}'\big] = \begin{pmatrix} \sigma_1^2 & & 0 \\ & \ddots & \\ 0 & & \sigma_T^2 \end{pmatrix}" why="entry $(t, s)$ is $\mathbb{E}[\varepsilon_t\varepsilon_s]$: $\sigma_t^2$ on the diagonal, zero off it, as in the last derivation" />
+<Step tex="\mm{X}'\begin{pmatrix} \sigma_1^2 & & 0 \\ & \ddots & \\ 0 & & \sigma_T^2 \end{pmatrix}\mm{X} = \sum_t \sigma_t^2\,\vv{x}_t\vv{x}_t'" why="row $t$ of $\mm{X}$ is $\vv{x}_t'$, so the product adds up each row's outer product $\vv{x}_t\vv{x}_t'$ with weight $\sigma_t^2$. This gives (3.9)" />
+<Step tex="(\mm{X}'\mm{X})^{-1}\vv{x}_t = \frac{1}{T\,S_{xx}}\begin{pmatrix} \sum_s x_s^2 - x_t\sum_s x_s \\ T x_t - \sum_s x_s \end{pmatrix}" why="one regressor: multiply the inverse from the last derivation by $\vv{x}_t = (1, x_t)'$" />
+<Step tex="\big[(\mm{X}'\mm{X})^{-1}\vv{x}_t\big]_2 = \frac{T x_t - T\bar x}{T\,S_{xx}} = \frac{x_t - \bar x}{S_{xx}} = w_t" why="its second entry: $\sum_s x_s = T\bar x$. It is the weight of (3.7)" />
+<Step tex="\big[\operatorname{Var}(\Model{\hat{\vv\beta}})\big]_{22} = \sum_t \sigma_t^2\,w_t^2" why="(3.9) is $\sum_t \sigma_t^2\,\vv{d}_t\vv{d}_t'$ with $\vv{d}_t = (\mm{X}'\mm{X})^{-1}\vv{x}_t$; its bottom-right entry uses the second entry of each $\vv{d}_t$. This is (3.8)" />
+</Derivation>
 
 ### Classical standard errors
 
 The classical formula assumes that every month has the same error variance, $\sigma_t^2 = \sigma^2$. This is called
-**homoskedasticity**. Then the middle of the sandwich is $\sigma^2 X'X$. It cancels one of the outside pieces:
+**homoskedasticity**. Then the middle of the sandwich is $\sigma^2\mm{X}'\mm{X}$. It cancels one of the outside
+pieces, and $\sigma^2$ is estimated from the residuals:
 
 $$
-\widehat{\operatorname{Var}}(\hat\beta) = \hat\sigma^2 (X'X)^{-1}, \qquad \hat\sigma^2 = \frac{1}{T - K}\sum_t
-\Err{\hat\varepsilon_t}^2.
+\widehat{\operatorname{Var}}(\Model{\hat{\vv\beta}}) = \hat\sigma^2 (\mm{X}'\mm{X})^{-1}, \qquad \hat\sigma^2 = \frac{1}{T - K}\sum_t
+\Err{\hat\varepsilon_t^2}. \eqtag{3.10}
 $$
 
-Here $\Err{\hat\varepsilon_t} = y_t - x_t'\hat\beta$ is the residual. We divide by $T - K$ rather than $T$
+Here $\Err{\hat\varepsilon_t} = y_t - \vv{x}_t'\Model{\hat{\vv\beta}}$ is the residual. We divide by $T - K$ rather than $T$
 because the $K$ estimated coefficients have already been fitted to the data, which makes the residuals a little
 smaller than the true errors. The standard error $\mathrm{se}(\hat\beta_k)$ is the square root of the $k$-th
-diagonal entry.
+diagonal entry. With one regressor the slope's entry of $(\mm{X}'\mm{X})^{-1}$ is $1/S_{xx}$, so
+$\mathrm{se}(\hat\beta) = \hat\sigma/\sqrt{S_{xx}}$.
+
+<Derivation title="With one variance for all months, the sandwich becomes (3.10)">
+<Step tex="\sum_t \sigma^2\,\vv{x}_t\vv{x}_t' = \sigma^2\sum_t \vv{x}_t\vv{x}_t' = \sigma^2\,\mm{X}'\mm{X}" why="put $\sigma_t^2 = \sigma^2$ in the middle of (3.9); stacking the rows $\vv{x}_t'$ gives $\sum_t \vv{x}_t\vv{x}_t' = \mm{X}'\mm{X}$" />
+<Step tex="\operatorname{Var}(\Model{\hat{\vv\beta}}) = \sigma^2(\mm{X}'\mm{X})^{-1}\mm{X}'\mm{X}(\mm{X}'\mm{X})^{-1} = \sigma^2(\mm{X}'\mm{X})^{-1}" why="a matrix times its inverse is the identity" />
+<Step tex="\mathrm{se}(\Model{\hat\beta}) = \sqrt{\hat\sigma^2\,\big[(\mm{X}'\mm{X})^{-1}\big]_{22}} = \frac{\hat\sigma}{\sqrt{S_{xx}}}" why="replace $\sigma^2$ by its estimate $\hat\sigma^2$ and use the bottom-right entry $1/S_{xx}$ from the one-regressor check" />
+</Derivation>
+
+<Derivation title="Why $\hat\sigma^2$ divides by $T - K$">
+<Step tex="\Err{\hat{\vv\varepsilon}} = \vv{y} - \mm{X}\Model{\hat{\vv\beta}} = \big(\mm{I} - \mm{X}(\mm{X}'\mm{X})^{-1}\mm{X}'\big)\vv{y} = \mm{M}\vv{y}" why="the residuals, with (3.6) for $\hat{\vv\beta}$; call the $T \times T$ matrix in brackets $\mm{M}$" />
+<Step tex="\mm{M}\mm{X} = \mm{X} - \mm{X}(\mm{X}'\mm{X})^{-1}\mm{X}'\mm{X} = \mm{X} - \mm{X} = \mm{0}" why="$\mm{M}$ wipes out anything built from the columns of $\mm{X}$" />
+<Step tex="\Err{\hat{\vv\varepsilon}} = \mm{M}(\mm{X}\vv\beta + \Err{\vv\varepsilon}) = \mm{M}\Err{\vv\varepsilon}" why="put in the true model (3.5) and use step 2" />
+<Step tex="\mm{M}' = \mm{M}, \qquad \mm{M}\mm{M} = \mm{M}" why="transpose each piece: $(\mm{X}(\mm{X}'\mm{X})^{-1}\mm{X}')' = \mm{X}(\mm{X}'\mm{X})^{-1}\mm{X}'$. Square: $\mm{M}\mm{M} = \mm{M} - \mm{M}\mm{X}(\mm{X}'\mm{X})^{-1}\mm{X}'$, and $\mm{M}\mm{X} = \mm{0}$" />
+<Step tex="\sum_t \Err{\hat\varepsilon_t^2} = \Err{\hat{\vv\varepsilon}}'\Err{\hat{\vv\varepsilon}} = \Err{\vv\varepsilon}'\mm{M}'\mm{M}\Err{\vv\varepsilon} = \Err{\vv\varepsilon}'\mm{M}\Err{\vv\varepsilon}" why="step 3, then step 4" />
+<Step tex="\mathbb{E}\big[\Err{\vv\varepsilon}'\mm{M}\Err{\vv\varepsilon}\big] = \sum_t\sum_s M_{ts}\,\mathbb{E}[\Err{\varepsilon_t}\Err{\varepsilon_s}] = \sigma^2\sum_t M_{tt}" why="write the product out entry by entry; with one variance $\sigma^2$ and uncorrelated months only $s = t$ is left" />
+<Step tex="\sum_t M_{tt} = \operatorname{tr}(\mm{M}) = \operatorname{tr}(\mm{I}_T) - \operatorname{tr}\big(\mm{X}(\mm{X}'\mm{X})^{-1}\mm{X}'\big)" why="the trace $\operatorname{tr}$ is the sum of the diagonal, and the trace of a difference is the difference of the traces" />
+<Step tex="\operatorname{tr}\big(\mm{X}(\mm{X}'\mm{X})^{-1}\mm{X}'\big) = \operatorname{tr}\big((\mm{X}'\mm{X})^{-1}\mm{X}'\mm{X}\big) = \operatorname{tr}(\mm{I}_K) = K" why="$\operatorname{tr}(\mm{A}\mm{B}) = \sum_i\sum_j A_{ij}B_{ji} = \operatorname{tr}(\mm{B}\mm{A})$: move $\mm{X}$ from the front to the back" />
+<Step tex="\mathbb{E}\Big[\sum_t \Err{\hat\varepsilon_t^2}\Big] = \sigma^2(T - K)" why="steps 5 to 8; $\operatorname{tr}(\mm{I}_T) = T$" />
+<Step tex="\mathbb{E}[\hat\sigma^2] = \mathbb{E}\Big[\frac{1}{T - K}\sum_t \Err{\hat\varepsilon_t^2}\Big] = \sigma^2" why="divide by $T - K$: on average, $\hat\sigma^2$ of (3.10) hits $\sigma^2$" />
+</Derivation>
 
 ### White standard errors
 
@@ -176,31 +366,63 @@ separate variances from 1,202 residuals. White's idea is that we do not need to.
 the middle of the sandwich, and each squared residual stands in for its own month's variance:
 
 $$
-\widehat{\operatorname{Var}}_{\text{White}}(\hat\beta) = (X'X)^{-1}\Big(\sum_t \Err{\hat\varepsilon_t}^2\,x_t
-x_t'\Big)(X'X)^{-1}.
+\widehat{\operatorname{Var}}_{\text{White}}(\Model{\hat{\vv\beta}}) = (\mm{X}'\mm{X})^{-1}\Big(\sum_t \Err{\hat\varepsilon_t^2}\,\vv{x}_t
+\vv{x}_t'\Big)(\mm{X}'\mm{X})^{-1}. \eqtag{3.11}
 $$
 
-One squared residual is a poor estimate of one month's variance. But the sum averages many of them, and in large
-samples it is close to the true middle of the sandwich. If the errors are homoskedastic after all, the White and
-classical standard errors are close in large samples. If they are not, only White's is right.
+One squared residual is a poor estimate of one month's variance: its mean is close to $\sigma_t^2$, but it is very
+noisy. The sum averages many of them, so in large samples it is close to the true middle of the sandwich. If the
+errors are homoskedastic after all, the White and classical standard errors are close in large samples. If they are
+not, only White's is right.
+
+With one regressor the comparison fits in one picture. Choose the "noise" view in the widget above. The classical
+formula uses one noise level for every month, $\hat\sigma$. White's formula uses the squared residuals averaged with
+weights $(x_t - \bar x)^2$, which favour the far months. The ratio of the two levels is the ratio of the two
+standard errors: 1.25 on the last five years, and 2.60 on all 1,202 months, where the largest residuals sit in the
+months with the largest market moves.
+
+<Derivation title="The ratio of White to classical standard errors">
+<Step tex="\mathrm{se}_{\text{classical}}^2 = \frac{\hat\sigma^2}{S_{xx}}" why="square the one-regressor standard error from (3.10)" />
+<Step tex="\mathrm{se}_{\text{White}}^2 = \frac{\sum_t (x_t - \bar x)^2\,\Err{\hat\varepsilon_t^2}}{S_{xx}^2}" why="(3.8) with each $\sigma_t^2$ replaced by $\hat\varepsilon_t^2$, as (3.11) does" />
+<Step tex="\frac{\mathrm{se}_{\text{White}}^2}{\mathrm{se}_{\text{classical}}^2} = \frac{1}{\hat\sigma^2}\sum_t \frac{(x_t - \bar x)^2}{S_{xx}}\,\Err{\hat\varepsilon_t^2}" why="divide step 2 by step 1: one $S_{xx}$ cancels" />
+<Step tex="\sum_t \frac{(x_t - \bar x)^2}{S_{xx}} = \frac{S_{xx}}{S_{xx}} = 1" why="the fractions are weights that add up to one, so the sum in step 3 is a weighted average of the squared residuals" />
+<Step tex="\frac{\mathrm{se}_{\text{White}}}{\mathrm{se}_{\text{classical}}} = \frac{1}{\hat\sigma}\sqrt{\sum_t \frac{(x_t - \bar x)^2}{S_{xx}}\,\Err{\hat\varepsilon_t^2}}" why="take square roots: the two lines in the noise view. White's is higher when the far months, with the big weights, have the big residuals" />
+</Derivation>
 
 ### $t$-statistics and $R^2$
 
 The **$t$-statistic** for the hypothesis that the true coefficient is $\beta_0$ is
 
 $$
-t = \frac{\hat\beta - \beta_0}{\mathrm{se}(\hat\beta)}.
+t = \frac{\Model{\hat\beta} - \beta_0}{\mathrm{se}(\Model{\hat\beta})}. \eqtag{3.12}
 $$
 
-The usual case is $\beta_0 = 0$, which gives $t = \hat\beta/\mathrm{se}(\hat\beta)$. In large samples, $t$ is close
-to a standard normal when the hypothesis is true. So you reject it at the significance level $q = 5\%$ when $|t|$
-is above 1.96, about 2.
+It measures the distance from $\beta_0$ to the estimate with a ruler whose unit is one standard error. The usual case
+is $\beta_0 = 0$, which gives $t = \hat\beta/\mathrm{se}(\hat\beta)$. In large samples, $t$ is close to a standard
+normal when the hypothesis is true: $\hat\beta$ is close to normal around $\beta_0$, as a sample mean is in
+Chapter 2, and dividing by its standard error gives it standard deviation one. So you reject the hypothesis at the
+significance level $q = 5\%$ when $|t|$ is above 1.96, about 2, the point that leaves 2.5% of a standard normal in
+each tail.
+
+<TRuler client:visible />
 
 The **$R^2$** is the share of the variance of $y$ that the line explains:
 
 $$
-R^2 = 1 - \frac{\sum_t \Err{\hat\varepsilon_t}^2}{\sum_t (y_t - \bar y)^2}.
+R^2 = 1 - \frac{\sum_t \Err{\hat\varepsilon_t^2}}{\sum_t (y_t - \bar y)^2}. \eqtag{3.13}
 $$
+
+In the "R²" view of the squares widget, the dashed squares stand on the gaps to a flat line at $\bar y$ and the
+solid ones on the residuals. The OLS line removes 53.6% of the area.
+
+<Derivation title="Why $R^2$ is a share between 0 and 1">
+<Step tex="y_t - \bar y = (\hat y_t - \bar y) + \Err{\hat\varepsilon_t}, \qquad \hat y_t = \Model{\hat a} + \Model{\hat\beta}\,x_t" why="add and subtract the fitted value $\hat y_t$; the residual is $y_t - \hat y_t$" />
+<Step tex="\sum_t (y_t - \bar y)^2 = \sum_t (\hat y_t - \bar y)^2 + 2\sum_t (\hat y_t - \bar y)\Err{\hat\varepsilon_t} + \sum_t \Err{\hat\varepsilon_t^2}" why="square both sides and add up over $t$" />
+<Step tex="\hat y_t - \bar y = \Model{\hat\beta}\,(x_t - \bar x)" why="by (3.3), $\hat a = \bar y - \hat\beta\,\bar x$" />
+<Step tex="\sum_t (\hat y_t - \bar y)\Err{\hat\varepsilon_t} = \Model{\hat\beta}\Big(\sum_t x_t\Err{\hat\varepsilon_t} - \bar x\sum_t \Err{\hat\varepsilon_t}\Big) = 0" why="both sums are zero at the OLS line: they are steps 3 and 8 of the first derivation, with $\hat a$ and $\hat\beta$" />
+<Step tex="\sum_t (y_t - \bar y)^2 = \sum_t (\hat y_t - \bar y)^2 + \sum_t \Err{\hat\varepsilon_t^2}" why="the total area splits into the part the line explains and the residual part" />
+<Step tex="R^2 = 1 - \frac{\sum_t \Err{\hat\varepsilon_t^2}}{\sum_t (y_t - \bar y)^2} = \frac{\sum_t (\hat y_t - \bar y)^2}{\sum_t (y_t - \bar y)^2}" why="divide step 5 by the total: both parts are squares, so $R^2$ lies between 0 and 1. This is (3.13)" />
+</Derivation>
 
 ### What the big value numbers say
 
@@ -250,40 +472,48 @@ contains the truth.</p>
 
 In the fanning world, the classical formula is confident for the wrong reason. It spreads the noise evenly over
 all months, while the noise really sits in the months that pin the slope. When the noise is even, the two formulas
-agree up to chance. That is why using White standard errors costs little and can save a lot.
+agree up to chance. That is why using White standard errors costs little and can save a lot. The "noise" view of
+the plank widget shows the same two worlds: pick "simulated: fanning noise" and "simulated: even noise" there.
 
-## <span class="section-tag">Check yourself</span> Three questions
+## <span class="section-tag">Worked example</span> The hook's numbers, by hand
 
-<Quiz
-  client:visible
-  question="A regression gives $\hat\beta = 0.8$ with a standard error of 0.1. What is the $t$-statistic for the hypothesis that the true beta is 1?"
-  options={["8", "−2", "2", "−0.2"]}
-  answer={1}
-  explanation="$t = (\hat\beta - \beta_0)/\mathrm{se}(\hat\beta) = (0.8 - 1)/0.1 = -2$. Its size is about 2, so the hypothesis $\beta = 1$ is just rejected at the 5% level."
-/>
+<WorkedExample title="Beta, its two standard errors and $R^2$ for big value stocks, from six sums">
 
-<Quiz
-  client:visible
-  question="When are White standard errors much larger than classical ones?"
-  options={["When the sample is very large", "When the residuals are largest in the observations where the regressor is far from its mean", "When the $R^2$ is high", "When the residuals have the same size in every observation"]}
-  answer={1}
-  explanation="Observations far from the mean of the regressor carry the most weight in the slope. If they are also the noisiest, the slope is less precise than the classical formula assumes, and White's formula picks this up."
-/>
+We take the 60 months from September 2021 to August 2026 and work in percent, so a return of $-0.044$ is $-4.40$.
+Every number in the hook comes out of six sums over these months. A computer adds up the 60 terms of each sum;
+everything after that is arithmetic you can check.
 
-<Quiz
-  client:visible
-  question="A regression of a portfolio's excess return on the market's has an $R^2$ of 54%. What does that mean?"
-  options={["The beta is 0.54", "The market explains 54% of the variance of the portfolio's excess return; the rest is specific to the portfolio", "The beta is significant at the 54% level", "The portfolio earns 54% of the market's return"]}
-  answer={1}
-  explanation="$R^2$ is one minus the share of the variance left in the residuals. It measures how tightly the dots sit around the line, not how steep the line is or how precise its slope is."
-/>
+<Step tex="\bar x = \frac{44.220}{60} = 0.73700, \qquad \bar y = \frac{130.604}{60} = 2.17673" why="the two means: the sums of the 60 market returns and of the 60 big value returns, each over 60" />
+<Step tex="x_1 - \bar x = -4.40 - 0.737 = -5.137, \qquad y_1 - \bar y = 0.6758 - 2.1767 = -1.5009" why="one month to see what goes into the sums: September 2021, when the market fell 4.40% and big value stocks rose 0.68%" />
+<Step tex="(x_1 - \bar x)^2 = 26.389, \qquad (x_1 - \bar x)(y_1 - \bar y) = 7.710" why="that month's terms in $S_{xx}$ and $S_{xy}$: a positive rectangle, down and to the left of the point of means" />
+<Step tex="S_{xx} = 1268.293, \qquad S_{xy} = 1449.587" why="the same two terms added up over all 60 months, in squared percent" />
+<Step tex="\Model{\hat\beta} = \frac{S_{xy}}{S_{xx}} = \frac{1449.587}{1268.293} = 1.14294" why="the slope, (3.4)" />
+<Step tex="\Model{\hat a} = \bar y - \Model{\hat\beta}\,\bar x = 2.17673 - 1.14294 \times 0.73700 = 2.17673 - 0.84235 = 1.33438" why="the intercept, (3.3): 1.33% a month" />
+<Step tex="\Err{\hat\varepsilon_1} = 0.6758 - 1.33438 - 1.14294 \times (-4.40) = 0.6758 - 1.33438 + 5.02894 = 4.37036" why="one residual, September 2021: the dot sits 4.37 points above the line" />
+<Step tex="\sum_t \Err{\hat\varepsilon_t^2} = 1434.48, \qquad \hat\sigma^2 = \frac{1434.48}{60 - 2} = 24.732" why="the squared residuals added up, then (3.10) with $T = 60$ and $K = 2$" />
+<Step tex="\mathrm{se}_{\text{classical}} = \sqrt{\frac{\hat\sigma^2}{S_{xx}}} = \sqrt{\frac{24.732}{1268.293}} = \sqrt{0.019500} = 0.13964" why="the classical standard error with one regressor; percent squared cancels, so it has no units. Rounded: 0.140" />
+<Step tex="\sum_t (x_t - \bar x)^2\,\Err{\hat\varepsilon_t^2} = 49251" why="White's middle: each squared residual weighted by its month's squared distance (for September 2021, $26.389 \times 4.37036^2 = 504.0$)" />
+<Step tex="\mathrm{se}_{\text{White}} = \frac{\sqrt{49251}}{S_{xx}} = \frac{221.93}{1268.293} = 0.17498" why="the square root of step 2 of the ratio derivation: the White standard error. Rounded: 0.175" />
+<Step tex="t_{\beta = 0} = \frac{1.14294}{0.13964} = 8.18, \qquad t^{\text{White}}_{\beta = 0} = \frac{1.14294}{0.17498} = 6.53" why="(3.12) with $\beta_0 = 0$: classical, then White" />
+<Step tex="t_{\beta = 1} = \frac{1.14294 - 1}{0.13964} = \frac{0.14294}{0.13964} = 1.02" why="(3.12) with $\beta_0 = 1$: about one standard error from the market's beta" />
+<Step tex="1.14294 \pm 2 \times 0.13964 = 1.14294 \pm 0.27928 \;\Rightarrow\; [\,0.86,\ 1.42\,]" why="the classical band of two standard errors" />
+<Step tex="R^2 = 1 - \frac{1434.48}{3091.28} = 1 - 0.46404 = 0.536" why="(3.13), with $\sum_t (y_t - \bar y)^2 = 3091.28$, the sixth sum" />
+
+<Callout type="key" title="What the numbers mean">
+Big value stocks moved 1.14 times as much as the market over these five years. White's standard error, 0.175, is
+1.25 times the classical 0.140, because the months with big market moves had bigger residuals. Either way, a beta of
+1 lies inside the band of two standard errors: five years cannot tell these stocks from the market. The market
+explains 53.6% of their monthly variance.
+</Callout>
+
+</WorkedExample>
 
 ## <span class="section-tag">Recap & next up</span> What to remember
 
-- OLS picks the line that minimises the sum of squared residuals: $\hat\beta = (X'X)^{-1}X'y$. With one regressor,
-  the slope is $\operatorname{Cov}(y, x)/\operatorname{Var}(x)$, and the line passes through the means.
-- The slope is pinned down by the observations far from the average, so its precision depends on how noisy they
-  are.
+- OLS picks the line that minimises the sum of squared residuals: $\hat{\vv\beta} = (\mm{X}'\mm{X})^{-1}\mm{X}'\vv{y}$. With one
+  regressor, the slope is $\operatorname{Cov}(y, x)/\operatorname{Var}(x)$, and the line passes through the means.
+- The slope is the truth plus a weighted sum of the errors, with weights that grow with the distance from the
+  average month. So its precision depends on how noisy the far months are.
 - Classical standard errors assume the same noise in every observation. White standard errors use each squared
   residual and stay right when the noise changes size.
 - For big value stocks on all 1,202 months, the White standard error of beta is 2.6 times the classical one.
