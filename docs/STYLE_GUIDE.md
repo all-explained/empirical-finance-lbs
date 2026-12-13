@@ -1000,3 +1000,6 @@ hand; equation numbers that start with the chapter number, appear once, and matc
 the word limits of §2. `npm run standard` reports the same checks for every chapter, with what an unmarked
 chapter still lacks, so that chapters can be migrated one at a time. `npm run screenshots` opens every derivation
 for a second set of shots and reports a line of algebra that does not fit at desktop width.
+An equation number never covers its formula: when both do not fit on one line, the number moves below the
+formula, at the right. `npm run screenshots` fails if a number's box meets the formula's at either width, with
+toggles closed or open.

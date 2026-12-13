@@ -37,6 +37,17 @@ h1, h2, h3, h4 {
 .katex { font-size: 1.08em; }
 .math-nobr { white-space: nowrap; }
 .katex-display { overflow-x: auto; overflow-y: hidden; padding: 0.25rem 0; }
+/* A numbered equation (body wrapped by src/lib/rehypeEqTag.mjs): the number sits at the right edge, the body is
+   centred between an empty item on the left and the number. When body and number do not fit on one line, the
+   number moves below the body, right-aligned; a body wider than the column scrolls sideways. They never overlap. */
+.katex-display > .katex > .katex-html:has(> .eq-body) { display: flex; flex-wrap: wrap; align-items: baseline; }
+.katex-display > .katex > .katex-html:has(> .eq-body)::before { content: ''; flex: 1 1 0; }
+.katex-display > .katex > .katex-html > .eq-body { flex: 1 0 auto; }
+.katex-display > .katex > .katex-html:has(> .eq-body) > .tag { position: static; flex: 1 1 0; margin-left: 1em; text-align: right; }
+/* KaTeX gives the number a strut as tall as the whole formula; baseline alignment replaces it, so a number on its own line is one line high. */
+.katex-display > .katex > .katex-html:has(> .eq-body) > .tag > .strut { display: none; }
+/* A link to (N.M) scrolls to the number; keep the formula, above it on a narrow screen, in view. */
+.katex-display .tag [id] { scroll-margin-top: 25vh; }
 
 code { font-family: var(--font-mono); font-size: 0.88em; }
 

@@ -4,7 +4,8 @@
  * screenshot into screenshots/ and reports console errors, KaTeX errors and
  * horizontal overflow. A page with derivation toggles gets a second shot with
  * every toggle open (…-open.png); at desktop width, a step whose line of
- * algebra still scrolls is a problem. Exits non-zero if any problem is found.
+ * algebra still scrolls is a problem. In both states, an equation number drawn
+ * over its formula is a problem. Exits non-zero if any problem is found.
  *
  *   npm run screenshots              # all pages
  *   npm run screenshots -- 02        # only pages whose path contains "02"
@@ -22,6 +23,17 @@ function pages() {
   if (existsSync(dir)) for (const d of readdirSync(dir)) if (statSync(join(dir, d)).isDirectory()) found.push(`chapters/${d}/`);
   return filter ? found.filter((p) => p.includes(filter)) : found;
 }
+
+/** Numbers, such as "(10.6)", of shown display equations whose number box intersects a box of the formula. */
+const overlappingTags = (page) => page.evaluate(() => [...document.querySelectorAll('.katex-display .katex-html > .tag')].flatMap((tag) => {
+  const t = tag.getBoundingClientRect();
+  if (!t.width) return [];
+  const hits = [...tag.parentElement.querySelectorAll('.base')].filter((b) => !tag.contains(b)).some((b) => {
+    const r = b.getBoundingClientRect();
+    return Math.min(r.right, t.right) - Math.max(r.left, t.left) > 0.5 && Math.min(r.bottom, t.bottom) - Math.max(r.top, t.top) > 0.5;
+  });
+  return hits ? [tag.textContent] : [];
+}));
 
 let problems = 0;
 await withPreview(async (browser, BASE) => {
@@ -54,12 +66,16 @@ await withPreview(async (browser, BASE) => {
         if (errors.length) issues.push(`console errors: ${errors.join(' | ')}`);
         if (katexErrors) issues.push(`${katexErrors} KaTeX error(s)`);
         if (overflow > 1) issues.push(`horizontal overflow of ${overflow}px`);
+        const tagged = await overlappingTags(page);
+        if (tagged.length) issues.push(`equation number over its formula: ${tagged.join(', ')}`);
         if (await page.locator('details.derivation').count()) {
           await page.evaluate(() => document.querySelectorAll('details.derivation').forEach((d) => { d.open = true; }));
           await page.waitForTimeout(300);
           const clipped = await page.evaluate(() => [...document.querySelectorAll('.step-math .katex-display')]
             .filter((d) => d.scrollWidth > d.clientWidth + 1).length);
           await page.screenshot({ path: join(OUT, name.replace(/\.png$/, '-open.png')), fullPage: true });
+          const taggedOpen = (await overlappingTags(page)).filter((t) => !tagged.includes(t));
+          if (taggedOpen.length) issues.push(`equation number over its formula (toggles open): ${taggedOpen.join(', ')}`);
           if (clipped && vpName === 'desktop') issues.push(`${clipped} derivation step(s) wider than their column`);
           else if (clipped) console.log(`  ${name}: ${clipped} step(s) scroll sideways at phone width`);
         }
