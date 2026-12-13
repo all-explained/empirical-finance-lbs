@@ -34,6 +34,18 @@ export function excessReturn(r: number, rf: number): number {
   return r - rf;
 }
 
+/**
+ * Portfolio simple return w'R = Σ w_i R_i for weights that add up to one (checked to 1e-9).
+ * Exact for one period; over many periods the weights drift unless the portfolio is rebalanced.
+ */
+export function portfolioReturn(weights: readonly number[], returns: readonly number[]): number {
+  if (weights.length === 0 || weights.length !== returns.length) throw new RangeError('Need one weight per asset');
+  weights.forEach(requireFinite);
+  returns.forEach(requireSimple);
+  if (Math.abs(weights.reduce((a, b) => a + b, 0) - 1) > 1e-9) throw new RangeError('Weights must add up to one');
+  return weights.reduce((sum, w, i) => sum + w * returns[i], 0);
+}
+
 /** Final wealth per initial dollar; an empty list leaves wealth at one. */
 export function grossGrowth(returns: readonly number[]): number {
   return returns.reduce((wealth, r) => {
@@ -88,6 +100,25 @@ export function meanLogApprox(meanSimple: number, variance: number): number {
   [meanSimple, variance].forEach(requireFinite);
   if (variance < 0) throw new RangeError('Variance must be nonnegative');
   return meanSimple - variance / 2;
+}
+
+/**
+ * Second-order Taylor approximation of the log return around zero, log(1 + R) ≈ R − R²/2:
+ * the parabola with the same value, slope and curvature as log(1 + R) at R = 0. Good for returns of a few percent.
+ */
+export function logReturnQuadratic(simple: number): number {
+  requireFinite(simple);
+  return simple - (simple * simple) / 2;
+}
+
+/**
+ * Mean log return of a two-point simple return, μ + σ or μ − σ with probability 1/2 each (mean μ, standard
+ * deviation σ): (log(1 + μ + σ) + log(1 + μ − σ)) / 2. A down move to a total loss gives −Infinity.
+ */
+export function twoPointMeanLog(mean: number, sd: number): number {
+  [mean, sd].forEach(requireFinite);
+  if (sd < 0) throw new RangeError('Standard deviation must be nonnegative');
+  return (logReturn(mean + sd) + logReturn(mean - sd)) / 2;
 }
 
 /** Arithmetic mean; requires at least one observation. */
