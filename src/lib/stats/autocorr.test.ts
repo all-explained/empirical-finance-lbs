@@ -2,7 +2,9 @@ import { describe, expect, it } from 'vitest';
 import { forwardSums, simulatePredictive } from '../finance/predictive';
 import { arithmeticMean, sampleVariance } from '../finance/returns';
 import { normalRng } from '../math/rng';
-import { autocorrelations, bartlettWeights, overlapCorrelation, overlapMeanVariance, varianceRatio } from './autocorr';
+import {
+  autocorrelations, bartlettMultiplier, bartlettShareOverlap, bartlettWeights, overlapCorrelation, overlapMeanVariance, varianceRatio,
+} from './autocorr';
 import { ols } from './ols';
 
 describe('autocorrelations', () => {
@@ -48,6 +50,49 @@ describe('bartlettWeights', () => {
       const fit = ols(y, [], { errors: 'newey-west', lags: L });
       expect(fit.standardErrors[0] ** 2).toBeCloseTo((sumSq / T ** 2) * longRun, 14);
     }
+  });
+});
+
+describe('bartlettMultiplier', () => {
+  it('matches a hand computation', () => {
+    // L = 2: weights 2/3 and 1/3, so 1 + 2(2/3 × 0.6 + 1/3 × 0.3) = 1 + 2 × 0.5 = 2.
+    expect(bartlettMultiplier([1, 0.6, 0.3, 0.1], 2)).toBeCloseTo(2, 15);
+    expect(bartlettMultiplier([1, 0.6], 0)).toBe(1);
+    expect(() => bartlettMultiplier([1, 0.5], 2)).toThrow(RangeError);
+    expect(() => bartlettMultiplier([1, 0.5], -1)).toThrow(RangeError);
+  });
+
+  it('turns the L = 0 standard error of a mean into the Newey–West one', () => {
+    const y = forwardSums(simulatePredictive({ T: 300, b1: 0, sigmaR: 0.045, seed: 5 }).r, 12);
+    const fit0 = ols(y, [], { errors: 'newey-west', lags: 0 });
+    const ac = autocorrelations(fit0.residuals, 24);
+    for (const L of [1, 6, 12, 24]) {
+      const fit = ols(y, [], { errors: 'newey-west', lags: L });
+      expect(fit.standardErrors[0]).toBeCloseTo(fit0.standardErrors[0] * Math.sqrt(bartlettMultiplier(ac, L)), 14);
+    }
+  });
+});
+
+describe('bartlettShareOverlap', () => {
+  it('matches hand-worked values and the closed form', () => {
+    expect(bartlettShareOverlap(1, 0)).toBe(1);
+    expect(bartlettShareOverlap(12, 0)).toBeCloseTo(1 / 12, 15); // the classical formula keeps Γ0 = kσ² only
+    // k = 2, L = 1: [2 + 2 × (1/2) × 1]/4 = 3/4.
+    expect(bartlettShareOverlap(2, 1)).toBeCloseTo(0.75, 15);
+    // k = 3, L = 1 (shorter than k − 1 = 2): [3 + 2 × (1/2) × 2]/9 = 5/9.
+    expect(bartlettShareOverlap(3, 1)).toBeCloseTo(5 / 9, 15);
+    // k = 12: 1 − 143/(36(L + 1)); L = 12 gives 100/144.
+    expect(bartlettShareOverlap(12, 12)).toBeCloseTo(100 / 144, 15);
+    for (const L of [11, 24, 40, 100]) expect(bartlettShareOverlap(12, L)).toBeCloseTo(1 - 143 / (36 * (L + 1)), 14);
+    expect(() => bartlettShareOverlap(0, 1)).toThrow(RangeError);
+    expect(() => bartlettShareOverlap(3, -1)).toThrow(RangeError);
+  });
+
+  it('is the Newey–West variance computed from the true covariances', () => {
+    // True autocorrelations (k − j)/k of overlapping sums, so the multiplier over Γ0 = kσ² is k times the share.
+    const k = 6;
+    const ac = Array.from({ length: 30 }, (_, j) => overlapCorrelation(k, j));
+    for (const L of [0, 3, 5, 12, 29]) expect(bartlettMultiplier(ac, L)).toBeCloseTo(k * bartlettShareOverlap(k, L), 13);
   });
 });
 

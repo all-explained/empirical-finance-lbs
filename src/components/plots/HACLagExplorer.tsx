@@ -1,6 +1,6 @@
 import { Line, Point, Polygon, Polyline } from 'mafs';
 import { useMemo, useState } from 'react';
-import { bartlettWeights, overlapMeanVariance } from '../../lib/stats/autocorr';
+import { bartlettMultiplier, bartlettWeights, overlapMeanVariance } from '../../lib/stats/autocorr';
 import { Button, Segmented, Slider } from '../ui/controls';
 import { RichText } from '../ui/Tex';
 import { WidgetFrame } from '../ui/WidgetFrame';
@@ -36,6 +36,7 @@ export default function HACLagExplorer({ initialL = 0 }: { initialL?: number }) 
     ? Math.sqrt(overlapMeanVariance(months, path.y.length, SIM_SIGMA ** 2)) * perYear
     : null;
   const weights = bartlettWeights(L);
+  const multiplier = path ? bartlettMultiplier(path.rho, L) : 1;
 
   const rhoLo = path ? Math.min(-0.1, ...path.rho) : -0.1;
   const acfBottom = useTweened(rhoLo - 0.05);
@@ -84,10 +85,10 @@ export default function HACLagExplorer({ initialL = 0 }: { initialL?: number }) 
         yLabel="standard error of the mean, per year"
       >
         {trueSE !== null && (
-          <Line.Segment point1={[0, trueSE]} point2={[MAX_LAG, trueSE]} color="var(--c-model)" weight={2} style="dashed" />
+          <Line.Segment point1={[0, trueSE]} point2={[MAX_LAG, trueSE]} color="var(--text)" weight={2} style="dashed" />
         )}
-        <Polyline points={path.se.map((se, l) => [l, se * perYear] as [number, number])} color="var(--text)" weight={2} fillOpacity={0} />
-        <Point x={L} y={path.se[L] * perYear} color="var(--text)" />
+        <Polyline points={path.se.map((se, l) => [l, se * perYear] as [number, number])} color="var(--c-model)" weight={2} fillOpacity={0} />
+        <Point x={L} y={path.se[L] * perYear} color="var(--c-model)" />
         <Point x={0} y={path.se[0] * perYear} color="var(--text-muted)" />
       </PlotFrame>
     </div>
@@ -126,13 +127,14 @@ export default function HACLagExplorer({ initialL = 0 }: { initialL?: number }) 
             <p style={{ margin: '0 0 0.5rem' }}>
               <span style={{ color: 'var(--c-error)' }}>▮ bars: residual autocorrelation (faded beyond L)</span>
               {' · '}<span>– – ● dashed line: Bartlett weights</span>
-              {trueSE !== null && <> · <span style={{ color: 'var(--c-model)' }}>– – flat dashed: true standard error</span></>}
+              {' · '}<span style={{ color: 'var(--c-model)' }}>━ Newey–West standard error</span>
+              {trueSE !== null && <> · <span>– – flat dashed: true standard error</span></>}
             </p>
             <dl className="readout-grid">
               <dt>Mean log return, per year</dt>
               <dd>{pct(path.mean * perYear)}</dd>
               <dt><RichText>{`Standard error at $L = ${L}$`}</RichText></dt>
-              <dd>{pct(path.se[L] * perYear)} (t = {num(path.mean / path.se[L], 1)})</dd>
+              <dd style={{ color: 'var(--c-model)' }}>{pct(path.se[L] * perYear)} (t = {num(path.mean / path.se[L], 1)})</dd>
               {L > 0 && (
                 <>
                   <dt><RichText>{'Standard error at $L = 0$'}</RichText></dt>
@@ -142,9 +144,11 @@ export default function HACLagExplorer({ initialL = 0 }: { initialL?: number }) 
               {trueSE !== null && (
                 <>
                   <dt>True standard error</dt>
-                  <dd style={{ color: 'var(--c-model)' }}>{pct(trueSE)}</dd>
+                  <dd>{pct(trueSE)}</dd>
                 </>
               )}
+              <dt><RichText>{'Multiplier $1 + 2\\sum_{j \\le L} w_j\\,\\widehat{\\mathit{ac}}_j$ and its square root'}</RichText></dt>
+              <dd>{num(multiplier, 3)} and {num(Math.sqrt(multiplier), 3)}</dd>
               <dt>Autocorrelation at lag 1 and 12</dt>
               <dd style={{ color: 'var(--c-error)' }}>{num(path.rho[1])} and {num(path.rho[12])}</dd>
               <dt>Observations</dt>

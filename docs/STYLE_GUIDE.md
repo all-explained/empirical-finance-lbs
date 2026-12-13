@@ -120,15 +120,16 @@ Rules for the typography:
 
 | Symbol | Macro | Meaning |
 |---|---|---|
-| $R_{t+1}$, $R_{i,t+1}$ | `\Ret` | Simple (net) return from $t$ to $t+1$, of the market or of asset $i$: $R_{t+1} = (P_{t+1} + D_{t+1})/P_t - 1$ |
-| $1 + R_{t+1}$ | `\Ret` | Gross return. It has no letter of its own: write $1 + R$, so a "10% return" is always $R = 0.10$ |
-| $r_{t+1}$ | `\Ret` | Log return, $r_{t+1} = \log(1 + R_{t+1})$. $\log$ is always the natural log |
-| $R^e_{t+1}$, $r^e_{t+1}$ | `\Ret` | Excess return over the risk-free rate, $R^e_{t+1} = R_{t+1} - R^f_t$, and its log version $r_{t+1} - r^f_t$ |
-| $R^f_t$, $r^f_t$ | `\Rf` | Risk-free rate from $t$ to $t+1$. It is known at $t$, so it carries the date $t$. $r^f_t = \log(1 + R^f_t)$ |
-| $R_{t \to t+k}$ | `\Ret` | Return over the $k$ periods after $t$. $k$ is a horizon in periods |
+| $\Ret{R_{t+1}}$, $\Ret{R_{i,t+1}}$ | `\Ret` | Simple (net) return from $t$ to $t+1$, of the market or of asset $i$: $\Ret{R_{t+1}} = (P_{t+1} + D_{t+1})/P_t - 1$ |
+| $1 + \Ret{R_{t+1}}$ | `\Ret` | Gross return. It has no letter of its own: write $1 + \Ret{R}$, so a "10% return" is always $\Ret{R} = 0.10$ |
+| $\Ret{r_{t+1}}$ | `\Ret` | Log return, $\Ret{r_{t+1}} = \log(1 + \Ret{R_{t+1}})$, so $1 + \Ret{R_{t+1}} = e^{\Ret{r_{t+1}}}$. $\log$ is always the natural log, with base $e = 2.71828\ldots$ |
+| $\Ret{R^e_{t+1}}$, $\Ret{r^e_{t+1}}$ | `\Ret` | Excess return over the risk-free rate, $\Ret{R^e_{t+1}} = \Ret{R_{t+1}} - \Rf{R^f_t}$, and its log version $\Ret{r_{t+1}} - \Rf{r^f_t}$ |
+| $\Rf{R^f_t}$, $\Rf{r^f_t}$ | `\Rf` | Risk-free rate from $t$ to $t+1$. It is known at $t$, so it carries the date $t$. $\Rf{r^f_t} = \log(1 + \Rf{R^f_t})$ |
+| $\Ret{R_{t \to t+k}}$, $\Ret{r_{t \to t+k}}$ | `\Ret` | Simple and log return over the $k$ periods after $t$: $1 + \Ret{R_{t \to t+k}} = \prod_{j=1}^k (1 + \Ret{R_{t+j}})$ and $\Ret{r_{t \to t+k}} = \sum_{j=1}^k \Ret{r_{t+j}}$. $k$ is a horizon in periods and $j$ the period inside it |
 | $P_t$, $D_t$; $p_t$, $d_t$ | — | Price and dividend; their logs $p_t = \log P_t$, $d_t = \log D_t$ |
 | $\mu$, $\sigma$; $\vv\mu$, $\mm\Sigma$ | — | Mean and standard deviation of one return; the $N$-vector of mean returns and their $N \times N$ covariance matrix. Other covariances carry a subscript: $\mm\Sigma_\varepsilon$, $\mm\Sigma_f$ |
-| $\vv{w}$ | — | Portfolio weights, an $N$-vector |
+| $w_i$; $\vv{w}$ | — | Share of the portfolio in asset $i$; the $N$-vector of these weights, with $\vv{w}'\vv{1}_N = 1$ |
+| $\Ret{\vv{R}_{t+1}}$; $\Ret{R_{p,t+1}}$ | `\Ret` | The $N$-vector of the assets' simple returns; the portfolio's simple return $\Ret{R_{p,t+1}} = \vv{w}'\Ret{\vv{R}_{t+1}} = \sum_i w_i\Ret{R_{i,t+1}}$ (Chapter 1), exact for one period |
 | $SR$, $\widehat{SR}$ | `\Model` for the estimate | Sharpe ratio $\mathbb{E}[\Ret{R^e}]/\sigma(\Ret{R^e}) = \mu/\sigma$, and its estimate $\Model{\widehat{SR}} = \Model{\bar R^e}/\Model{\hat\sigma}$ (Chapter 2). $SR_{\text{ann}} = \sqrt{12}\,SR$ for monthly data |
 | $\bar R^e$; $\hat\sigma^2$, $\hat\sigma$ | `\Model` | Sample mean of the excess returns, the estimate of $\mu$, and the sample variance with divisor $T - 1$, $\Model{\hat\sigma^2} = \tfrac{1}{T - 1}\sum_t (\Ret{R^e_t} - \Model{\bar R^e})^2$, and its square root (Chapter 2). Coloured only when the text sets the estimate against the truth |
 | $\mu_{\text{ann}}$, $\sigma_{\text{ann}}$; $Y$ | — | Annual mean and volatility, $\mu_{\text{ann}} = 12\mu$ and $\sigma_{\text{ann}} = \sqrt{12}\,\sigma$ for independent months; and the years in a sample, $Y = T/12$, so $\mathrm{se}(12\bar R^e) = \sigma_{\text{ann}}/\sqrt{Y}$ (Chapter 2). Chapter 2's derivation of this writes $k$ for the periods in a year, not a horizon |
@@ -145,6 +146,12 @@ Rules for the typography:
 | $w_t$ (Chapter 3) | — | Weight of period $t$'s error in the slope, $w_t = (x_t - \bar x)/S_{xx}$, so $\hat\beta = \beta + \sum_t w_t\varepsilon_t$: the slope is a portfolio of the $y_t$ with these weights, which add up to zero. Chapter 3 says so where it first appears; elsewhere $w_t$ is a portfolio weight at $t$ (Chapter 51) or log wealth (Chapter 14) |
 | $\sigma_t^2$; $\mm{M}$ | — | Error variance of period $t$, which the classical standard error takes as one $\sigma^2$; and the $T \times T$ residual maker $\mm{I} - \mm{X}(\mm{X}'\mm{X})^{-1}\mm{X}'$, with $\hat{\vv\varepsilon} = \mm{M}\vv{y}$ |
 | $\mathrm{se}(\cdot)$, $t$; $R^2$ | — | Standard error and $t$-statistic $(\hat\beta - \beta_0)/\mathrm{se}(\hat\beta)$, with $\beta_0$ the hypothesised value; share of the variance of $y$ the fit explains. A bare $t$ next to $\mathrm{se}$ is the statistic, never a date |
+| $\vv{g}_t$, $\hat{\vv{g}}_t$ (Chapter 4) | — | Row $t$'s term in the OLS estimate, $\vv{g}_t = \vv{x}_t\varepsilon_t$, so $\hat{\vv\beta} = \vv\beta + (\mm{X}'\mm{X})^{-1}\sum_t \vv{g}_t$; and the same with the residual, $\hat{\vv{g}}_t = \vv{x}_t\hat\varepsilon_t$. A $K$-vector: the moment $\vv{g}(x_t, \vv\theta)$ of OLS in Part VI's notation. With $K = 1$ it is a number, $g_t$ |
+| $\mm\Gamma_j$, $\hat{\mm\Gamma}_j$ | — | Average covariance of rows $j$ apart (Chapter 4), $\mm\Gamma_j = \tfrac1T\sum_{t > j}\mathbb{E}[\vv{g}_t\vv{g}_{t-j}']$, a $K \times K$ matrix, and its estimate $\tfrac1T\sum_{t > j}\hat{\vv{g}}_t\hat{\vv{g}}_{t-j}'$; the long-run variance is $\mm{S} = \mm\Gamma_0 + \sum_{j \ge 1}(\mm\Gamma_j + \mm\Gamma_j')$, Part VI's $\mm{S}$. With $K = 1$, plain $\Gamma_j$ and $S$. The subscript is always a lag, so it never reads as Chapter 32's $\mm\Gamma_\beta$ |
+| $L$, $w_j$ (Chapter 4) | — | Newey–West lag length and Bartlett weight $w_j = 1 - j/(L+1)$, so $\hat{\mm S} = \hat{\mm\Gamma}_0 + \sum_{j=1}^{L} w_j(\hat{\mm\Gamma}_j + \hat{\mm\Gamma}_j')$. Indexed by a lag $j$, never a date, so $w_j$ never reads as Chapter 3's $w_t$ or a portfolio weight |
+| $\mathit{ac}_j$, $\widehat{\mathit{ac}}_j$ | `\Err` | Autocorrelation at lag $j$, and the sample autocorrelation of the residuals, $\sum_{t > j}\hat\varepsilon_t\hat\varepsilon_{t-j}/\sum_t \hat\varepsilon_t^2$ (Chapter 4), which takes `\Err` like the residuals it comes from. Italic letters, as in $\mathit{VR}(k)$, because a correlation is never $\rho$ |
+| $\vv{G}_t$ | — | Sum of $L + 1$ neighbours, $\vv{G}_t = \hat{\vv{g}}_t + \hat{\vv{g}}_{t-1} + \dots + \hat{\vv{g}}_{t-L}$ (Chapter 4), so $\hat{\mm S} = \tfrac{1}{T(L+1)}\sum_t \vv{G}_t\vv{G}_t'$, which is never negative. Always bold and dated, so it never reads as Chapter 28's beta map $G$ |
+| $\mathrm{se}_L$; $S_L$ | — | Newey–West standard error with $L$ lags, so $\mathrm{se}_0$ is White's (Chapter 4); and Newey–West's sum with the true covariances in place of the estimates, with $S_L/S = 1 - (k^2 - 1)/(3k(L + 1))$ for overlapping $k$-period sums of independent shocks when $L \ge k - 1$. One letter in the subscript, unlike $S_{xx}$ |
 
 ### Factor models and tests
 

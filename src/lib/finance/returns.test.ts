@@ -3,7 +3,8 @@ import { betweenDates, loadSeries } from '../data/series';
 import { normalRng } from '../math/rng';
 import {
   addedPath, arithmeticMean, excessReturn, ff3MarketReturns, geometricMean, grossGrowth,
-  growthPath, logReturn, meanLogApprox, repeatedSum, sampleVariance, simpleFromLog, simpleReturn,
+  growthPath, logReturn, logReturnQuadratic, portfolioReturn, meanLogApprox, repeatedSum, sampleVariance, simpleFromLog, simpleReturn,
+  twoPointMeanLog,
 } from './returns';
 
 describe('return arithmetic', () => {
@@ -110,6 +111,45 @@ describe('return arithmetic', () => {
     // Allow 1e-6 for the omitted mean^2 / 2 (about 5e-7) and higher-order terms.
     // This is much smaller than the variance / 2 adjustment (about 5e-5).
     expect(Math.abs(approximate - actual)).toBeLessThan(1e-6);
+  });
+});
+
+describe('portfolio returns', () => {
+  it('weights the simple returns of the assets', () => {
+    // 0.5 × 0.10 + 0.5 × (−0.02) = 0.05 − 0.01 = 0.04; the dollar view: 0.5 × 1.10 + 0.5 × 0.98 = 1.04.
+    expect(portfolioReturn([0.5, 0.5], [0.1, -0.02])).toBeCloseTo(0.04, 14);
+    // +50% and −50% in equal parts: 0.25 − 0.25 = 0, while the average log return is (ln 1.5 + ln 0.5) / 2 ≠ 0.
+    expect(portfolioReturn([0.5, 0.5], [0.5, -0.5])).toBe(0);
+    // A short position: 1.5 × 0.10 − 0.5 × 0.04 = 0.15 − 0.02 = 0.13.
+    expect(portfolioReturn([1.5, -0.5], [0.1, 0.04])).toBeCloseTo(0.13, 14);
+    expect(() => portfolioReturn([0.5, 0.4], [0.1, 0.1])).toThrow(RangeError);
+    expect(() => portfolioReturn([1], [0.1, 0.1])).toThrow(RangeError);
+    expect(() => portfolioReturn([], [])).toThrow(RangeError);
+    expect(() => portfolioReturn([1], [-1.5])).toThrow(RangeError);
+  });
+});
+
+describe('the log curve and its parabola', () => {
+  it('approximates log(1 + R) by R − R²/2 with an error of about R³/3', () => {
+    // 0.10 − 0.01 / 2 = 0.095; ln(1.1) = 0.09531017980432486, so the error is 0.00031018 ≈ 0.1³/3 = 0.000333.
+    expect(logReturnQuadratic(0.1)).toBeCloseTo(0.095, 14);
+    expect(logReturn(0.1) - logReturnQuadratic(0.1)).toBeCloseTo(0.00031017980432486, 14);
+    // 0.5 − 0.125 = 0.375; −0.5 − 0.125 = −0.625; the curve is ln 1.5 = 0.405465 and ln 0.5 = −0.693147.
+    expect(logReturnQuadratic(0.5)).toBe(0.375);
+    expect(logReturnQuadratic(-0.5)).toBe(-0.625);
+    expect(logReturnQuadratic(0)).toBe(0);
+    expect(() => logReturnQuadratic(NaN)).toThrow(RangeError);
+  });
+
+  it('averages the log returns of an up and a down move', () => {
+    // (ln 1.5 + ln 0.5) / 2 = ln(0.75) / 2 = −0.14384103622589045, below μ − σ²/2 = −0.125.
+    expect(twoPointMeanLog(0, 0.5)).toBeCloseTo(-0.14384103622589045, 14);
+    // (ln 1.06 + ln 0.96) / 2 = (0.058268908123975824 − 0.040821994520255166) / 2 = 0.008723456801860329.
+    expect(twoPointMeanLog(0.01, 0.05)).toBeCloseTo(0.008723456801860329, 14);
+    expect(twoPointMeanLog(0.01, 0)).toBeCloseTo(logReturn(0.01), 14);
+    expect(twoPointMeanLog(0, 1)).toBe(-Infinity);
+    expect(() => twoPointMeanLog(0, -0.1)).toThrow(RangeError);
+    expect(() => twoPointMeanLog(0, 1.2)).toThrow(RangeError);
   });
 });
 
