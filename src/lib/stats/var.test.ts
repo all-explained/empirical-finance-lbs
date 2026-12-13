@@ -3,8 +3,8 @@ import { fitAR1 } from '../finance/predictive';
 import { sampleVariance } from '../finance/returns';
 import { normalRng } from '../math/rng';
 import {
-  ar1Autocorrelation, ar1Forecast, ar1Variance, fitVAR1, forecastVAR1, halfLife,
-  sampleAutocorrelation, simulateAR1,
+  ar1Autocorrelation, ar1Forecast, ar1ForecastErrorVariance, ar1Mean, ar1PhiStandardError, ar1Variance,
+  fitVAR1, forecastVAR1, halfLife, halfLifeApprox, sampleAutocorrelation, simulateAR1,
 } from './var';
 
 describe('AR(1) formulas', () => {
@@ -35,6 +35,44 @@ describe('AR(1) formulas', () => {
     expect(ar1Forecast(2, 0, 0.5, 3)).toBeCloseTo(0.25, 14);
     expect(ar1Forecast(5, 1, 0.9, 0)).toBe(5);
     expect(ar1Forecast(5, 1, 0.9, 1)).toBeCloseTo(1 + 0.9 * 4, 14);
+  });
+});
+
+describe('AR(1) formulas of chapter 5', () => {
+  test('mean intercept/(1 − phi)', () => {
+    expect(ar1Mean(0.2, 0.9)).toBeCloseTo(2, 14);
+    expect(ar1Mean(0.5, 0)).toBe(0.5); // phi = 0: the intercept is the mean
+    expect(() => ar1Mean(1, 1)).toThrow(RangeError);
+  });
+
+  test('forecast-error variance sigma²(1 − phi^2k)/(1 − phi²) is the running sum of phi^2j sigma²', () => {
+    expect(ar1ForecastErrorVariance(0.5, 1, 0)).toBe(0);
+    expect(ar1ForecastErrorVariance(0.5, 1, 1)).toBeCloseTo(1, 14);
+    expect(ar1ForecastErrorVariance(0.5, 1, 2)).toBeCloseTo(1.25, 14); // 1 + 0.25
+    expect(ar1ForecastErrorVariance(0.5, 1, 3)).toBeCloseTo(1.3125, 14); // 1 + 0.25 + 0.0625
+    expect(ar1ForecastErrorVariance(0.5, 2, 3)).toBeCloseTo(4 * 1.3125, 14);
+    expect(ar1ForecastErrorVariance(0.9, 1, 2000)).toBeCloseTo(ar1Variance(0.9, 1), 12);
+    expect(() => ar1ForecastErrorVariance(0.5, 1, 1.5)).toThrow(RangeError);
+  });
+
+  test('half-life near one log 2/(1 − phi)', () => {
+    expect(halfLifeApprox(0.98)).toBeCloseTo(34.6574, 4); // 0.693147/0.02, against the exact 34.3096
+    expect(halfLifeApprox(0.5)).toBeCloseTo(1.386294, 6);
+    expect(halfLifeApprox(0.999) / halfLife(0.999)).toBeCloseTo(1.0005, 4); // too long by about (1 − phi)/2
+    expect(() => halfLifeApprox(1)).toThrow(RangeError);
+  });
+
+  test('standard error of phi-hat sqrt((1 − phi²)/(T − 1))', () => {
+    expect(ar1PhiStandardError(0.8, 101)).toBeCloseTo(0.06, 14); // sqrt(0.36/100)
+    expect(ar1PhiStandardError(0, 26)).toBeCloseTo(0.2, 14);
+    expect(() => ar1PhiStandardError(0.5, 1)).toThrow(RangeError);
+  });
+
+  test('the standard error matches the spread of phi-hat in seeded simulations', () => {
+    const estimates = Array.from({ length: 400 }, (_, i) => fitAR1(simulateAR1({ T: 500, phi: 0.6, sigma: 1, seed: 100 + i })).phi);
+    const sd = Math.sqrt(sampleVariance(estimates));
+    expect(sd / ar1PhiStandardError(0.6, 500)).toBeGreaterThan(0.85);
+    expect(sd / ar1PhiStandardError(0.6, 500)).toBeLessThan(1.15);
   });
 });
 

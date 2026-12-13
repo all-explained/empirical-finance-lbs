@@ -93,7 +93,7 @@ export default function AR1Simulator() {
         xLabel={showData ? 'year' : 'years since the start'}
         yLabel={showData ? 'log D/P' : 'x'}
       >
-        <Line.Segment point1={[x0, mean]} point2={[x1, mean]} color="var(--c-model)" weight={1} opacity={0.6} />
+        <Line.Segment point1={[x0, mean]} point2={[x1, mean]} color="var(--text-muted)" weight={1} opacity={0.8} />
         {showData && (
           <Polyline points={data.dp.map((v, t) => [times[t], v])} color="var(--c-data)" weight={3.5} fillOpacity={0} strokeOpacity={0.55} />
         )}
@@ -113,15 +113,15 @@ export default function AR1Simulator() {
         <Line.Segment point1={[0, 0.5]} point2={[MAX_LAG / 12, 0.5]} color="var(--text-muted)" weight={1} opacity={0.4} />
         {h <= MAX_LAG && (
           <>
-            <Line.Segment point1={[h / 12, acfBottom]} point2={[h / 12, ACF_TOP]} color="var(--c-model)" weight={1} opacity={0.6} />
-            <Label x={h / 12} y={acfBottom} attach={h > MAX_LAG / 2 ? 'nw' : 'ne'} attachDistance={6} size={12} color="var(--c-model)">half-life</Label>
+            <Line.Segment point1={[h / 12, acfBottom]} point2={[h / 12, ACF_TOP]} color="var(--text-muted)" weight={1} opacity={0.8} />
+            <Label x={h / 12} y={acfBottom} attach={h > MAX_LAG / 2 ? 'nw' : 'ne'} attachDistance={6} size={12} color="var(--text)">half-life</Label>
           </>
         )}
         {showData && (
           <Polyline points={dpFit.acf.map((v, k) => [k / 12, v])} color="var(--c-data)" weight={4} fillOpacity={0} strokeOpacity={0.55} />
         )}
         <Polyline points={acf.map((v, k) => [k / 12, v])} color="var(--c-signal)" weight={2} fillOpacity={0} />
-        <Polyline points={theory.map((v, k) => [k / 12, v])} color="var(--c-model)" weight={2.5} strokeStyle="dashed" fillOpacity={0} />
+        <Polyline points={theory.map((v, k) => [k / 12, v])} color="var(--text)" weight={2.5} strokeStyle="dashed" fillOpacity={0} />
       </PlotFrame>
     </>
   );
@@ -153,11 +153,11 @@ export default function AR1Simulator() {
           <p style={{ margin: '0 0 0.5rem' }}>
             <span style={{ color: 'var(--c-signal)' }}>— thin line: simulated</span>
             {showData && <> · <span style={{ color: 'var(--c-data)' }}>▬ thick line: real log D/P</span></>}
-            {' '}· <span style={{ color: 'var(--c-model)' }}>– – theory <RichText>{'$\\phi^k$'}</RichText></span>
+            {' '}· <span>– – theory <RichText>{'$\\phi^k$'}</RichText></span>
           </p>
           <dl className="readout-grid">
             <dt>Half-life</dt>
-            <dd style={{ color: 'var(--c-model)' }}>{months(h)}</dd>
+            <dd>{months(h)}</dd>
             <dt><RichText>{'Theory s.d. $\\sigma_\\varepsilon/\\sqrt{1-\\phi^2}$'}</RichText></dt>
             <dd>{num(sdTheory)}</dd>
             <dt>Sample s.d. of this path</dt>

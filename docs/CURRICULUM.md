@@ -83,11 +83,14 @@ below.
 ### 5. Persistence: AR(1) and VAR
 - **Goals:** Simulate and estimate an AR(1). Read persistence as a half-life. Forecast many steps ahead. Stack
   several variables in a VAR(1) and forecast them together.
-- **Key math:** $x_{t+1} = \mu + \phi x_t + \varepsilon_{t+1}$; $\mathrm{Var}(x) = \sigma_\varepsilon^2/(1-\phi^2)$;
-  $\mathbb{E}_t[x_{t+k}] - \bar x = \phi^k (x_t - \bar x)$; half-life $= \log(1/2)/\log\phi$; VAR(1)
-  $z_{t+1} = A z_t + \varepsilon_{t+1}$, $\mathbb{E}_t[z_{t+k}] = A^k z_t$.
+- **Key math:** $x_{t+1} = \mu_x + \phi x_t + \varepsilon_{t+1}$; $\mathrm{Var}(x) = \sigma_\varepsilon^2/(1-\phi^2)$;
+  $\mathbb{E}_t[x_{t+k}] - \mathbb{E}[x] = \phi^k (x_t - \mathbb{E}[x])$; half-life $= \log(1/2)/\log\phi$; VAR(1)
+  $x_{t+1} = \mu_x + A x_t + \varepsilon_{t+1}$ with $x_t$ a vector, $\mathbb{E}_t[\tilde x_{t+k}] = A^k \tilde x_t$ for the gap
+  $\tilde x_t = x_t - \mathbb{E}[x]$.
 - **Widgets:** `AR1Simulator`: a seeded path with sliders for $\phi$ and $\sigma$, the autocorrelation function,
-  and the half-life. Preset: the log dividend–price ratio with $\hat\phi$ near one.
+  and the half-life. Preset: the log dividend–price ratio with $\hat\phi$ near one. `AR1Map` (the rule as a line
+  against the 45° line, and the fit on the data), `ShockWeights`, `HalfLifeCurve` and `VARForecast` (over time and
+  as a path of the gap vector).
 - **Data:** `shiller-monthly`, simulated (seeded).
 - **Readings:** Campbell, Lo & MacKinlay (1997), Ch. 7; Cochrane (2005), Ch. 20.
 - **Prereqs:** 3.
