@@ -5,12 +5,19 @@ chapter: 1
 difficulty: 1
 prerequisites: []
 summary: "Simple, log and excess returns, and why log returns add up over time."
+standard: true
 ---
 
 import CompoundingPath from '../../components/plots/CompoundingPath';
 import ReturnCalculator from '../../components/plots/ReturnCalculator';
+import LogCurve from '../../components/plots/LogCurve';
+import { CompoundingDiagram, ExcessTimelineDiagram, LogAddDiagram, PortfolioDiagram, SimpleReturnDiagram } from '../../components/plots/ReturnDiagrams';
+import { MatrixShapes } from '../../components/plots/MatrixShapes';
 import Callout from '../../components/ui/Callout.astro';
-import { Quiz } from '../../components/ui/Quiz';
+import Derivation from '../../components/ui/Derivation.astro';
+import Step from '../../components/ui/Step.astro';
+import SymbolTable from '../../components/ui/SymbolTable.astro';
+import WorkedExample from '../../components/ui/WorkedExample.astro';
 
 ## <span class="section-tag">Hook</span> What happened to one dollar since 1926?
 
@@ -76,167 +83,368 @@ fell by about 84%. The reward for living with that roughness is the big gap at t
 <Callout type="key">Returns multiply over time. Ups and downs that cancel in the average still cost you
 money in the final value. So the average simple return is higher than the growth rate you actually get.</Callout>
 
+
 ## <span class="section-tag">Formalisation</span> Three kinds of return
 
-Now we write the pictures down. Time runs in periods $t = 0, 1, 2, \dots$, and in this course a period is
-usually a month. $P_t$ is the price of an asset at the end of period $t$, and $D_{t+1}$ is the dividend it
-pays during the next period.
+Now we write the pictures down. Each result below has a number, such as [(1.1)](#eq1.1), and a picture of what it does. The
+algebra behind it sits in a **Derivation** toggle just after it: open it to follow every step, or skip it on a
+first reading.
+
+<SymbolTable>
+
+| Symbol | Meaning | Size or units | Colour |
+|---|---|---|---|
+| $t$, $T$ | A period (in this course usually a month), and the number of periods in a sample | count | none |
+| $P_t$, $D_{t+1}$ | Price of an asset at the end of period $t$; the cash dividend it pays during period $t+1$ | dollars | none |
+| $\Ret{R_{t+1}}$ | Simple (net) return from $t$ to $t+1$ | decimal a period | <span class="c-return">return</span> |
+| $1 + \Ret{R_{t+1}}$ | Gross return: what each dollar is multiplied by | number | <span class="c-return">return</span> |
+| $k$, $j$ | A horizon in periods, and the period inside it | count | none |
+| $\Ret{R_{t \to t+k}}$ | Simple return over the $k$ periods after $t$ | decimal | <span class="c-return">return</span> |
+| $\log$, $e$ | The natural logarithm, and its base $e = 2.71828\ldots$ | — | none |
+| $\Ret{r_{t+1}}$, $\Ret{r_{t \to t+k}}$ | Log returns, $\log(1 + R)$, over one period and over $k$ periods | decimal | <span class="c-return">return</span> |
+| $N$, $i$ | Number of assets in a portfolio, and one asset | count | none |
+| $w_i$; $\vv{w}$ | Share of your money in asset $i$; the column of the $N$ shares | fraction; $N \times 1$ | none |
+| $\Ret{R_{i,t+1}}$; $\Ret{\vv{R}_{t+1}}$ | Simple return of asset $i$; the column of the $N$ returns | decimal; $N \times 1$ | <span class="c-return">return</span> |
+| $\vv{1}_N$ | A column of $N$ ones | $N \times 1$ | none |
+| $\Ret{R_{p,t+1}}$ | Simple return of the portfolio | decimal a period | <span class="c-return">return</span> |
+| $\Rf{R^f_t}$, $\Rf{r^f_t}$ | Risk-free rate from $t$ to $t+1$, known at $t$, and its log | decimal a period | <span class="c-rf">risk-free rate</span> |
+| $\Ret{R^e_{t+1}}$, $\Ret{r^e_{t+1}}$ | Excess return over the risk-free rate, simple and log | decimal a period | <span class="c-return">return</span> |
+| $\mathbb{E}[\cdot]$ | Expectation: the long-run average over many draws | — | none |
+| $\mu$, $\sigma^2$, $\sigma$ | True mean, variance and standard deviation (volatility) of the simple return | decimal, decimal², decimal | none |
+| $\Ret{\bar R}$, $\Ret{\bar r}$ | Averages over the $T$ months of the sample: a bar marks a mean over time | decimal a month | <span class="c-return">return</span> |
+| $\hat\sigma^2$, $\hat\sigma$ | Sample variance and volatility: estimates of $\sigma^2$ and $\sigma$ (a hat marks an estimate) | decimal², decimal | none |
+
+</SymbolTable>
 
 ### The simple return
 
-The **simple return** (or net return) from $t$ to $t+1$ is what you get back, divided by what you paid,
-minus one:
+Time runs in periods $t = 0, 1, 2, \dots$. $P_t$ is the price of an asset at the end of period $t$, and $D_{t+1}$ is
+the dividend it pays during the next period. The **simple return** (or net return) from $t$ to $t+1$ is what you get
+back, divided by what you paid, minus one:
 
 $$
-\Ret{R_{t+1}} = \frac{P_{t+1} + D_{t+1}}{P_t} - 1 = \underbrace{\frac{P_{t+1} - P_t}{P_t}}_{\text{price change}} + \underbrace{\frac{D_{t+1}}{P_t}}_{\text{dividend yield}}.
+\Ret{R_{t+1}} = \frac{P_{t+1} + D_{t+1}}{P_t} - 1 = \undernote{\frac{P_{t+1} - P_t}{P_t}}{price change} + \undernote{\frac{D_{t+1}}{P_t}}{dividend yield}. \eqtag{1.1}
 $$
 
-Example: you buy at $P_t = 100$, the price rises to $P_{t+1} = 108$, and you receive a dividend of
-$D_{t+1} = 2$. Then $\Ret{R_{t+1}} = 110/100 - 1 = 0.10$, a 10% return: 8% from the price and 2% from the
-dividend. We always write returns as decimals, so "10%" means $\Ret{R} = 0.10$. Return data without dividends is
-called a *price-only* return. It misses the second term, and over a century it misses a lot.
+Example: you buy at $P_t = 100$, the price rises to $P_{t+1} = 108$, and you receive a dividend of $D_{t+1} = 2$.
+Then $\Ret{R_{t+1}} = 110/100 - 1 = 0.10$, a 10% return: 8% from the price and 2% from the dividend. The picture
+shows the two parts. We always write returns as decimals, so "10%" means $\Ret{R} = 0.10$.
 
-The **gross return** is $1 + \Ret{R_{t+1}}$. It is the number your money is multiplied by. In the example, it is
-1.10.
+<SimpleReturnDiagram />
+
+Return data without dividends is called a *price-only* return. It misses the second term of [(1.1)](#eq1.1), and over a
+century it misses a lot. The **gross return** is $1 + \Ret{R_{t+1}}$. It is the number your money is multiplied by.
+In the example, it is 1.10.
+
+<Derivation title="Splitting the simple return (1.1) into its two parts">
+<Step tex="\Ret{R_{t+1}} = \frac{P_{t+1} + D_{t+1}}{P_t} - 1" why="the definition: what you get back over what you paid, minus 1 so that no change is a return of 0" />
+<Step tex="= \frac{P_{t+1} + D_{t+1}}{P_t} - \frac{P_t}{P_t}" why="write the 1 as $P_t/P_t$, so both terms have the same bottom" />
+<Step tex="= \frac{P_{t+1} + D_{t+1} - P_t}{P_t}" why="two fractions with the same bottom: subtract the tops" />
+<Step tex="= \frac{P_{t+1} - P_t}{P_t} + \frac{D_{t+1}}{P_t}" why="reorder the top and split the fraction, $(a + b)/c = a/c + b/c$. This is (1.1)" />
+<Step tex="= \frac{108 - 100}{100} + \frac{2}{100} = 0.08 + 0.02 = 0.10" why="the example, with $P_t = 100$, $P_{t+1} = 108$ and $D_{t+1} = 2$" />
+</Derivation>
 
 ### Compounding over many periods
 
-Over $k$ periods, you multiply the gross returns. Write $\Ret{R_{t \to t+k}}$ for the return over the $k$
-periods after $t$. Then
+Over $k$ periods, you multiply the gross returns. Write $\Ret{R_{t \to t+k}}$ for the return over the $k$ periods
+after $t$. Then
 
 $$
-1 + \Ret{R_{t \to t+k}} = (1 + \Ret{R_{t+1}})(1 + \Ret{R_{t+2}}) \cdots (1 + \Ret{R_{t+k}}) = \prod_{j=1}^{k} (1 + \Ret{R_{t+j}}).
+1 + \Ret{R_{t \to t+k}} = (1 + \Ret{R_{t+1}})(1 + \Ret{R_{t+2}}) \cdots (1 + \Ret{R_{t+k}}) = \prod_{j=1}^{k} (1 + \Ret{R_{t+j}}). \eqtag{1.2}
 $$
 
-The symbol $\prod$ means "multiply all of these together", as $\sum$ means "add all of these". This
-product is exactly the solid lines in the widget: each month, the value of your \$1 is multiplied by that
-month's gross return.
+The symbol $\prod$ means "multiply all of these together", as $\sum$ means "add all of these". The picture below
+grows \$100 by 10% a period. After one period, \$110. After two, 10% of \$110 is \$11, so \$121: one dollar more
+than adding \$10 twice. The strongly coloured tops of the bars are these gains on earlier gains, and they snowball. The same
+product draws the solid lines in the first widget: each month, the value of your \$1 is multiplied by that month's
+gross return.
+
+<CompoundingDiagram />
+
+<Derivation title="Why gross returns multiply (1.2)">
+<Step tex="\$1 \text{ at } t \;\Rightarrow\; \frac{1}{P_t} \text{ shares}" why="one dollar buys $1/P_t$ shares at the price $P_t$" />
+<Step tex="\frac{1}{P_t}\,(P_{t+1} + D_{t+1}) = 1 + \Ret{R_{t+1}} \text{ dollars at } t+1" why="each share is worth $P_{t+1}$ and has paid $D_{t+1}$ in cash; then use (1.1)" />
+<Step tex="1 + \Ret{R_{t+1}} \text{ dollars, all in shares}" why="spend the dividend on more shares at $P_{t+1}$: the value does not change, it is just all invested again" />
+<Step tex="(1 + \Ret{R_{t+1}})(1 + \Ret{R_{t+2}}) \text{ dollars at } t+2" why="steps 1 and 2 one period later: each of those dollars becomes $1 + R_{t+2}$ dollars" />
+<Step tex="(1 + \Ret{R_{t+1}})(1 + \Ret{R_{t+2}}) \cdots (1 + \Ret{R_{t+k}}) \text{ dollars at } t+k" why="repeat until $t+k$: each period multiplies the pile by one more gross return" />
+<Step tex="1 + \Ret{R_{t \to t+k}} = \prod_{j=1}^{k} (1 + \Ret{R_{t+j}})" why="the $k$-period gross return is what \$1 at $t$ is worth at $t+k$. This is (1.2)" />
+<Step tex="100 \times 1.1 \times 1.1 = 121 = 100 + 2 \times 10 + 1" why="the picture: two periods at 10%. The extra 1 is 10% of the first period's gain of 10" />
+</Derivation>
 
 ### The log return
 
-Products are awkward. A long product of numbers close to one is hard to think about, and the statistics
-you will learn in Chapter 2 work best with sums. The log return turns the product into a sum, with a tool
-called the logarithm.
+Products are awkward. A long product of numbers close to one is hard to think about, and the statistics you will
+learn in Chapter 2 work best with sums. The log return turns the product into a sum, with a tool called the
+logarithm.
 
-A **logarithm** answers one question: to what power must I raise a fixed base to get this number? With base
-10, $\log_{10} 1000 = 3$, because $10^3 = 1000$. The log scale in the widget uses base 10. In this course,
-$\log$ always means the **natural logarithm**, whose base is the number $e \approx 2.718$. The number $e$ is
-what \$1 becomes in one period at a 100% rate, if the interest is added in tiny pieces all through the
-period, so each piece earns interest too. It is the base for growth that compounds all the time, which is
-why it fits returns. The **log return** is
-
-$$
-\Ret{r_{t+1}} = \log(1 + \Ret{R_{t+1}}).
-$$
-
-In the example, $\Ret{r_{t+1}} = \log 1.10 = 0.0953$, because $e^{0.0953} = 1.10$: a log return of 9.53%.
-For small returns the two are close: a simple return of 1% is a log return of 0.995%. For big returns they
-differ a lot: a simple return of $-100\%$, a total loss, is a log return of minus infinity.
-
-The log of a product is the sum of the logs, $\log(ab) = \log a + \log b$. Take logs of the product above:
+A **logarithm** answers one question: to what power must I raise a fixed base to get this number? With base 10,
+$\log_{10} 1000 = 3$, because $10^3 = 1000$. The log scale in the widget uses base 10. In this course, $\log$ always
+means the **natural logarithm**, whose base is the number $e \approx 2.718$. The number $e$ is what \$1 becomes in one
+period at a 100% rate, if the interest is added in tiny pieces all through the period, so each piece earns interest
+too. It is the base for growth that compounds all the time, which is why it fits returns. The **log return** is
 
 $$
-\Ret{r_{t \to t+k}} = \log(1 + \Ret{R_{t \to t+k}}) = \sum_{j=1}^{k} \log(1 + \Ret{R_{t+j}}) = \sum_{j=1}^{k} \Ret{r_{t+j}}.
+\Ret{r_{t+1}} = \log(1 + \Ret{R_{t+1}}), \qquad\text{so}\qquad 1 + \Ret{R_{t+1}} = e^{\Ret{r_{t+1}}}. \eqtag{1.3}
 $$
 
-So **log returns add over time**. To get the log return over a year, add the 12 monthly log returns. To get
-back to dollars, undo the log with the exponential, $e$ to that power:
-$1 + \Ret{R_{t \to t+k}} = e^{\Ret{r_{t \to t+k}}}$. The "+50%, then −50%" example becomes easy. The log
-returns are $\log 1.5 = 0.405$ and $\log 0.5 = -0.693$. They add to $-0.288$, and $e^{-0.288} = 0.75$. You
-keep 75 cents of each dollar.
+The widget draws [(1.3)](#eq1.3) as a curve: each simple return across, its log return up. In the example,
+$\Ret{r_{t+1}} = \log 1.10 = 0.0953$, because $e^{0.0953} = 1.10$: a log return of 9.53%. For small returns the two
+are close, and the curve hugs the dashed line $r = R$: a simple return of 1% is a log return of 0.995%. For big
+returns they differ a lot: a simple return of $-100\%$, a total loss, is a log return of minus infinity, and the
+curve dives at the left edge.
+
+<LogCurve client:visible />
+
+<p class="try-this"><strong>Try this:</strong> the widget opens at $R = 10\%$, where the log return is 9.53%. Slide to
+50%: the log return is only 40.55%. Slide to −50%: it is −69.31%. The curve is always below the dashed line and
+touches it only at zero.</p>
+
+<Derivation title="The number $e$ and the rules of logs">
+<Step tex="\left(1 + \tfrac{1}{n}\right)^{n}" why="\$1 at a 100% rate for one period, with the interest added in $n$ equal pieces: each piece multiplies the pile by $1 + 1/n$, as in (1.2)" />
+<Step tex="(1 + 1)^{1} = 2, \qquad \left(1 + \tfrac{1}{2}\right)^{2} = 2.25" why="one piece, then two: in the second half the first half's interest earns interest too" />
+<Step tex="\left(1 + \tfrac{1}{12}\right)^{12} = 2.6130, \qquad \left(1 + \tfrac{1}{365}\right)^{365} = 2.7146" why="monthly, then daily pieces: more, smaller pieces earn interest on interest sooner, so the pile grows, but by less and less" />
+<Step tex="e = \lim_{n \to \infty}\left(1 + \tfrac{1}{n}\right)^{n} = 2.71828\ldots" why="the values settle at a limit: that limit is the number $e$" />
+<Step tex="y = \log x \iff e^{y} = x, \qquad x > 0" why="the definition of the natural log: the power of $e$ that gives $x$. So $\log e^y = y$ and $e^{\log x} = x$" />
+<Step tex="e^{u}\,e^{v} = e^{u + v}" why="the rule of powers: $u$ factors of $e$ times $v$ more factors of $e$ is $u + v$ factors" />
+<Step tex="a\,b = e^{\log a}\,e^{\log b} = e^{\log a + \log b}" why="write $a = e^{\log a}$ and $b = e^{\log b}$ by step 5, then use step 6" />
+<Step tex="\log(a\,b) = \log a + \log b" why="take the log of both sides of step 7: the log of $e$ to a power is the power" />
+<Step tex="\log\frac{a}{b} = \log a - \log b, \qquad \log a^{k} = k\log a" why="step 8 with $a = (a/b)\,b$; and step 8 applied to $k$ equal factors $a$" />
+</Derivation>
+
+<Derivation title="Why the log return is never above the simple return">
+<Step tex="g(\Ret{R}) = \Ret{R} - \log(1 + \Ret{R}), \qquad \Ret{R} > -1" why="the gap between the dashed line and the curve in the widget" />
+<Step tex="g(0) = 0 - \log 1 = 0" why="$e^0 = 1$, so $\log 1 = 0$: the line and the curve meet at zero" />
+<Step tex="g'(\Ret{R}) = 1 - \frac{1}{1 + \Ret{R}} = \frac{\Ret{R}}{1 + \Ret{R}}" why="the slope of $\log u$ is $1/u$ (a calculus fact), with $u = 1 + R$; then put both terms over $1 + R$" />
+<Step tex="g'(\Ret{R}) < 0 \text{ for } \Ret{R} < 0, \qquad g'(\Ret{R}) > 0 \text{ for } \Ret{R} > 0" why="$1 + R > 0$, so the sign of $R/(1 + R)$ is the sign of $R$" />
+<Step tex="g(\Ret{R}) \ge g(0) = 0" why="the gap falls until zero and rises after it, so its lowest value is at zero, where step 2 says it is 0" />
+<Step tex="\log(1 + \Ret{R}) \le \Ret{R}" why="move the log to the right in step 5. Equality holds only at $R = 0$" />
+</Derivation>
+
+### Log returns add over time
+
+The log of a product is the sum of the logs (the rules in the toggle above). Take logs of [(1.2)](#eq1.2):
+
+$$
+\Ret{r_{t \to t+k}} = \log(1 + \Ret{R_{t \to t+k}}) = \sum_{j=1}^{k} \Ret{r_{t+j}}, \qquad 1 + \Ret{R_{t \to t+k}} = e^{\Ret{r_{t \to t+k}}}. \eqtag{1.4}
+$$
+
+So **log returns add over time**. To get the log return over a year, add the 12 monthly log returns. To get back to
+dollars, undo the log with the exponential, $e$ to that power. The picture shows the "+50%, then −50%" example both
+ways. In dollars, $1.5 \times 0.5 = 0.75$. In logs, two arrows add up: $\log 1.5 = 0.405$ and $\log 0.5 = -0.693$ end
+at $-0.288$, and $e^{-0.288} = 0.75$. You keep 75 cents of each dollar.
+
+<LogAddDiagram />
+
+The "log returns" view of the first widget is [(1.4)](#eq1.4) on a century of data. Its dashed line adds the average log return
+$\Ret{\bar r}$ every month. $T$ months of $\Ret{\bar r}$ add up to $T\Ret{\bar r} = \sum_t \Ret{r_t}$, the true total, so the
+dashed line ends exactly on the solid one.
+
+<Derivation title="Log returns add up over time (1.4)">
+<Step tex="\Ret{r_{t \to t+k}} = \log(1 + \Ret{R_{t \to t+k}})" why="the $k$-period log return, defined as in (1.3)" />
+<Step tex="= \log\big[(1 + \Ret{R_{t+1}})(1 + \Ret{R_{t+2}}) \cdots (1 + \Ret{R_{t+k}})\big]" why="put in the product (1.2)" />
+<Step tex="= \log(1 + \Ret{R_{t+1}}) + \log\big[(1 + \Ret{R_{t+2}}) \cdots (1 + \Ret{R_{t+k}})\big]" why="the log of a product is the sum of the logs, with $a$ the first factor and $b$ the rest" />
+<Step tex="= \sum_{j=1}^{k} \log(1 + \Ret{R_{t+j}})" why="split off one factor at a time in the same way, $k - 1$ times" />
+<Step tex="= \sum_{j=1}^{k} \Ret{r_{t+j}}" why="each term is a one-period log return, (1.3)" />
+<Step tex="1 + \Ret{R_{t \to t+k}} = e^{\Ret{r_{t \to t+k}}}" why="undo the log in step 1: $e^{\log x} = x$. This completes (1.4)" />
+<Step tex="0.405 + (-0.693) = -0.288, \qquad e^{-0.288} = 0.750" why="the picture: $\log 1.5 = 0.405$ and $\log 0.5 = -0.693$, to three decimals" />
+</Derivation>
 
 ### Across assets, simple returns add
 
-Log returns win over time, but simple returns win across assets. A **portfolio** is a mix of assets. Put a
-fraction $w_i$ of your money in asset $i$, with weights that add to one. Each dollar in asset $i$ becomes
-$1 + \Ret{R_{i,t+1}}$ dollars. So the whole portfolio becomes $\sum_i w_i (1 + \Ret{R_{i,t+1}})$, and since
-$\sum_i w_i = 1$, the portfolio's simple return is
+Log returns win over time, but simple returns win across assets. A **portfolio** is a mix of $N$ assets. Put a
+fraction $w_i$ of your money in asset $i$. Stack the $N$ shares into a column $\vv{w}$, the $N$ returns into a column
+$\Ret{\vv{R}_{t+1}}$, and $N$ ones into $\vv{1}_N$:
 
 $$
-\Ret{R_{p,t+1}} = \sum_i w_i \Ret{R_{i,t+1}}.
+\dims{\vv{w}}{N \times 1} = \begin{pmatrix} w_1 \\ \vdots \\ w_N \end{pmatrix}, \qquad \dims{\Ret{\vv{R}_{t+1}}}{N \times 1} = \begin{pmatrix} \Ret{R_{1,t+1}} \\ \vdots \\ \Ret{R_{N,t+1}} \end{pmatrix}, \qquad \dims{\vv{1}_N}{N \times 1} = \begin{pmatrix} 1 \\ \vdots \\ 1 \end{pmatrix}.
 $$
 
-The portfolio's log return has no such formula: the log of a sum is not the sum of the logs. Take half in an
-asset that gains 50% and half in one that loses 50%. The portfolio's simple return is
-$0.5(0.5) + 0.5(-0.5) = 0$, and its log return is $\log 1 = 0$. But the weighted average of the two log returns
-is $0.5(0.405) + 0.5(-0.693) = -0.144$, which is wrong.
+Bold letters are columns of numbers, and a prime turns a column into a row. With weights that add to one, the
+portfolio's simple return is the weighted average of the assets' simple returns:
+
+$$
+\Ret{R_{p,t+1}} = \sum_{i=1}^{N} w_i\,\Ret{R_{i,t+1}} = \vv{w}'\,\Ret{\vv{R}_{t+1}}, \qquad \vv{w}'\vv{1}_N = \sum_{i=1}^{N} w_i = 1. \eqtag{1.5}
+$$
+
+The picture follows one dollar. Half goes into asset A, which returns 10%, and half into asset B, which returns −2%.
+The two halves become \$0.55 and \$0.49, together \$1.04: a portfolio return of 4%. The boxes below draw the same
+sum as a row times a column.
+
+<PortfolioDiagram />
+
+<MatrixShapes
+  title="(1.5) as a row times a column"
+  ariaLabel="A 1 by 2 row of weights, 0.5 and 0.5, times a 2 by 1 column of returns, 0.10 and minus 0.02, equals a 1 by 1 portfolio return of 0.04."
+  caption="Multiply each weight by the return below it and add: $0.5 \times 0.10 + 0.5 \times (-0.02) = 0.05 - 0.01 = 0.04$. A row of $N$ entries times a column of $N$ entries is one number."
+  terms={[
+    { tex: "\\vv{w}'", rows: 1, cols: 2, dims: "1 \\times N", entries: [["0.5", "0.5"]] },
+    { op: "\\times" },
+    { tex: "\\Ret{\\vv{R}_{t+1}}", rows: 2, cols: 1, dims: "N \\times 1", color: "var(--c-return)", entries: [["0.10"], ["-0.02"]] },
+    { op: "=" },
+    { tex: "\\Ret{R_{p,t+1}}", rows: 1, cols: 1, dims: "1 \\times 1", color: "var(--c-return)", entries: [["0.04"]] },
+  ]}
+/>
+
+<Derivation title="Why simple returns add across assets (1.5)">
+<Step tex="w_i \text{ dollars in asset } i, \qquad \sum_{i=1}^{N} w_i = 1" why="split one dollar into $N$ parts; together they are the whole dollar" />
+<Step tex="w_i \;\Rightarrow\; w_i\,(1 + \Ret{R_{i,t+1}}) \text{ dollars at } t+1" why="each dollar in asset $i$ is multiplied by that asset's gross return" />
+<Step tex="1 + \Ret{R_{p,t+1}} = \sum_{i=1}^{N} w_i\,(1 + \Ret{R_{i,t+1}})" why="the portfolio's value at $t+1$ is the sum of its parts, and it started as \$1" />
+<Step tex="= \sum_{i=1}^{N} w_i + \sum_{i=1}^{N} w_i\,\Ret{R_{i,t+1}}" why="multiply out each term, $w_i(1 + R_i) = w_i + w_iR_i$, and add the two kinds of term separately" />
+<Step tex="= 1 + \sum_{i=1}^{N} w_i\,\Ret{R_{i,t+1}}" why="the weights add to one, step 1" />
+<Step tex="\Ret{R_{p,t+1}} = \sum_{i=1}^{N} w_i\,\Ret{R_{i,t+1}}" why="subtract 1 from both sides" />
+<Step tex="\vv{w}'\,\Ret{\vv{R}_{t+1}} = w_1\Ret{R_{1,t+1}} + \dots + w_N\Ret{R_{N,t+1}}" why="a row times a column: multiply entry by entry and add. So step 6 is $\vv{w}'\vv{R}_{t+1}$" />
+<Step tex="\vv{w}'\vv{1}_N = w_1 + \dots + w_N = 1" why="the same rule with a column of ones; this completes (1.5)" />
+</Derivation>
+
+Formula [(1.5)](#eq1.5) holds for one period. Over many periods the weights drift, because the asset that did well becomes a
+bigger part of the pile; a portfolio keeps fixed weights only if it is **rebalanced**, sold and bought back to the
+target weights, every period.
+
+The portfolio's log return has no such formula: the log of a sum is not the sum of the logs. Take half in an asset
+that gains 50% and half in one that loses 50%. The portfolio's simple return is $0.5(0.5) + 0.5(-0.5) = 0$, and its
+log return is $\log 1 = 0$. But the weighted average of the two log returns is $0.5(0.405) + 0.5(-0.693) = -0.144$,
+which is wrong.
 
 <Callout type="key">Log returns add over time. Simple returns add across assets. Use log returns for long
 horizons and simple returns for portfolios.</Callout>
 
 ### The excess return
 
-An investment is only good relative to what you could get without risk. The **risk-free rate**
-$\Rf{R^f_t}$ is the return on a safe asset from $t$ to $t+1$. In our data it is the one-month T-bill. It carries
-the date $t$, not $t+1$, because you know it when you buy: the bill's price today fixes what it pays next month.
-The **excess return** is the return above it:
+An investment is only good relative to what you could get without risk. The **risk-free rate** $\Rf{R^f_t}$ is the
+return on a safe asset from $t$ to $t+1$. In our data it is the one-month T-bill. It carries the date $t$, not $t+1$,
+because you know it when you buy: the bill's price today fixes what it pays next month. The **excess return** is the
+return above it:
 
 $$
-\Ret{R^e_{t+1}} = \Ret{R_{t+1}} - \Rf{R^f_t}, \qquad \Ret{r^e_{t+1}} = \Ret{r_{t+1}} - \Rf{r^f_t}, \quad \Rf{r^f_t} = \log(1 + \Rf{R^f_t}).
+\Ret{R^e_{t+1}} = \Ret{R_{t+1}} - \Rf{R^f_t}, \qquad \Ret{r^e_{t+1}} = \Ret{r_{t+1}} - \Rf{r^f_t}, \quad \Rf{r^f_t} = \log(1 + \Rf{R^f_t}). \eqtag{1.6}
 $$
 
-The excess return is the reward for taking risk. For the US market, the average monthly excess return from July
-1926 to August 2026 is 0.70%, about 8.3% a year, with a standard error of 0.15% a month (data `ff3-monthly`).
-The standard error measures how far the average from one sample could be from the true mean.
-Chapter 2 explains it from zero. For now, note that this average is about four and a half
-standard errors above zero.
+The picture shows why the dates differ. At $t$, the bill's return is one known line. The stock's return is one of
+many possible paths until $t+1$. The excess return is the gap at the end, and it can be negative.
+
+<ExcessTimelineDiagram />
+
+The excess return is the reward for taking risk. For the US market, the average monthly excess return from July 1926
+to August 2026 is 0.70%, about 8.3% a year, with a standard error of 0.15% a month (data `ff3-monthly`). The standard
+error measures how far the average from one sample could be from the true mean. Chapter 2 explains it from zero. For
+now, note that this average is about four and a half standard errors above zero.
+
+<Derivation title="Where 0.70%, 8.3% and 0.15% come from">
+<Step tex="\Ret{\bar R^e} = \frac{1}{1202}\sum_{t} \Ret{R^e_t} = \frac{8.3614}{1202} = 0.0069562" why="the average of the 1,202 monthly excess returns, the data's column Mkt-RF: 0.70% a month" />
+<Step tex="12 \times 0.0069562 = 0.0834744" why="a year is 12 times the monthly average, the course's convention: about 8.3% a year" />
+<Step tex="\hat\sigma_e = 0.053016" why="the sample standard deviation of the 1,202 excess returns, as in step 3 of the worked example below" />
+<Step tex="\mathrm{se}(\Ret{\bar R^e}) = \frac{\hat\sigma_e}{\sqrt{T}} = \frac{0.053016}{\sqrt{1202}} = \frac{0.053016}{34.6699} = 0.0015292" why="the standard error of a mean of $T$ independent months, quoted from Chapter 2, which derives it: 0.15% a month" />
+<Step tex="\frac{0.0069562}{0.0015292} = 4.55" why="how many standard errors the average lies above zero: about four and a half" />
+</Derivation>
 
 ### Why the average log return is lower
 
 Now the missing \$84,000. Compounding the average *log* return gets the final value exactly right, because log
-returns add: $T$ months of $\Ret{\bar r}$ sum to the true total $\sum_t \Ret{r_t}$. Compounding the average
-*simple* return does not. How far apart are the two averages?
+returns add. Compounding the average *simple* return does not. How far apart are the two averages?
 
-Write $\mu = \mathbb{E}[\Ret{R}]$ for the mean of the simple return and $\sigma^2 = \operatorname{Var}(\Ret{R})$ for
-its variance, the average squared distance from the mean. The square root of the variance, $\sigma$, is the
-**standard deviation**. It is a typical size of the distance from the mean, in the same units as the return:
-if monthly returns are often 5% above or below their mean, $\sigma$ is about 5%. In finance, the standard
-deviation of returns is called **volatility**. For a return near zero, the log is close to a parabola:
+Write $\mu = \mathbb{E}[\Ret{R}]$ for the mean of the simple return and $\sigma^2 = \operatorname{Var}(\Ret{R}) =
+\mathbb{E}[(\Ret{R} - \mu)^2]$ for its variance, the average squared distance from the mean. The square root of the
+variance, $\sigma$, is the **standard deviation**. It is a typical size of the distance from the mean, in the same
+units as the return: if monthly returns are often 5% above or below their mean, $\sigma$ is about 5%. In finance, the
+standard deviation of returns is called **volatility**.
 
-$$
-\log(1 + \Ret{R}) \approx \Ret{R} - \tfrac12 \Ret{R}^2.
-$$
-
-Take the expectation, the long-run average, of both sides:
+For a return near zero, the log curve is close to a parabola, the curve of a square:
 
 $$
-\mathbb{E}[\Ret{r}] \approx \mathbb{E}[\Ret{R}] - \tfrac12\,\mathbb{E}[\Ret{R}^2] = \mu - \tfrac12(\sigma^2 + \mu^2) \approx \mu - \tfrac12\sigma^2.
+\log(1 + \Ret{R}) \approx \Ret{R} - \tfrac12 \Ret{R}^2. \eqtag{1.7}
 $$
 
-<details>
-<summary>Every step of the algebra</summary>
+The "parabola" view of the widget below draws both. They are hard to tell apart between −20% and +20%, where almost
+all monthly returns fall, and they drift apart for big returns.
 
-1. The Taylor series of the log around zero is $\log(1 + \Ret{R}) = \Ret{R} - \tfrac12 \Ret{R}^2 + \tfrac13 \Ret{R}^3 - \dots$.
-   We keep the first two terms. The rest are small when $\Ret{R}$ is a few percent.
-2. The expectation of a sum is the sum of the expectations, so $\mathbb{E}[\Ret{R} - \tfrac12 \Ret{R}^2] = \mathbb{E}[\Ret{R}] - \tfrac12 \mathbb{E}[\Ret{R}^2]$.
-3. The variance is $\sigma^2 = \mathbb{E}[(\Ret{R} - \mu)^2] = \mathbb{E}[\Ret{R}^2] - 2\mu\,\mathbb{E}[\Ret{R}] + \mu^2 = \mathbb{E}[\Ret{R}^2] - \mu^2$.
-   So $\mathbb{E}[\Ret{R}^2] = \sigma^2 + \mu^2$.
-4. Substitute: $\mathbb{E}[\Ret{r}] \approx \mu - \tfrac12\sigma^2 - \tfrac12\mu^2$.
-5. For monthly stock returns, $\mu \approx 0.01$, so $\tfrac12\mu^2 \approx 0.00005$, while
-   $\tfrac12\sigma^2 \approx 0.0014$. We drop the $\mu^2$ term, which is about 30 times smaller.
+<Derivation title="The parabola (1.7): a second-order Taylor expansion">
+<Step tex="f(\Ret{R}) = \log(1 + \Ret{R})" why="the curve of (1.3)" />
+<Step tex="f(0) = \log 1 = 0" why="its height at zero" />
+<Step tex="f'(\Ret{R}) = \frac{1}{1 + \Ret{R}}, \qquad f'(0) = 1" why="its slope: the slope of $\log u$ is $1/u$, with $u = 1 + R$, whose slope is 1" />
+<Step tex="f''(\Ret{R}) = -\frac{1}{(1 + \Ret{R})^2}, \qquad f''(0) = -1" why="its bend, the slope of the slope: the slope of $u^{-1}$ is $-u^{-2}$" />
+<Step tex="q(\Ret{R}) = a + b\,\Ret{R} + c\,\Ret{R}^2, \qquad q'(\Ret{R}) = b + 2c\,\Ret{R}, \qquad q''(\Ret{R}) = 2c" why="a parabola and its slope and bend; we choose $a$, $b$, $c$ to match the curve at zero (a second-order Taylor expansion)" />
+<Step tex="q(0) = a = 0, \qquad q'(0) = b = 1, \qquad q''(0) = 2c = -1" why="match the height, slope and bend of steps 2 to 4" />
+<Step tex="\log(1 + \Ret{R}) \approx \Ret{R} - \tfrac12\Ret{R}^2" why="put $a = 0$, $b = 1$, $c = -\tfrac12$ into the parabola. This is (1.7)" />
+<Step tex="f'''(\Ret{R}) = \frac{2}{(1 + \Ret{R})^3}, \qquad \frac{f'''(0)}{3!}\,\Ret{R}^3 = \frac{\Ret{R}^3}{3}" why="the next Taylor term, from the third slope: the parabola is off by about $R^3/3$, which is $0.00004$ for $R = 0.05$" />
+</Derivation>
 
-</details>
+Take the expectation, the long-run average, of both sides of [(1.7)](#eq1.7):
 
-So the average log return is below the average simple return by about half the variance. This is a
-simplification, and we say so: it drops the cubic and higher terms, and it is only good when returns are
-small. Check it on the data. From July 1926 to August 2026, the market's average simple monthly return is
-$\Ret{\bar R} = 0.97\%$ and its standard deviation is $\hat\sigma = 5.29\%$. (A bar marks an average over
-time, and a hat marks a value estimated from the data.) The formula gives
-$0.97\% - \tfrac12(5.29\%)^2 = 0.97\% - 0.14\% = 0.83\%$. The actual average log return is
-$\Ret{\bar r} = 0.82\%$. The widget's readout shows the same three numbers for any start year.
+$$
+\mathbb{E}[\Ret{r}] \approx \undernote{\mu}{mean simple return} - \undernote{\tfrac12\sigma^2}{volatility drag}. \eqtag{1.8}
+$$
 
-This gap of 0.14% a month looks small. But over 1,202 months it adds up. The exact gap between the two final
-values is a total log return of 1.66, and $e^{1.66}$ is about 5.3. That is the "more than five times" from the
-Hook. The missing \$84,000 was never there: it was the cost of volatility, hidden by the average.
+So the average log return is below the average simple return by about half the variance. This is a simplification,
+and we say so: it drops the cubic and higher terms of the log, and a term $\tfrac12\mu^2$ that is about 30 times
+smaller than $\tfrac12\sigma^2$ for monthly stock returns. It is only good when returns are small.
+
+<Derivation title="From the parabola (1.7) to the volatility drag (1.8)">
+<Step tex="\Ret{r} = \log(1 + \Ret{R}) \approx \Ret{R} - \tfrac12\Ret{R}^2" why="(1.7), in any one period" />
+<Step tex="\mathbb{E}[\Ret{r}] \approx \mathbb{E}[\Ret{R}] - \tfrac12\,\mathbb{E}[\Ret{R}^2]" why="the expectation of a sum is the sum of the expectations, and a constant such as $\tfrac12$ comes out (linearity)" />
+<Step tex="\mathbb{E}[\Ret{R}^2] = \sigma^2 + \mu^2" why="the mean of a square is the variance plus the squared mean: see the next toggle" />
+<Step tex="\mathbb{E}[\Ret{r}] \approx \mu - \tfrac12(\sigma^2 + \mu^2) = \mu - \tfrac12\sigma^2 - \tfrac12\mu^2" why="put step 3 and $\mathbb{E}[R] = \mu$ into step 2, then multiply out" />
+<Step tex="\tfrac12\mu^2 \approx \tfrac12(0.0096584)^2 = 0.0000466, \qquad \tfrac12\sigma^2 \approx \tfrac12(0.00280005) = 0.00140" why="the sizes on our data (worked example, steps 2 and 3): the $\mu^2$ term is 30 times smaller" />
+<Step tex="\mathbb{E}[\Ret{r}] \approx \mu - \tfrac12\sigma^2" why="drop the small $\tfrac12\mu^2$. This is (1.8)" />
+</Derivation>
+
+<Derivation title="Why the mean of a square is the variance plus the squared mean">
+<Step tex="\sigma^2 = \mathbb{E}[(\Ret{R} - \mu)^2]" why="the variance: the average squared distance from the mean" />
+<Step tex="(\Ret{R} - \mu)^2 = \Ret{R}^2 - 2\mu\,\Ret{R} + \mu^2" why="multiply out, $(a - b)^2 = a^2 - 2ab + b^2$" />
+<Step tex="\sigma^2 = \mathbb{E}[\Ret{R}^2] - 2\mu\,\mathbb{E}[\Ret{R}] + \mu^2" why="take expectations term by term (linearity); $\mu$ is a constant" />
+<Step tex="= \mathbb{E}[\Ret{R}^2] - 2\mu^2 + \mu^2 = \mathbb{E}[\Ret{R}^2] - \mu^2" why="$\mathbb{E}[R] = \mu$" />
+<Step tex="\mathbb{E}[\Ret{R}^2] = \sigma^2 + \mu^2" why="add $\mu^2$ to both sides" />
+</Derivation>
+
+The widget's "up and down" view shows [(1.8)](#eq1.8) as a picture. A return is $\mu + \sigma$ or $\mu - \sigma$, each with
+probability one half, so its mean is $\mu$ and its standard deviation is $\sigma$. The two log returns sit on the
+curve; their average is the middle of the chord between them. Because the curve bends down, the chord lies below the
+curve, and the drop grows with the square of the swing.
+
+<LogCurve client:visible initialView="updown" />
+
+<p class="try-this"><strong>Try this:</strong> the view opens at $\mu = 0$ and $\sigma = 50\%$, the "+50%, then −50%"
+pair. The average log return is −14.38%, and [(1.8)](#eq1.8) says $0 - \tfrac12(0.5)^2 = -12.50\%$: close, but the swing is too
+big for the parabola. Now set $\mu = 1\%$ and $\sigma = 6\%$, a typical stock fund. The average log return is 0.82%,
+and [(1.8)](#eq1.8) gives $0.01 - \tfrac12(0.06)^2 = 0.82\%$ too. The drag is 0.18% a month.</p>
+
+Check [(1.8)](#eq1.8) on the data. From July 1926 to August 2026, the market's average simple monthly return is
+$\Ret{\bar R} = 0.97\%$ and its standard deviation is $\hat\sigma = 5.29\%$. The formula gives
+$0.97\% - \tfrac12(5.29\%)^2 = 0.97\% - 0.14\% = 0.83\%$. The actual average log return is $\Ret{\bar r} = 0.82\%$. The
+first widget's readout shows the same three numbers for any start year.
+
+This gap of 0.14% a month looks small. But over 1,202 months it adds up. Grow \$1 at $\Ret{\bar R}$ for $T$ months and
+compare with what it really became; in logs, the gap between the two final values is
+
+$$
+\undernote{\log\frac{(1 + \Ret{\bar R})^{T}}{\prod_{t=1}^{T}(1 + \Ret{R_t})}}{dashed end over solid end} = T\log(1 + \Ret{\bar R}) - \sum_{t=1}^{T}\Ret{r_t} \approx \tfrac12\sum_{t=1}^{T}(\Ret{R_t} - \Ret{\bar R})^2. \eqtag{1.9}
+$$
+
+In the "simple returns" view of the first widget, this is the gap between the end of the dashed line and the end of
+the solid one. On our data it is a total log return of 1.66, and $e^{1.66}$ is about 5.3. That is the "more than five
+times" from the Hook. The right side of [(1.9)](#eq1.9), half the sum of the squared monthly swings, gives 1.68. The missing
+\$84,000 was never there: it was the cost of volatility, hidden by the average.
+
+<Derivation title="The gap between the two final values (1.9)">
+<Step tex="(1 + \Ret{\bar R})^{T}" why="the dashed line's end: \$1 grown by the same $\bar R$ in each of $T$ months, (1.2) with every gross return equal to $1 + \bar R$" />
+<Step tex="\prod_{t=1}^{T}(1 + \Ret{R_t}) = e^{\sum_t \Ret{r_t}}" why="the solid line's end: (1.2), then (1.4)" />
+<Step tex="\log\frac{(1 + \Ret{\bar R})^{T}}{\prod_{t}(1 + \Ret{R_t})} = T\log(1 + \Ret{\bar R}) - \sum_{t=1}^{T}\Ret{r_t}" why="the log of a ratio is the difference of the logs, and the log of a power is the power times the log" />
+<Step tex="\sum_{t=1}^{T}\Ret{r_t} \approx \sum_{t=1}^{T}\left(\Ret{R_t} - \tfrac12\Ret{R_t}^2\right) = T\Ret{\bar R} - \tfrac12\sum_{t=1}^{T}\Ret{R_t}^2" why="(1.7) in each month, added up; the returns add up to $T$ times their mean, $\sum_t R_t = T\bar R$" />
+<Step tex="T\log(1 + \Ret{\bar R}) \approx T\Ret{\bar R} - \tfrac12\,T\Ret{\bar R}^2" why="(1.7) at $R = \bar R$, times $T$" />
+<Step tex="T\log(1 + \Ret{\bar R}) - \sum_{t}\Ret{r_t} \approx \tfrac12\Big(\sum_{t}\Ret{R_t}^2 - T\Ret{\bar R}^2\Big)" why="subtract step 4 from step 5: the two $T\bar R$ cancel" />
+<Step tex="\sum_{t}(\Ret{R_t} - \Ret{\bar R})^2 = \sum_{t}\Ret{R_t}^2 - 2\Ret{\bar R}\sum_{t}\Ret{R_t} + T\Ret{\bar R}^2 = \sum_{t}\Ret{R_t}^2 - T\Ret{\bar R}^2" why="multiply out each square and add up; the middle term is $-2\bar R \cdot T\bar R$" />
+<Step tex="T\log(1 + \Ret{\bar R}) - \sum_{t}\Ret{r_t} \approx \tfrac12\sum_{t=1}^{T}(\Ret{R_t} - \Ret{\bar R})^2" why="put step 7 into step 6. This is (1.9)" />
+<Step tex="\log(1 + \Ret{\bar R}) - \Ret{\bar r} \approx \tfrac12 \cdot \frac{1}{T}\sum_{t}(\Ret{R_t} - \Ret{\bar R})^2 \approx \tfrac12\hat\sigma^2" why="divide by $T$: the monthly drag, the sample version of (1.8). $\hat\sigma^2$ divides by $T - 1$, one part in 1,201 here" />
+</Derivation>
 
 <Callout type="warning">Do not grow money at the average simple return to predict long-run wealth. Volatility
 makes the true growth rate lower, by about $\tfrac12\sigma^2$ per period.</Callout>
 
 ## <span class="section-tag">Playground</span> Make your own returns
 
-Type a price today, a price next period and a dividend. The calculator shows each kind of return. Then use the
-slider to repeat the same move many times. The solid line compounds it. The dashed line adds the simple
-returns instead, which is the mistake from the Intuition section.
+Type a price today, a price next period and a dividend. The calculator shows each kind of return, and splits the
+simple return into the two parts of [(1.1)](#eq1.1). Then use the slider to repeat the same move many times. The solid line
+compounds it, as in [(1.2)](#eq1.2). The dashed line adds the simple returns instead, which is the mistake from the Intuition
+section.
 
 <ReturnCalculator client:visible />
 
@@ -248,31 +456,35 @@ punishes losses more than it rewards gains of the same size.</p>
 slide to 30 periods. The two lines nearly touch. Now try a 20% return. For small returns, adding them is a fair
 shortcut. For big returns or long horizons, it is badly wrong.</p>
 
-## <span class="section-tag">Check yourself</span> Three quick questions
+## <span class="section-tag">Worked example</span> The missing \$84,000, line by line
 
-<Quiz
-  client:visible
-  question="A stock gains 20% one month and loses 20% the next. What is its total simple return over the two months?"
-  options={["0%", "−4%", "+4%", "−20%"]}
-  answer={1}
-  explanation="Gross returns multiply: $1.2 \times 0.8 = 0.96$, so the total return is $0.96 - 1 = -0.04$. The loss of 20% is taken from a bigger amount than the one the gain was taken from."
-/>
+<WorkedExample title="From 1,202 monthly returns to the gap between the two final values">
 
-<Quiz
-  client:visible
-  question="You put half your money in asset A, which returns 10%, and half in asset B, which returns −2%. What is the portfolio's simple return?"
-  options={["4%", "8%", "The average of the two log returns, turned back into a simple return", "It cannot be computed without more data"]}
-  answer={0}
-  explanation="Simple returns add across assets with the portfolio weights: $0.5(0.10) + 0.5(-0.02) = 0.04$. Averaging log returns across assets does not give the portfolio's return, because the log of a sum is not the sum of the logs."
-/>
+We use all 1,202 months from July 1926 to August 2026 in `ff3-monthly`. The market's simple return in a month is the
+data's excess return Mkt-RF plus the T-bill rate RF. A computer adds up the 1,202 terms of each sum; one month is
+worked by hand, and everything after the sums is arithmetic you can check.
 
-<Quiz
-  client:visible
-  question="A fund's monthly simple return has mean 1% and standard deviation 6%. About what is its average monthly log return?"
-  options={["1.18%", "1%", "0.82%", "0.64%"]}
-  answer={2}
-  explanation="Use $\mathbb{E}[\Ret{r}] \approx \mu - \tfrac12\sigma^2 = 0.01 - \tfrac12(0.06)^2 = 0.01 - 0.0018 = 0.0082$. Volatility always pulls the average log return below the average simple return."
-/>
+<Step tex="\Ret{R_1} = 0.0289 + 0.0022 = 0.0311, \qquad \Ret{r_1} = \log 1.0311 = 0.030626" why="July 1926 by hand: Mkt-RF was 2.89% and RF 0.22%; then its log return, (1.3)" />
+<Step tex="\sum_t \Ret{R_t} = 11.6094, \qquad \Ret{\bar R} = \frac{11.6094}{1202} = 0.0096584" why="the 1,202 simple returns added up, then their average: 0.97% a month" />
+<Step tex="\sum_t (\Ret{R_t} - \Ret{\bar R})^2 = 3.362863, \qquad \hat\sigma^2 = \frac{3.362863}{1201} = 0.00280005" why="the squared distances from the mean, added up, over $T - 1 = 1201$: the sample variance of Chapter 2. $\hat\sigma = \sqrt{0.00280005} = 0.0529$, or 5.29%" />
+<Step tex="\tfrac12\hat\sigma^2 = \frac{0.00280005}{2} = 0.001400025" why="the volatility drag of (1.8): 0.14% a month" />
+<Step tex="\Ret{\bar R} - \tfrac12\hat\sigma^2 = 0.0096584 - 0.001400025 = 0.008258375" why="(1.8)'s estimate of the average log return: 0.83% a month" />
+<Step tex="\sum_t \Ret{r_t} = 9.889239, \qquad \Ret{\bar r} = \frac{9.889239}{1202} = 0.0082273" why="the 1,202 log returns added up, then averaged: 0.82% a month, 0.00003 below step 5 because (1.8) drops small terms" />
+<Step tex="e^{9.889239} = 19{,}717" why="(1.4): the sum of the log returns is the century's log return, and $e$ to it is what \$1 became. This is the solid line's end" />
+<Step tex="\log(1.0096584) = 0.00961206, \qquad 1202 \times 0.00961206 = 11.553696" why="the dashed line: the log of $(1 + \bar R)^{1202}$ is $1202\log(1 + \bar R)$" />
+<Step tex="e^{11.553696} = 104{,}161" why="the dashed line's end: about \$104,000" />
+<Step tex="11.553696 - 9.889239 = 1.664457, \qquad e^{1.664457} = 5.2828" why="the left side of (1.9), the gap in logs, and the factor between the two ends" />
+<Step tex="\frac{104{,}161}{19{,}717} = 5.2828, \qquad 104{,}161 - 19{,}717 = 84{,}444" why="the same factor from the two dollar amounts, and the missing dollars of the hook" />
+<Step tex="\tfrac12 \times 3.362863 = 1.68143" why="the right side of (1.9), from the sum in step 3: 1% above the gap of step 10" />
+
+<Callout type="key" title="What the numbers mean">
+\$1 in the market became \$19,717, while growing it at the average monthly return of 0.97% would have given
+\$104,161: 5.28 times as much. Nothing was lost. Half the squared monthly swings, added over 1,202 months, is 1.68 in
+logs, almost all of the gap of 1.66. Each month, volatility costs about $\tfrac12\hat\sigma^2 = 0.14\%$, so the
+dollar really grows at the average log return of 0.82% a month, not at 0.97%.
+</Callout>
+
+</WorkedExample>
 
 ## <span class="section-tag">Recap & next up</span> What you now know
 
@@ -280,7 +492,8 @@ shortcut. For big returns or long horizons, it is badly wrong.</p>
   return $1 + \Ret{R_{t+1}}$ is what your money is multiplied by.
 - Returns compound: over many periods you multiply gross returns. The log return
   $\Ret{r_{t+1}} = \log(1 + \Ret{R_{t+1}})$ turns that product into a sum, so log returns add over time.
-- Simple returns add across assets, with the portfolio weights. Log returns do not.
+- Simple returns add across assets, with the portfolio weights: $\Ret{R_{p,t+1}} = \vv{w}'\Ret{\vv{R}_{t+1}}$. Log
+  returns do not.
 - The excess return $\Ret{R^e_{t+1}} = \Ret{R_{t+1}} - \Rf{R^f_t}$ is the reward for risk. For the US market
   since 1926, it has averaged about 0.70% a month.
 - The average log return is lower than the average simple return by about $\tfrac12\sigma^2$. That is why
