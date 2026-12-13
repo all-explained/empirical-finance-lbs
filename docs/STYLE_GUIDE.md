@@ -120,15 +120,16 @@ Rules for the typography:
 
 | Symbol | Macro | Meaning |
 |---|---|---|
-| $R_{t+1}$, $R_{i,t+1}$ | `\Ret` | Simple (net) return from $t$ to $t+1$, of the market or of asset $i$: $R_{t+1} = (P_{t+1} + D_{t+1})/P_t - 1$ |
-| $1 + R_{t+1}$ | `\Ret` | Gross return. It has no letter of its own: write $1 + R$, so a "10% return" is always $R = 0.10$ |
-| $r_{t+1}$ | `\Ret` | Log return, $r_{t+1} = \log(1 + R_{t+1})$. $\log$ is always the natural log |
-| $R^e_{t+1}$, $r^e_{t+1}$ | `\Ret` | Excess return over the risk-free rate, $R^e_{t+1} = R_{t+1} - R^f_t$, and its log version $r_{t+1} - r^f_t$ |
-| $R^f_t$, $r^f_t$ | `\Rf` | Risk-free rate from $t$ to $t+1$. It is known at $t$, so it carries the date $t$. $r^f_t = \log(1 + R^f_t)$ |
-| $R_{t \to t+k}$ | `\Ret` | Return over the $k$ periods after $t$. $k$ is a horizon in periods |
+| $\Ret{R_{t+1}}$, $\Ret{R_{i,t+1}}$ | `\Ret` | Simple (net) return from $t$ to $t+1$, of the market or of asset $i$: $\Ret{R_{t+1}} = (P_{t+1} + D_{t+1})/P_t - 1$ |
+| $1 + \Ret{R_{t+1}}$ | `\Ret` | Gross return. It has no letter of its own: write $1 + \Ret{R}$, so a "10% return" is always $\Ret{R} = 0.10$ |
+| $\Ret{r_{t+1}}$ | `\Ret` | Log return, $\Ret{r_{t+1}} = \log(1 + \Ret{R_{t+1}})$, so $1 + \Ret{R_{t+1}} = e^{\Ret{r_{t+1}}}$. $\log$ is always the natural log, with base $e = 2.71828\ldots$ |
+| $\Ret{R^e_{t+1}}$, $\Ret{r^e_{t+1}}$ | `\Ret` | Excess return over the risk-free rate, $\Ret{R^e_{t+1}} = \Ret{R_{t+1}} - \Rf{R^f_t}$, and its log version $\Ret{r_{t+1}} - \Rf{r^f_t}$ |
+| $\Rf{R^f_t}$, $\Rf{r^f_t}$ | `\Rf` | Risk-free rate from $t$ to $t+1$. It is known at $t$, so it carries the date $t$. $\Rf{r^f_t} = \log(1 + \Rf{R^f_t})$ |
+| $\Ret{R_{t \to t+k}}$, $\Ret{r_{t \to t+k}}$ | `\Ret` | Simple and log return over the $k$ periods after $t$: $1 + \Ret{R_{t \to t+k}} = \prod_{j=1}^k (1 + \Ret{R_{t+j}})$ and $\Ret{r_{t \to t+k}} = \sum_{j=1}^k \Ret{r_{t+j}}$. $k$ is a horizon in periods and $j$ the period inside it |
 | $P_t$, $D_t$; $p_t$, $d_t$ | — | Price and dividend; their logs $p_t = \log P_t$, $d_t = \log D_t$ |
 | $\mu$, $\sigma$; $\vv\mu$, $\mm\Sigma$ | — | Mean and standard deviation of one return; the $N$-vector of mean returns and their $N \times N$ covariance matrix. Other covariances carry a subscript: $\mm\Sigma_\varepsilon$, $\mm\Sigma_f$ |
-| $\vv{w}$ | — | Portfolio weights, an $N$-vector |
+| $w_i$; $\vv{w}$ | — | Share of the portfolio in asset $i$; the $N$-vector of these weights, with $\vv{w}'\vv{1}_N = 1$ |
+| $\Ret{\vv{R}_{t+1}}$; $\Ret{R_{p,t+1}}$ | `\Ret` | The $N$-vector of the assets' simple returns; the portfolio's simple return $\Ret{R_{p,t+1}} = \vv{w}'\Ret{\vv{R}_{t+1}} = \sum_i w_i\Ret{R_{i,t+1}}$ (Chapter 1), exact for one period |
 | $SR$ | — | Sharpe ratio $\mathbb{E}[R^e]/\sigma(R^e)$ |
 
 ### Regression (Chapters 3–4)
