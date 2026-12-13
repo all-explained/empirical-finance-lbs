@@ -39,6 +39,42 @@ export function halfLife(phi: number): number {
   return phi === 0 ? 0 : Math.log(0.5) / Math.log(phi);
 }
 
+/** Long-run mean of a stationary AR(1) x_{t+1} = intercept + phi x_t + e: intercept / (1 − phi), equation (5.2). */
+export function ar1Mean(intercept: number, phi: number): number {
+  requireStationary(phi, 'ar1Mean');
+  requireFinite([intercept], 'ar1Mean');
+  return intercept / (1 - phi);
+}
+
+/** Variance of the k-step forecast error sum_{j<k} phi^j e_{t+k−j}: sigma² (1 − phi^(2k)) / (1 − phi²).
+ * It is also the running total sigma² (1 + phi² + … + phi^(2(k−1))), which tends to ar1Variance as k grows.
+ */
+export function ar1ForecastErrorVariance(phi: number, sigma: number, k: number): number {
+  requireStationary(phi, 'ar1ForecastErrorVariance');
+  requireFinite([sigma], 'ar1ForecastErrorVariance');
+  if (!Number.isSafeInteger(k) || k < 0) throw new RangeError('ar1ForecastErrorVariance: k must be a non-negative integer');
+  return (sigma * sigma * (1 - phi ** (2 * k))) / (1 - phi * phi);
+}
+
+/** Half-life near phi = 1, from log(phi) ≈ −(1 − phi): log 2 / (1 − phi), equation (5.10).
+ * The tangent-line shortcut overstates the exact half-life by a share of about (1 − phi)/2: 1% at phi = 0.98.
+ */
+export function halfLifeApprox(phi: number): number {
+  requireFinite([phi], 'halfLifeApprox');
+  if (phi < 0 || phi >= 1) throw new RangeError('halfLifeApprox: requires 0 <= phi < 1');
+  return Math.log(2) / (1 - phi);
+}
+
+/** Large-sample classical standard error of the OLS phi-hat from T observations (T − 1 pairs):
+ * sqrt((1 − phi²) / (T − 1)), equation (5.13). It puts the model's variance sigma²/(1 − phi²) in place of the sample
+ * variance of x, so on a real sample it differs from the regression's own standard error.
+ */
+export function ar1PhiStandardError(phi: number, T: number): number {
+  requireStationary(phi, 'ar1PhiStandardError');
+  if (!Number.isFinite(T) || T <= 1) throw new RangeError('ar1PhiStandardError: T must exceed 1');
+  return Math.sqrt((1 - phi * phi) / (T - 1));
+}
+
 /** E_t[x_{t+k}] = mean + phi^k (x_t − mean). */
 export function ar1Forecast(xt: number, mean: number, phi: number, k: number): number {
   requireFinite([xt, mean], 'ar1Forecast');
