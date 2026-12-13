@@ -5,23 +5,32 @@ chapter: 4
 difficulty: 2
 prerequisites: [3]
 summary: "Overlapping returns share months, so their errors move together; Newey–West standard errors correct for it."
+standard: true
 ---
 
 import OverlapDemo from '../../components/plots/OverlapDemo';
 import HACLagExplorer from '../../components/plots/HACLagExplorer';
+import CovarianceGrid from '../../components/plots/CovarianceGrid';
+import LagDiagonals from '../../components/plots/LagDiagonals';
+import SlidingBlocks from '../../components/plots/SlidingBlocks';
+import { MatrixShapes } from '../../components/plots/MatrixShapes';
 import Callout from '../../components/ui/Callout.astro';
-import { Quiz } from '../../components/ui/Quiz';
+import Derivation from '../../components/ui/Derivation.astro';
+import Step from '../../components/ui/Step.astro';
+import SymbolTable from '../../components/ui/SymbolTable.astro';
+import WorkedExample from '../../components/ui/WorkedExample.astro';
 
 <Callout type="note" title="What you need from Chapter 3">
-[Chapter 3](../03-regression-and-standard-errors/) builds these ideas in full. Here is a short reminder of
-what this chapter uses.
+[Chapter 3](/empirical-finance-lbs/chapters/03-regression-and-standard-errors/) builds these ideas in full. Here is
+a short reminder of what this chapter uses.
 
-- **OLS** (ordinary least squares) fits $y_t = x_t'\beta + \Err{\varepsilon_t}$ by choosing $\hat\beta$ to make
-  the sum of squared errors as small as possible. The answer is $\hat\beta = (X'X)^{-1}X'y$, where row $t$ of
-  the matrix $X$ is $x_t'$.
-- The **standard error** of $\hat\beta$ is how far the estimate would move, typically, if you drew a new sample.
-  The **$t$-statistic** is $\hat\beta$ divided by its standard error.
-- The **classical** standard error assumes that the errors are independent and all have the same variance.
+- **OLS** (ordinary least squares) fits $y_t = \vv{x}_t'\vv\beta + \Err{\varepsilon_t}$ by choosing $\Model{\hat{\vv\beta}}$
+  to make the sum of squared residuals as small as possible. The answer is
+  $\Model{\hat{\vv\beta}} = (\mm{X}'\mm{X})^{-1}\mm{X}'\vv{y}$, where row $t$ of the matrix $\mm{X}$ is $\vv{x}_t'$.
+  Bold letters are vectors and matrices; plain italic letters are numbers.
+- The **standard error** of an estimate is how far it would move, typically, if you drew a new sample. The
+  **$t$-statistic** is the estimate divided by its standard error.
+- The **classical** standard error assumes that the errors are uncorrelated and all have the same variance.
   **White** standard errors drop the second assumption. Both keep the first.
 </Callout>
 
@@ -71,152 +80,331 @@ far too confident.
 <Callout type="key">Overlapping returns share months, so their errors move together. The classical standard
 error counts the same news many times, and so it is too small, and the $t$-statistic too large.</Callout>
 
-## <span class="section-tag">Formalisation</span> The variance of $\hat\beta$ with autocorrelated errors
+## <span class="section-tag">Formalisation</span> The variance of an estimate with autocorrelated errors
+
+Each result below comes with a picture of what it does. The algebra behind it sits in a **Derivation** toggle just
+after it: open it to follow every step, or skip it on a first reading.
+
+<SymbolTable>
+
+| Symbol | Meaning | Size or units | Colour |
+|---|---|---|---|
+| $y_t$, $\vv{x}_t$ | Left-hand variable of row $t$; its regressors, with 1 first for the intercept | number; $K \times 1$ | none |
+| $\vv\beta$, $\Model{\hat{\vv\beta}}$ | True coefficients; their OLS estimate | $K \times 1$ | <span class="c-model">model</span> for the estimate |
+| $\Err{\varepsilon_t}$, $\Err{\hat\varepsilon_t}$ | True error of row $t$; its residual $y_t - \vv{x}_t'\hat{\vv\beta}$ | units of $y$ | <span class="c-error">error</span> |
+| $T$, $K$ | Number of rows, number of coefficients | count | none |
+| $\vv{y}$, $\mm{X}$, $\Err{\vv\varepsilon}$ | The $y_t$, the rows $\vv{x}_t'$ and the errors, stacked | $T \times 1$, $T \times K$, $T \times 1$ | <span class="c-error">error</span> for $\vv\varepsilon$ |
+| $\vv{g}_t$, $\hat{\vv{g}}_t$ | Row $t$'s term in the estimate, $\vv{x}_t\varepsilon_t$; the same with the residual, $\vv{x}_t\hat\varepsilon_t$ | $K \times 1$ | none |
+| $j$ | Lag: the distance between two rows | count | none |
+| $\mm\Gamma_j$ | Average covariance of rows $j$ apart, $\tfrac1T\sum_{t > j}\mathbb{E}[\vv{g}_t\vv{g}_{t-j}']$ | $K \times K$ | none |
+| $\mm{S}$ | Long-run variance: $\mm\Gamma_0$ plus $\mm\Gamma_j + \mm\Gamma_j'$ at every lag | $K \times K$ | none |
+| $\Ret{r_t}$; $\mu$, $\sigma^2$ | Monthly log return; its true mean and variance | decimal a month | <span class="c-return">return</span>; none |
+| $k$, $\Ret{r_{t \to t+k}}$ | Horizon in months; log return over months $t+1$ to $t+k$ | count; decimal | none; <span class="c-return">return</span> |
+| $\hat{\mm\Gamma}_j$, $\Model{\hat{\mm S}}$ | Estimates of $\mm\Gamma_j$ and $\mm{S}$ from the residuals | $K \times K$ | <span class="c-model">model</span> for $\hat{\mm S}$ |
+| $L$, $w_j$ | Lag length; Bartlett weight $1 - j/(L+1)$ | count; number | none |
+| $\vv{G}_t$ | Sum of $L + 1$ neighbours, $\hat{\vv{g}}_t + \hat{\vv{g}}_{t-1} + \dots + \hat{\vv{g}}_{t-L}$ | $K \times 1$ | none |
+| $S_L$ | Newey–West's sum with the true covariances in place of the estimates | units of $\sigma^2$ | none |
+
+</SymbolTable>
+
+$K$ counts coefficients and $k$ is a horizon. When $K = 1$, every vector and matrix above is a number, and we write
+it plain: $g_t$, $\Gamma_j$, $S$.
 
 ### Where the classical formula goes wrong
 
-Start from the regression $y_t = x_t'\beta + \Err{\varepsilon_t}$, for $t = 1, \dots, T$. Here $x_t$ is the
-vector of regressors, including the constant 1. Stack the rows into $y$ and $X$, and substitute $y =
-X\beta + \Err{\varepsilon}$ into the OLS formula:
+Start from the regression of Chapter 3, $y_t = \vv{x}_t'\vv\beta + \Err{\varepsilon_t}$ for $t = 1, \dots, T$, and
+stack its rows:
 
 $$
-\begin{aligned}
-\hat\beta &= (X'X)^{-1}X'(X\beta + \Err{\varepsilon}) \\
-&= \beta + (X'X)^{-1}X'\Err{\varepsilon} \\
-&= \beta + (X'X)^{-1}\sum_{t=1}^{T} x_t \Err{\varepsilon_t}.
-\end{aligned}
+\dims{\vv{y}}{T \times 1} = \dims{\mm{X}}{T \times K}\,\dims{\vv\beta}{K \times 1} + \dims{\Err{\vv\varepsilon}}{T \times 1}.
 $$
 
-The last step writes $X'\Err{\varepsilon}$ row by row. Now treat $X$ as fixed. This is a simplification that
-keeps the algebra short. Large-sample theory gives the same formula without it. Then the only random part of
-$\hat\beta$ is the sum. Write each term of the sum as $z_t = x_t \Err{\varepsilon_t}$. Then
+Put this into the OLS formula. The estimate is the truth plus a sum with one term per row:
 
 $$
-\operatorname{Var}(\hat\beta) = (X'X)^{-1}\operatorname{Var}\big(\textstyle\sum_t z_t\big)(X'X)^{-1}.
+\Model{\hat{\vv\beta}} = \vv\beta + (\mm{X}'\mm{X})^{-1}\sum_{t=1}^{T} \vv{g}_t, \qquad \dims{\vv{g}_t}{K \times 1} = \vv{x}_t\,\Err{\varepsilon_t}. \eqtag{4.1}
 $$
 
-The errors have mean zero, so each $z_t$ has mean zero. The variance of a sum is the sum of all the covariances
-of its terms, one for each pair $(t, s)$:
+[Chapter 24](/empirical-finance-lbs/chapters/24-generalized-method-of-moments/) will call $\vv{g}_t$ a moment: its
+mean is zero. The picture shows why the shapes fit: $\mm{X}'$ turns the tall column of errors into a short column, the
+sum of the $\vv{g}_t$.
+
+<MatrixShapes
+  title="The shapes in (4.1)"
+  ariaLabel="Boxes drawn to scale: the K by 1 estimation error equals the K by K inverse of X'X, times the K by T matrix X', times the T by 1 column of errors, which is the same as the K by K inverse times the K by 1 sum of the g's."
+  caption="Each box is drawn to scale, rows down and columns across. $\mm{X}'\Err{\vv\varepsilon}$ adds up one column $\vv{x}_t\varepsilon_t$ for each of the $T$ rows."
+  terms={[
+    { tex: "\\Model{\\hat{\\vv\\beta}} - \\vv\\beta", rows: 2, cols: 1, dims: "K \\times 1", color: "var(--c-model)" },
+    { op: "=" },
+    { tex: "(\\mm{X}'\\mm{X})^{-1}", rows: 2, cols: 2, dims: "K \\times K" },
+    { tex: "\\mm{X}'", rows: 2, cols: 8, dims: "K \\times T" },
+    { tex: "\\Err{\\vv\\varepsilon}", rows: 8, cols: 1, dims: "T \\times 1", color: "var(--c-error)" },
+    { op: "=" },
+    { tex: "(\\mm{X}'\\mm{X})^{-1}", rows: 2, cols: 2, dims: "K \\times K" },
+    { tex: "\\textstyle\\sum_t \\vv{g}_t", rows: 2, cols: 1, dims: "K \\times 1" },
+  ]}
+/>
+
+<Derivation title="Where the sum in (4.1) comes from">
+<Step tex="\vv{y} = \mm{X}\vv\beta + \Err{\vv\varepsilon}" why="the $T$ rows $y_t = \vv{x}_t'\vv\beta + \varepsilon_t$ stacked: row $t$ of $\mm{X}$ is $\vv{x}_t'$" />
+<Step tex="\Model{\hat{\vv\beta}} = (\mm{X}'\mm{X})^{-1}\mm{X}'\vv{y}" why="the OLS estimate, Chapter 3's equation 3.6" />
+<Step tex="= (\mm{X}'\mm{X})^{-1}\mm{X}'(\mm{X}\vv\beta + \Err{\vv\varepsilon})" why="put step 1 into step 2" />
+<Step tex="= (\mm{X}'\mm{X})^{-1}\mm{X}'\mm{X}\,\vv\beta + (\mm{X}'\mm{X})^{-1}\mm{X}'\Err{\vv\varepsilon}" why="multiply out: a matrix product distributes over a sum" />
+<Step tex="= \vv\beta + (\mm{X}'\mm{X})^{-1}\mm{X}'\Err{\vv\varepsilon}" why="a matrix times its inverse is the identity, $(\mm{X}'\mm{X})^{-1}\mm{X}'\mm{X} = \mm{I}_K$, and $\mm{I}_K\vv\beta = \vv\beta$" />
+<Step tex="\mm{X}'\Err{\vv\varepsilon} = \sum_{t=1}^{T} \vv{x}_t\,\Err{\varepsilon_t}" why="entry $k$ of $\mm{X}'\vv\varepsilon$ is $\sum_t X_{tk}\varepsilon_t$, and $X_{tk}$ is entry $k$ of $\vv{x}_t$: so $\mm{X}'\vv\varepsilon$ adds up the columns $\vv{x}_t\varepsilon_t$" />
+<Step tex="\Model{\hat{\vv\beta}} = \vv\beta + (\mm{X}'\mm{X})^{-1}\sum_t \vv{g}_t" why="put step 6 into step 5 and name each row's term $\vv{g}_t = \vv{x}_t\varepsilon_t$. This is (4.1)" />
+</Derivation>
+
+Now treat $\mm{X}$ as fixed. This simplification keeps the algebra short; large-sample theory gives the same formulas
+without it. Then the only random part of [(4.1)](#eq4.1) is the sum, and its variance is a sum over every pair of rows:
 
 $$
-\operatorname{Var}\Big(\sum_t z_t\Big) = \sum_{t=1}^{T}\sum_{s=1}^{T} \mathbb{E}[z_t z_s'].
+\operatorname{Var}\Big(\sum_t \vv{g}_t\Big) = \sum_{t=1}^{T}\sum_{s=1}^{T} \mathbb{E}[\vv{g}_t\vv{g}_s']. \eqtag{4.2}
 $$
 
-Group the pairs by their distance in time, $j = t - s$. Define the average covariance at distance $j$ as
-$\Gamma_j = \tfrac1T \sum_t \mathbb{E}[z_t z_{t-j}']$. The pairs at distance $-j$ are the same pairs in the
-other order, so $\Gamma_{-j} = \Gamma_j'$. Then
+There are $T^2$ terms, one for each cell of the grid below. Chapter 3 assumes that the errors of different rows are
+uncorrelated, which keeps only the main diagonal, $s = t$. Here we keep every cell, and group the cells by their
+distance $j = t - s$. Call $\mm\Gamma_j = \tfrac1T\sum_{t=j+1}^{T}\mathbb{E}[\vv{g}_t\vv{g}_{t-j}']$ the average
+covariance of rows $j$ apart. Then
 
 $$
-\begin{aligned}
-\operatorname{Var}\Big(\sum_t z_t\Big) &= T \sum_{j=-(T-1)}^{T-1} \Gamma_j = T\,S, \\
-S &= \Gamma_0 + \sum_{j \ge 1} \big(\Gamma_j + \Gamma_j'\big).
-\end{aligned}
+\operatorname{Var}\Big(\sum_t \vv{g}_t\Big) = T\,\mm{S}, \qquad \dims{\mm{S}}{K \times K} = \mm\Gamma_0 + \sum_{j=1}^{T-1}\big(\mm\Gamma_j + \mm\Gamma_j'\big). \eqtag{4.3}
 $$
 
-Put the pieces together. This is the formula that holds whatever the errors do:
+<LagDiagonals />
+
+<Derivation title="Where the double sum (4.2) and its grouping (4.3) come from">
+<Step tex="\mathbb{E}[\vv{g}_t] = \vv{x}_t\,\mathbb{E}[\Err{\varepsilon_t}] = \vv{0}" why="$\vv{x}_t$ is fixed, so it comes out of the mean, and each error has mean zero" />
+<Step tex="\operatorname{Var}\Big(\sum_t \vv{g}_t\Big) = \mathbb{E}\Big[\Big(\sum_t \vv{g}_t\Big)\Big(\sum_s \vv{g}_s\Big)'\Big]" why="the variance of a vector with mean zero is the mean of the vector times its transpose (Chapter 3)" />
+<Step tex="\Big(\sum_t \vv{g}_t\Big)\Big(\sum_s \vv{g}_s\Big)' = \sum_t\sum_s \vv{g}_t\vv{g}_s'" why="multiply out the two sums: every pair of rows $(t, s)$ gives one product" />
+<Step tex="\operatorname{Var}\Big(\sum_t \vv{g}_t\Big) = \sum_t\sum_s \mathbb{E}[\vv{g}_t\vv{g}_s']" why="the mean of a sum is the sum of the means. This is (4.2)" />
+<Step tex="\sum_{t=j+1}^{T} \mathbb{E}[\vv{g}_t\vv{g}_{t-j}'] = T\,\mm\Gamma_j" why="the cells with $t - s = j \ge 0$: $s = t - j$, and $t$ runs from $j + 1$ to $T$. Multiply the definition of $\mm\Gamma_j$ by $T$" />
+<Step tex="\sum_{s=j+1}^{T} \mathbb{E}[\vv{g}_{s-j}\vv{g}_s'] = \Big(\sum_{s=j+1}^{T}\mathbb{E}[\vv{g}_s\vv{g}_{s-j}']\Big)' = T\,\mm\Gamma_j'" why="the cells with $s - t = j > 0$; the transpose of a product reverses its order, $(\vv{a}\vv{b}')' = \vv{b}\vv{a}'$" />
+<Step tex="\operatorname{Var}\Big(\sum_t \vv{g}_t\Big) = T\,\mm\Gamma_0 + \sum_{j=1}^{T-1}\big(T\,\mm\Gamma_j + T\,\mm\Gamma_j'\big)" why="each cell lies on exactly one diagonal: $j = 0$, $j = 1$ to $T - 1$ below it, or $j = 1$ to $T - 1$ above it" />
+<Step tex="= T\,\mm{S}" why="take $T$ out of every term and call what is left $\mm{S}$. This is (4.3)" />
+</Derivation>
+
+If the covariance of two rows depends only on their distance, so that $\mathbb{E}[\vv{g}_t\vv{g}_{t-j}']$ is the same
+matrix for every $t$, then $\mm\Gamma_j$ is $1 - j/T$ times that matrix: nearly the same when $j$ is small next to
+$T$. Put the pieces together. This is the formula that holds whatever the errors do:
 
 $$
-\operatorname{Var}(\hat\beta) = (X'X)^{-1}\,T S\,(X'X)^{-1}.
+\operatorname{Var}(\Model{\hat{\vv\beta}}) = (\mm{X}'\mm{X})^{-1}\,T\mm{S}\,(\mm{X}'\mm{X})^{-1}. \eqtag{4.4}
 $$
 
-The classical and White formulas both assume $\Gamma_j = 0$ for every $j \ne 0$. They keep $\Gamma_0$ only.
-When neighbouring errors are positively correlated, the dropped terms are positive, and the variance is
+<MatrixShapes
+  title="The sandwich (4.4)"
+  ariaLabel="Three K by K squares side by side: the inverse of X'X, then T times S in the error colour, then the inverse of X'X again. Their product is the K by K variance matrix of the estimates."
+  caption="The same sandwich as Chapter 3's equation 3.9. Only the middle changes: $T\mm{S}$ holds every lag, where Chapter 3 kept the main diagonal, $T\mm\Gamma_0$."
+  terms={[
+    { tex: "\\operatorname{Var}(\\Model{\\hat{\\vv\\beta}})", rows: 2, cols: 2, dims: "K \\times K", color: "var(--c-model)" },
+    { op: "=" },
+    { tex: "(\\mm{X}'\\mm{X})^{-1}", rows: 2, cols: 2, dims: "K \\times K" },
+    { tex: "T\\mm{S}", rows: 2, cols: 2, dims: "K \\times K", color: "var(--c-error)" },
+    { tex: "(\\mm{X}'\\mm{X})^{-1}", rows: 2, cols: 2, dims: "K \\times K" },
+  ]}
+/>
+
+<Derivation title="Where the sandwich (4.4) comes from">
+<Step tex="\Model{\hat{\vv\beta}} - \vv\beta = (\mm{X}'\mm{X})^{-1}\sum_t \vv{g}_t" why="move $\vv\beta$ to the left in (4.1)" />
+<Step tex="\mathbb{E}[\Model{\hat{\vv\beta}}] = \vv\beta + (\mm{X}'\mm{X})^{-1}\sum_t \mathbb{E}[\vv{g}_t] = \vv\beta" why="take means: $(\mm{X}'\mm{X})^{-1}$ is fixed and each $\mathbb{E}[\vv{g}_t] = \vv{0}$ (step 1 of the last derivation)" />
+<Step tex="\operatorname{Var}(\Model{\hat{\vv\beta}}) = \mathbb{E}\big[(\Model{\hat{\vv\beta}} - \vv\beta)(\Model{\hat{\vv\beta}} - \vv\beta)'\big]" why="the variance of a vector around its mean, which is $\vv\beta$ by step 2" />
+<Step tex="= \mathbb{E}\Big[(\mm{X}'\mm{X})^{-1}\Big(\sum_t \vv{g}_t\Big)\Big(\sum_t \vv{g}_t\Big)'(\mm{X}'\mm{X})^{-1}\Big]" why="step 1, with $(\mm{A}\vv{v})' = \vv{v}'\mm{A}'$; $\mm{X}'\mm{X}$ is symmetric, so its inverse is too" />
+<Step tex="= (\mm{X}'\mm{X})^{-1}\,\mathbb{E}\Big[\Big(\sum_t \vv{g}_t\Big)\Big(\sum_t \vv{g}_t\Big)'\Big](\mm{X}'\mm{X})^{-1}" why="fixed matrices come out of the mean" />
+<Step tex="= (\mm{X}'\mm{X})^{-1}\,T\mm{S}\,(\mm{X}'\mm{X})^{-1}" why="the middle is $\operatorname{Var}(\sum_t \vv{g}_t) = T\mm{S}$, by step 2 of the last derivation and (4.3). This is (4.4)" />
+<Step tex="T\,\mm\Gamma_0 = \sum_t \mathbb{E}[\Err{\varepsilon_t^2}]\,\vv{x}_t\vv{x}_t'" why="with $\mm\Gamma_j = \mm{0}$ for $j \ne 0$ only $T\mm\Gamma_0 = \sum_t \mathbb{E}[\vv{g}_t\vv{g}_t']$ is left: Chapter 3's sandwich 3.9, with $\sigma_t^2 = \mathbb{E}[\varepsilon_t^2]$" />
+</Derivation>
+
+The classical and White formulas both assume $\mm\Gamma_j = \mm{0}$ for every $j \ne 0$. They keep $\mm\Gamma_0$
+only. When neighbouring errors are positively correlated, the dropped terms are positive, and the variance is
 understated.
 
 ### Overlapping returns give an MA($k-1$) error
 
 Now make the problem concrete. Let monthly log returns $\Ret{r_t}$ be independent, with mean $\mu$ and variance
-$\sigma^2$. Regress the $k$-month return on a constant, so $x_t = 1$ and $\hat\beta$ is the sample mean of
-$\Ret{r_{t \to t+k}}$. The error is the sum of $k$ monthly surprises:
-
-$$
-\Err{\varepsilon_t} = \Ret{r_{t \to t+k}} - k\mu = \sum_{i=1}^{k} (\Ret{r_{t+i}} - \mu).
-$$
-
-Two errors $j$ months apart, with $0 \le j < k$, share $k - j$ months. Months that are not shared are
-independent, so only the shared ones add to the covariance. Each adds $\sigma^2$:
+$\sigma^2$. Regress the $k$-month return $\Ret{r_{t \to t+k}} = \Ret{r_{t+1}} + \dots + \Ret{r_{t+k}}$ on a constant.
+Then $\vv{x}_t = 1$, $K = 1$, the true coefficient is $\beta = k\mu$, and $\Model{\hat\beta}$ is the sample mean of
+the $k$-month returns. The error $\Err{\varepsilon_t} = \Ret{r_{t \to t+k}} - k\mu$ is the sum of the $k$ monthly
+surprises. Two errors $j$ months apart share $k - j$ months, and only the shared months add to their covariance:
 
 $$
 \begin{aligned}
 \operatorname{Cov}(\Err{\varepsilon_t}, \Err{\varepsilon_{t-j}}) &= (k - j)\,\sigma^2, \\
-\operatorname{corr}(\Err{\varepsilon_t}, \Err{\varepsilon_{t-j}}) &= 1 - \frac{j}{k}.
-\end{aligned}
+\operatorname{corr}(\Err{\varepsilon_t}, \Err{\varepsilon_{t-j}}) &= 1 - \frac{j}{k} \qquad \text{for } 0 \le j < k,
+\end{aligned} \eqtag{4.5}
 $$
 
-For $j \ge k$ the windows share nothing, and the covariance is zero. A series built from $k$ consecutive
-independent shocks, whose autocorrelation stops after lag $k - 1$, is called a **moving average of order
-$k - 1$**, or MA($k-1$). With $k = 12$ the correlation falls in a straight line, from $11/12$ at lag 1 to $1/12$ at
-lag 11, and then is zero.
+and both are zero for $j \ge k$, when the windows share nothing. The readout of the overlap widget in the Intuition
+prints this correlation for each gap; the grid widget below shades each pair of rows by it.
 
-How wrong is the classical standard error here? With $x_t = 1$, we have $X'X = T$, so
-$\operatorname{Var}(\hat\beta) = T S / T^2 = S/T$. Add up the covariances:
+<Derivation title="Where the covariance (4.5) comes from">
+<Step tex="u_m = \Ret{r_m} - \mu: \quad \mathbb{E}[u_m] = 0, \quad \mathbb{E}[u_m^2] = \sigma^2, \quad \mathbb{E}[u_m u_n] = 0 \text{ for } m \ne n" why="name the surprise of month $m$; months are independent, so different months are uncorrelated" />
+<Step tex="\Err{\varepsilon_t} = \sum_{i=1}^{k} u_{t+i}, \qquad \Err{\varepsilon_{t-j}} = \sum_{i'=1}^{k} u_{t-j+i'}" why="log returns add up over months (Chapter 1), so $r_{t \to t+k} - k\mu$ is the sum of $r_{t+i} - \mu$ over the window" />
+<Step tex="\operatorname{Cov}(\Err{\varepsilon_t}, \Err{\varepsilon_{t-j}}) = \sum_{i=1}^{k}\sum_{i'=1}^{k} \mathbb{E}[u_{t+i}\,u_{t-j+i'}]" why="both errors have mean zero, so the covariance is the mean of the product; multiply out the two sums" />
+<Step tex="\mathbb{E}[u_{t+i}\,u_{t-j+i'}] = \sigma^2 \text{ if } i' = i + j, \quad 0 \text{ otherwise}" why="by step 1, only the same month twice survives: $t + i = t - j + i'$" />
+<Step tex="i' = i + j \le k \iff i \le k - j" why="$i'$ must be one of $1, \dots, k$, so the matching pairs are $i = 1, \dots, k - j$: one for each shared month" />
+<Step tex="\operatorname{Cov}(\Err{\varepsilon_t}, \Err{\varepsilon_{t-j}}) = (k - j)\,\sigma^2" why="$k - j$ terms of $\sigma^2$ each when $0 \le j < k$; no term survives when $j \ge k$" />
+<Step tex="\operatorname{Var}(\Err{\varepsilon_t}) = k\,\sigma^2" why="step 6 with $j = 0$: a window shares all $k$ months with itself" />
+<Step tex="\operatorname{corr}(\Err{\varepsilon_t}, \Err{\varepsilon_{t-j}}) = \frac{(k - j)\,\sigma^2}{\sqrt{k\sigma^2}\,\sqrt{k\sigma^2}} = 1 - \frac{j}{k}" why="a correlation is the covariance over the product of the two standard deviations. This is (4.5)" />
+</Derivation>
+
+A series built from $k$ consecutive independent shocks, whose autocorrelation stops after lag $k - 1$, is called a
+**moving average of order $k - 1$**, or MA($k-1$). With $k = 12$ the correlation falls in a straight line, from
+$11/12$ at lag 1 to $1/12$ at lag 11, and then is zero.
+
+How wrong is the classical standard error here? With $\vv{x}_t = 1$, [(4.4)](#eq4.4) becomes $S/T$, and adding up the
+covariances of [(4.5)](#eq4.5) gives
 
 $$
-\begin{aligned}
-S &= k\sigma^2 + 2\sum_{j=1}^{k-1} (k - j)\sigma^2 \\
-&= k\sigma^2 + 2\sigma^2\,\frac{k(k-1)}{2} = k^2\sigma^2.
-\end{aligned}
+\operatorname{Var}(\Model{\hat\beta}) \approx \frac{k^2\sigma^2}{T} = \frac{k\sigma^2}{T/k}. \eqtag{4.6}
 $$
 
-The middle step uses the sum $1 + 2 + \dots + (k-1)$, which equals $k(k-1)/2$. The classical formula keeps only $\Gamma_0 =
-k\sigma^2$. So it understates the variance by a factor of $k$, and the standard error by a factor of
-$\sqrt{k}$. For $k = 12$, that is $\sqrt{12} = 3.46$. There is a second way to read $S/T = k\sigma^2/(T/k)$. It
-is the variance of one 12-month return, divided by $T/k$. That is what $T/k$ *independent* 12-month returns
-would give you. The overlap does not add information. It only makes the rows look more numerous.
+The classical formula keeps only $\Gamma_0 = k\sigma^2$, the variance of one error. So it understates the variance by
+a factor of $k$, and the standard error by a factor of $\sqrt{k}$. For $k = 12$, that is $\sqrt{12} = 3.46$. The widget
+draws why. Each row of the grid holds the covariances of one row with all the others: the band
+$1, 2, \dots, 12, \dots, 2, 1$ times $\sigma^2$, which adds up to $144\sigma^2 = k^2\sigma^2$. Choose "classical keeps":
+only the diagonal cell is left, $12\sigma^2$, a twelfth of the row.
+
+<CovarianceGrid client:visible />
+
+<p class="try-this"><strong>Try this:</strong> on "classical keeps", the formula counts 8.3% of the covariances, and
+its standard error is 28.9% of the true one, which is $1/\sqrt{12}$. Drag the window $k$ down to 1: the band shrinks
+to the diagonal, and the classical formula is right. Then choose "Newey–West keeps" and drag $L$.</p>
+
+<Derivation title="Where the variance of the mean (4.6) comes from">
+<Step tex="\mm{X}'\mm{X} = \sum_t 1 \cdot 1 = T, \qquad g_t = 1 \cdot \Err{\varepsilon_t} = \Err{\varepsilon_t}" why="with $\vv{x}_t = 1$, $\mm{X}$ is a column of ones and $K = 1$, so every matrix is a number" />
+<Step tex="\operatorname{Var}(\Model{\hat\beta}) = \frac{1}{T}\,T S\,\frac{1}{T} = \frac{S}{T}" why="(4.4)" />
+<Step tex="S = \Gamma_0 + 2\sum_{j=1}^{T-1}\Gamma_j" why="(4.3); a number equals its own transpose, $\Gamma_j' = \Gamma_j$" />
+<Step tex="\Gamma_j = \frac{1}{T}\sum_{t=j+1}^{T}(k - j)\,\sigma^2 = \Big(1 - \frac{j}{T}\Big)(k - j)\,\sigma^2 \text{ for } j < k, \quad 0 \text{ for } j \ge k" why="the definition of $\Gamma_j$ with (4.5): $T - j$ equal terms" />
+<Step tex="\Gamma_j \approx (k - j)\,\sigma^2" why="an approximation for $T$ much larger than $k$: with $T = 1{,}698$ and $j \le 11$, $1 - j/T$ is at least 0.993" />
+<Step tex="S \approx k\sigma^2 + 2\sigma^2\sum_{j=1}^{k-1}(k - j)" why="put steps 4 and 5 into step 3: only the lags below $k$ are left" />
+<Step tex="\sum_{j=1}^{k-1}(k - j) = 1 + 2 + \dots + (k - 1) = \frac{k(k-1)}{2}" why="as $j$ runs from 1 to $k - 1$, $k - j$ runs from $k - 1$ down to 1; the sum of the first $k - 1$ whole numbers, derived in the next toggle" />
+<Step tex="S \approx k\sigma^2 + k(k - 1)\,\sigma^2 = k^2\sigma^2" why="put step 7 into step 6" />
+<Step tex="\operatorname{Var}(\Model{\hat\beta}) \approx \frac{k^2\sigma^2}{T} = \frac{k\sigma^2}{T/k}" why="put step 8 into step 2, then divide the top and the bottom by $k$. This is (4.6)" />
+<Step tex="\operatorname{Var}_{\text{classical}}(\Model{\hat\beta}) \approx \frac{\Gamma_0}{T} = \frac{k\sigma^2}{T}" why="the classical formula keeps $\Gamma_0$ only; its $\hat\sigma^2$ estimates the variance of one error, $k\sigma^2$ by step 7 of the last derivation" />
+<Step tex="\frac{\operatorname{Var}(\Model{\hat\beta})}{\operatorname{Var}_{\text{classical}}(\Model{\hat\beta})} \approx k, \qquad \frac{\mathrm{se}}{\mathrm{se}_{\text{classical}}} \approx \sqrt{k}" why="divide step 9 by step 10, then take square roots" />
+</Derivation>
+
+<Derivation title="The sum $1 + 2 + \dots + (k - 1)$">
+<Step tex="2\big[1 + 2 + \dots + (k - 1)\big] = \big[1 + 2 + \dots + (k - 1)\big] + \big[(k - 1) + \dots + 2 + 1\big]" why="write the sum twice, the second time backwards" />
+<Step tex="= \big(1 + (k - 1)\big) + \big(2 + (k - 2)\big) + \dots + \big((k - 1) + 1\big)" why="add the two rows term by term" />
+<Step tex="= (k - 1)\,k" why="there are $k - 1$ pairs, and each adds up to $k$" />
+<Step tex="1 + 2 + \dots + (k - 1) = \frac{k(k - 1)}{2}" why="divide by 2" />
+</Derivation>
+
+There is a second way to read [(4.6)](#eq4.6). It is the variance of one $k$-month return, $k\sigma^2$, divided by $T/k$: what
+$T/k$ *independent* $k$-month returns would give you. The overlap does not add information. It only makes the rows
+look more numerous.
 
 ### The Newey–West estimator
 
-In real data we do not know $S$. We estimate each $\Gamma_j$ with the residuals,
+In real data we do not know $\mm{S}$. We estimate each $\mm\Gamma_j$ with the residuals,
 
 $$
-\hat\Gamma_j = \frac1T \sum_{t=j+1}^{T} \Err{\hat\varepsilon_t}\Err{\hat\varepsilon_{t-j}}\,x_t x_{t-j}',
+\hat{\mm\Gamma}_j = \frac1T \sum_{t=j+1}^{T} \hat{\vv{g}}_t\,\hat{\vv{g}}_{t-j}', \qquad \hat{\vv{g}}_t = \vv{x}_t\,\Err{\hat\varepsilon_t}, \eqtag{4.7}
 $$
 
 and then add them up to a **lag length** $L$, with weights that fall in a straight line:
 
 $$
 \begin{aligned}
-\hat S &= \hat\Gamma_0 + \sum_{j=1}^{L} w_j\,\big(\hat\Gamma_j + \hat\Gamma_j'\big), \\
+\Model{\hat{\mm S}} &= \hat{\mm\Gamma}_0 + \sum_{j=1}^{L} w_j\,\big(\hat{\mm\Gamma}_j + \hat{\mm\Gamma}_j'\big), \\
 w_j &= 1 - \frac{j}{L+1}, \\
-\widehat{\operatorname{Var}}(\hat\beta) &= (X'X)^{-1}\,T\hat S\,(X'X)^{-1}.
-\end{aligned}
+\widehat{\operatorname{Var}}(\Model{\hat{\vv\beta}}) &= (\mm{X}'\mm{X})^{-1}\,T\Model{\hat{\mm S}}\,(\mm{X}'\mm{X})^{-1}.
+\end{aligned} \eqtag{4.8}
 $$
 
 This is the **Newey–West** estimator, also called a HAC estimator (heteroskedasticity and autocorrelation
-consistent). The weights $w_j = 1 - j/(L+1)$ are the **Bartlett weights**. With $L = 0$, the estimator is
-White's.
+consistent). The weights $w_j$ are the **Bartlett weights**. With $L = 0$, the estimator is White's. In the grid
+widget above, choose "Newey–West keeps": the dark cells are what [(4.8)](#eq4.8) counts, each diagonal $j \le L$ at the
+strength $w_j$. In the Playground, the bars are the estimated covariances of [(4.7)](#eq4.7), scaled to correlations, and the
+dashed line is the weights of [(4.8)](#eq4.8).
 
-Why not use weight 1 up to lag $L$? Flat weights are the Hansen–Hodrick choice that Chapter 9 also reports. A
-sum of estimated covariances with flat weights can come out negative, and a negative variance has no standard
-error. The Bartlett weights rule this out.
+<Derivation title="Where the estimates (4.7) and (4.8) come from">
+<Step tex="\mm\Gamma_j = \frac1T\sum_{t=j+1}^{T}\mathbb{E}[\vv{g}_t\vv{g}_{t-j}']" why="the definition, from (4.3)" />
+<Step tex="\frac1T\sum_{t=j+1}^{T}\vv{g}_t\vv{g}_{t-j}'" why="we see one sample, not the means: the average of the products over $t$ stands in for the average of their means" />
+<Step tex="\hat{\vv{g}}_t = \vv{x}_t\,\Err{\hat\varepsilon_t}, \qquad \Err{\hat\varepsilon_t} = y_t - \vv{x}_t'\Model{\hat{\vv\beta}}" why="the errors are not observed, so use the residuals in their place" />
+<Step tex="\hat{\mm\Gamma}_j = \frac1T\sum_{t=j+1}^{T}\hat{\vv{g}}_t\,\hat{\vv{g}}_{t-j}'" why="steps 2 and 3. This is (4.7)" />
+<Step tex="\sum_t \hat{\vv{g}}_t = \mm{X}'\Err{\hat{\vv\varepsilon}} = \mm{X}'\vv{y} - \mm{X}'\mm{X}\,\Model{\hat{\vv\beta}} = \vv{0}" why="as in step 6 of the first derivation; OLS solves the normal equations $\mm{X}'\mm{X}\hat{\vv\beta} = \mm{X}'\vv{y}$ (Chapter 3)" />
+<Step tex="\hat{\mm\Gamma}_0 + \sum_{j=1}^{T-1}\big(\hat{\mm\Gamma}_j + \hat{\mm\Gamma}_j'\big) = \frac1T\Big(\sum_t \hat{\vv{g}}_t\Big)\Big(\sum_t \hat{\vv{g}}_t\Big)' = \mm{0}" why="the grouping of (4.2) into (4.3), run on the products $\hat{\vv{g}}_t\hat{\vv{g}}_s'$ instead of their means, then step 5: every lag at full weight gives exactly zero" />
+<Step tex="\Model{\hat{\mm S}} = \hat{\mm\Gamma}_0 + \sum_{j=1}^{L} w_j\big(\hat{\mm\Gamma}_j + \hat{\mm\Gamma}_j'\big)" why="so keep only the lags up to $L$, where the true $\mm\Gamma_j$ matter, and shrink them by the weights $w_j$; (4.9) shows why these weights" />
+<Step tex="\widehat{\operatorname{Var}}(\Model{\hat{\vv\beta}}) = (\mm{X}'\mm{X})^{-1}\,T\Model{\hat{\mm S}}\,(\mm{X}'\mm{X})^{-1}" why="put $\hat{\mm S}$ in place of $\mm{S}$ in (4.4). This is (4.8)" />
+</Derivation>
 
-<details>
-<summary>Why the Bartlett weights never give a negative variance</summary>
+Why not use weight 1 up to lag $L$? Flat weights are the Hansen–Hodrick choice that
+[Chapter 9](/empirical-finance-lbs/chapters/09-time-varying-expected-returns/) also reports. A sum of estimated
+covariances with flat weights can come out negative, and a negative variance has no standard error. The Bartlett
+weights rule this out, because they turn $\hat{\mm S}$ into an average of squares. Let $\vv{G}_t$ be the sum of
+$L + 1$ neighbours, with $\hat{\vv{g}}_t = \vv{0}$ outside the sample:
 
-1. Take one regressor, so each $z_t$ is a number. Treat the values before $t = 1$ and after $t = T$ as zero.
-2. Define the moving sum of $L + 1$ neighbours, $m_t = z_t + z_{t-1} + \dots + z_{t-L}$.
-3. Square it: $m_t^2 = \sum_{a=0}^{L}\sum_{b=0}^{L} z_{t-a}z_{t-b}$.
-4. Add over $t$. For each pair $(a, b)$, the sum $\sum_t z_{t-a}z_{t-b}$ is $\sum_t z_t z_{t-j}$ with $j = |a - b|$.
-5. Count the pairs with $|a - b| = j$. There are $L + 1$ pairs with $j = 0$, and $2(L + 1 - j)$ pairs for each
-   $j$ from 1 to $L$.
-6. So $\frac{1}{T(L+1)}\sum_t m_t^2 = \hat\Gamma_0 + \sum_{j=1}^{L} \frac{L+1-j}{L+1}\,2\hat\Gamma_j$, which is $\hat S$.
-7. The left side is a sum of squares, so $\hat S \ge 0$. With several regressors, apply the same steps to
-   $c'z_t$ for any vector $c$. Then $c'\hat S c \ge 0$ for every $c$.
+$$
+\Model{\hat{\mm S}} = \frac{1}{T(L+1)}\sum_{t=1}^{T+L} \vv{G}_t\vv{G}_t', \qquad \dims{\vv{G}_t}{K \times 1} = \hat{\vv{g}}_t + \hat{\vv{g}}_{t-1} + \dots + \hat{\vv{g}}_{t-L}. \eqtag{4.9}
+$$
 
-</details>
+Each $\vv{G}_t\vv{G}_t'$ fills a square block of the grid of pairs. The picture slides the blocks down the diagonal and
+counts how often each cell is covered: $L + 1 - j$ times at distance $j$, which is the Bartlett weight times $L + 1$.
 
-Step 6 also shows what the estimator does. It measures the variance of sums of $L + 1$ neighbouring terms. That
-is the overlap idea used in reverse: if the errors move together, sums of neighbours swing more.
+<SlidingBlocks />
+
+<Derivation title="Where the average of squares (4.9) comes from, and why it is never negative">
+<Step tex="\hat{\vv{g}}_t = \vv{0} \text{ for } t \le 0 \text{ and } t > T" why="values outside the sample count as zero, which changes no $\hat{\mm\Gamma}_j$ in (4.7)" />
+<Step tex="\vv{G}_t\vv{G}_t' = \sum_{a=0}^{L}\sum_{b=0}^{L}\hat{\vv{g}}_{t-a}\,\hat{\vv{g}}_{t-b}'" why="write $\vv{G}_t = \sum_{a=0}^{L}\hat{\vv{g}}_{t-a}$ and multiply out: $(L + 1)^2$ products, one block of the figure" />
+<Step tex="\sum_{t}\hat{\vv{g}}_{t-a}\,\hat{\vv{g}}_{t-b}' = \sum_{u}\hat{\vv{g}}_{u}\,\hat{\vv{g}}_{u-j}' = T\,\hat{\mm\Gamma}_j \quad \text{when } b - a = j \ge 0" why="substitute $u = t - a$, so $t - b = u - j$; the zeros of step 1 leave $u = j + 1, \dots, T$, which is (4.7)" />
+<Step tex="\sum_{t}\hat{\vv{g}}_{t-a}\,\hat{\vv{g}}_{t-b}' = T\,\hat{\mm\Gamma}_j' \quad \text{when } a - b = j > 0" why="the same pairs in the other order: the transpose of step 3" />
+<Step tex="\#\{(a, b) : b - a = j\} = L + 1 - j" why="$a$ can be $0, 1, \dots, L - j$, with $b = a + j$; the same count for $a - b = j$" />
+<Step tex="\sum_{t=1}^{T+L}\vv{G}_t\vv{G}_t' = T\Big[(L + 1)\,\hat{\mm\Gamma}_0 + \sum_{j=1}^{L}(L + 1 - j)\big(\hat{\mm\Gamma}_j + \hat{\mm\Gamma}_j'\big)\Big]" why="add step 2 over every $t$ with a non-zero block and use steps 3 to 5" />
+<Step tex="\frac{1}{T(L+1)}\sum_{t}\vv{G}_t\vv{G}_t' = \hat{\mm\Gamma}_0 + \sum_{j=1}^{L}\Big(1 - \frac{j}{L+1}\Big)\big(\hat{\mm\Gamma}_j + \hat{\mm\Gamma}_j'\big) = \Model{\hat{\mm S}}" why="divide by $T(L + 1)$; $(L + 1 - j)/(L + 1) = w_j$, so this is (4.8). It proves (4.9)" />
+<Step tex="\vv{c}'\,\Model{\hat{\mm S}}\,\vv{c} = \frac{1}{T(L+1)}\sum_t \big(\vv{c}'\vv{G}_t\big)^2 \ge 0" why="for any vector $\vv{c}$, $\vv{c}'\vv{G}_t\vv{G}_t'\vv{c} = (\vv{c}'\vv{G}_t)^2$, a square. So every variance built from $\hat{\mm S}$ is at least zero" />
+</Derivation>
+
+Equation [(4.9)](#eq4.9) also shows what the estimator does. It measures the variance of sums of $L + 1$ neighbouring terms.
+That is the overlap idea used in reverse: if the errors move together, sums of neighbours swing more.
 
 ### How to choose $L$
 
-The lag length is a choice, and it has a cost in each direction.
+The lag length is a choice, and it has a cost in each direction. To see the first cost, plug the true covariances
+of [(4.5)](#eq4.5) into Newey–West's sum and call the result $S_L$. When $L \ge k - 1$, it keeps this share of the true
+long-run variance:
+
+$$
+\frac{S_L}{S} = 1 - \frac{k^2 - 1}{3k\,(L + 1)}. \eqtag{4.10}
+$$
+
+<CovarianceGrid client:visible initialView="nw" initialL={11} />
+
+<p class="try-this"><strong>Try this:</strong> with $L = 11$, Newey–West counts 66.9% of the covariances, and its
+standard error is 81.8% of the true one. Drag $L$ to 24: 84.1% and 91.7%. The lower chart climbs towards the
+dashed line at 100%, but slowly.</p>
+
+<Derivation title="Where the share (4.10) comes from">
+<Step tex="S_L = \Gamma_0 + 2\sum_{j=1}^{L} w_j\,\Gamma_j" why="(4.8) with the true $\Gamma_j$ in place of the estimates, for $\vv{x}_t = 1$" />
+<Step tex="\Gamma_j \approx (k - j)\,\sigma^2 \text{ for } j < k, \qquad \Gamma_j = 0 \text{ for } j \ge k" why="(4.5), with the long-sample approximation of step 5 in the derivation of (4.6)" />
+<Step tex="S_L \approx \sigma^2\Big[k + 2\sum_{j=1}^{k-1}\Big(1 - \frac{j}{L+1}\Big)(k - j)\Big]" why="with $L \ge k - 1$, every non-zero lag gets its weight, and the lags from $k$ to $L$ add zero" />
+<Step tex="\sum_{j=1}^{k-1}\Big(1 - \frac{j}{L+1}\Big)(k - j) = \sum_{j=1}^{k-1}(k - j) - \frac{1}{L+1}\sum_{j=1}^{k-1} j\,(k - j)" why="split the bracket" />
+<Step tex="\sum_{j=1}^{k-1}(k - j) = \frac{k(k - 1)}{2}" why="the sum of the first $k - 1$ whole numbers, as in (4.6)" />
+<Step tex="\sum_{j=1}^{k-1} j\,(k - j) = k\sum_{j=1}^{k-1} j - \sum_{j=1}^{k-1} j^2 = k\,\frac{k(k-1)}{2} - \frac{(k-1)\,k\,(2k-1)}{6}" why="multiply out; the sum of squares $1^2 + \dots + n^2 = n(n+1)(2n+1)/6$ with $n = k - 1$, derived in the next toggle" />
+<Step tex="= \frac{k(k-1)}{6}\big[3k - (2k - 1)\big] = \frac{(k - 1)\,k\,(k + 1)}{6}" why="take $k(k - 1)/6$ out of both terms" />
+<Step tex="S_L \approx \sigma^2\Big[k + k(k - 1) - \frac{k(k^2 - 1)}{3(L + 1)}\Big] = \sigma^2\Big[k^2 - \frac{k(k^2 - 1)}{3(L + 1)}\Big]" why="put steps 4 to 7 into step 3; $(k - 1)(k + 1) = k^2 - 1$" />
+<Step tex="\frac{S_L}{S} = 1 - \frac{k^2 - 1}{3k\,(L + 1)}" why="divide by $S \approx k^2\sigma^2$, step 8 of the derivation of (4.6). This is (4.10)" />
+</Derivation>
+
+<Derivation title="The sum of squares $1^2 + 2^2 + \dots + n^2$">
+<Step tex="(i + 1)^3 - i^3 = 3i^2 + 3i + 1" why="expand $(i + 1)^3 = i^3 + 3i^2 + 3i + 1$" />
+<Step tex="\sum_{i=1}^{n}\big[(i + 1)^3 - i^3\big] = (n + 1)^3 - 1" why="the sum telescopes: every cube from $2^3$ to $n^3$ appears once with a plus and once with a minus" />
+<Step tex="(n + 1)^3 - 1 = 3\sum_{i=1}^{n} i^2 + 3\,\frac{n(n + 1)}{2} + n" why="add step 1 over $i = 1, \dots, n$, with $1 + \dots + n = n(n + 1)/2$ from the earlier toggle (put $k = n + 1$)" />
+<Step tex="3\sum_{i=1}^{n} i^2 = (n + 1)^3 - (n + 1) - \frac{3n(n + 1)}{2}" why="move the last two terms to the left side; $-1 - n = -(n + 1)$" />
+<Step tex="= (n + 1)\Big[(n + 1)^2 - 1 - \frac{3n}{2}\Big] = (n + 1)\Big(n^2 + \frac{n}{2}\Big) = \frac{n(n + 1)(2n + 1)}{2}" why="take $n + 1$ out; $(n + 1)^2 - 1 = n^2 + 2n$" />
+<Step tex="\sum_{i=1}^{n} i^2 = \frac{n(n + 1)(2n + 1)}{6}" why="divide by 3" />
+</Derivation>
 
 - **Too short.** For $k$-month overlapping returns, the true autocorrelation runs to lag $k - 1$. So $L$ must be
   at least $k - 1$. Even then, the Bartlett weights shrink the lags they keep. With $L = 11$, the weight at lag 6
-  is only $1 - 6/12 = 0.5$. So in practice choose $L$ well above $k - 1$.
-- **Too long.** Every extra lag adds one more estimated covariance, and each estimate is noisy. With $L$ close
-  to $T$, the estimate of $S$ is mostly noise.
+  is only $1 - 6/12 = 0.5$, and by [(4.10)](#eq4.10) the estimator keeps 67% of the variance even with the true covariances: a
+  standard error 18% too small. $L = 24$ keeps 84%, a standard error 8% too small. To come within 5% of the truth for
+  $k = 12$, $L$ must reach 40. So choose $L$ well above $k - 1$.
+- **Too long.** Every extra lag adds one more estimated covariance, and each estimate is noisy. In the extreme, all
+  $T - 1$ lags at full weight add up to exactly zero (step 6 of the derivation of [(4.7)](#eq4.7) and [(4.8)](#eq4.8)). With $L$ close to
+  $T$, the estimate of $\mm{S}$ is mostly noise.
 
 There is no single right $L$. A good habit is to show the standard error for a range of $L$ and check that the
 conclusion does not depend on the choice. That is what the Playground does.
@@ -227,9 +415,27 @@ only about $T/k$ pieces of independent evidence, and no estimator can create mor
 ## <span class="section-tag">Playground</span> Drag the lag length
 
 The widget runs the regression of the Formalisation on real data: 12-month log returns from shiller-monthly,
-regressed on a constant. The top chart shows the residual autocorrelations as bars, and the Bartlett weights as
-a dashed line. Bars beyond $L$ fade, because the estimator ignores them. The bottom chart shows the Newey–West
-standard error of the mean for every $L$ from 0 to 24.
+regressed on a constant. With $\vv{x}_t = 1$, the estimator [(4.8)](#eq4.8) needs only the residual autocorrelations
+$\Err{\widehat{\mathit{ac}}_j}$:
+
+$$
+\mathrm{se}_L = \mathrm{se}_0\,\sqrt{1 + 2\sum_{j=1}^{L} w_j\,\Err{\widehat{\mathit{ac}}_j}}, \qquad \Err{\widehat{\mathit{ac}}_j} = \frac{\sum_{t > j}\Err{\hat\varepsilon_t}\Err{\hat\varepsilon_{t-j}}}{\sum_t \Err{\hat\varepsilon_t^2}}. \eqtag{4.11}
+$$
+
+Here $\mathrm{se}_0$ is the standard error with no lags, White's. The top chart draws the two pieces of the sum: the
+autocorrelations as bars and the weights $w_j$ as a dashed line. Bars beyond $L$ fade, because the estimator ignores
+them. The readout prints the number under the square root, and the bottom chart shows $\mathrm{se}_L$ for every $L$
+from 0 to 24.
+
+<Derivation title="Where the shortcut (4.11) comes from">
+<Step tex="\mm{X}'\mm{X} = T, \qquad \hat g_t = \Err{\hat\varepsilon_t}" why="as in step 1 of the derivation of (4.6)" />
+<Step tex="\widehat{\operatorname{Var}}(\Model{\hat\beta}) = \frac{1}{T}\,T\Model{\hat S}\,\frac{1}{T} = \frac{\Model{\hat S}}{T}" why="(4.8)" />
+<Step tex="\hat\Gamma_0 = \frac1T\sum_{t=1}^{T}\Err{\hat\varepsilon_t^2}" why="(4.7) with $j = 0$" />
+<Step tex="\hat\Gamma_j = \frac1T\sum_{t=j+1}^{T}\Err{\hat\varepsilon_t}\Err{\hat\varepsilon_{t-j}} = \hat\Gamma_0\,\Err{\widehat{\mathit{ac}}_j}" why="(4.7); multiply and divide by $\sum_t \hat\varepsilon_t^2 = T\hat\Gamma_0$. The residuals of a regression with a constant have mean zero, so the ratio is their autocorrelation" />
+<Step tex="\Model{\hat S} = \hat\Gamma_0\Big(1 + 2\sum_{j=1}^{L} w_j\,\Err{\widehat{\mathit{ac}}_j}\Big)" why="(4.8) with $\hat\Gamma_j' = \hat\Gamma_j$ for numbers; take $\hat\Gamma_0$ out" />
+<Step tex="\mathrm{se}_0^2 = \frac{\hat\Gamma_0}{T}" why="steps 2 and 5 with $L = 0$, where the bracket is 1: White's standard error, $\sqrt{\sum_t \hat\varepsilon_t^2}/T$" />
+<Step tex="\mathrm{se}_L = \sqrt{\frac{\Model{\hat S}}{T}} = \mathrm{se}_0\,\sqrt{1 + 2\sum_{j=1}^{L} w_j\,\Err{\widehat{\mathit{ac}}_j}}" why="steps 2, 5 and 6. This is (4.11)" />
+</Derivation>
 
 <HACLagExplorer client:visible />
 
@@ -250,8 +456,10 @@ the honest count of years agree. The classical one does not.
 
 Now switch the horizon to "1 month". The same months, used one at a time, give a classical standard error of
 1.19 points a year, not 0.44. These monthly returns are not overlapping, but their lag-1 autocorrelation is 0.26.
-Newey–West does not need to know why. At $L = 24$ it gives 1.49 points, close to the 12-month answer. Used
-correctly, the two ways of slicing the data tell the same story.
+Part of the reason is in the data: Shiller's monthly price is an average of the daily closing prices of the month, and
+[Chapter 36](/empirical-finance-lbs/chapters/36-measuring-consumption/) shows that averaging alone gives neighbouring
+changes a correlation of about 1/4. Newey–West does not need to know why. At $L = 24$ it gives 1.49 points, close to
+the 12-month answer. Used correctly, the two ways of slicing the data tell the same story.
 
 What can this evidence show? The average log return of the S&P composite from 1881 to 2023 is clearly
 positive: even the corrected $t$-statistic is above 6. What it cannot show is the mean to the nearest point.
@@ -260,45 +468,61 @@ makes the same point more sharply. With 50 years of data, one draw can miss a tr
 points.
 
 Three limits remain. First, Newey–West tends to understate the standard error in samples of this size. Across the
-simulation's seeds 1 to 200, its average at $L = 24$ is 2.00 points, below the true 2.22. Second, its $t$-statistic only follows the normal distribution in large samples. Third, the
-choice of $L$ is a judgment call, so report it.
+simulation's seeds 1 to 200, its average at $L = 24$ is 2.00 points, below the true 2.22. Most of that gap is the
+weights themselves: by [(4.10)](#eq4.10), $L = 24$ keeps 91.7% of the true standard error, 2.03 points, even with the true
+covariances. The rest comes from estimating the covariances with residuals, which add up to zero and so pull the
+estimates down. Second, its $t$-statistic only follows the normal distribution in large samples. Third, the choice
+of $L$ is a judgment call, so report it.
 
-## <span class="section-tag">Check yourself</span> Three questions
+## <span class="section-tag">Worked example</span> Newey–West by hand
 
-<Quiz
-  client:visible
-  question="Monthly returns are independent. Two 24-month returns start 6 months apart. What is the correlation between them?"
-  options={["0.25", "0.50", "0.75", "1"]}
-  answer={2}
-  explanation="They share $24 - 6 = 18$ of their 24 months, so the correlation is $18/24 = 0.75$. Only the shared months add to the covariance."
-/>
+<WorkedExample title="The Newey–West standard error of the mean 12-month return at $L = 12$, from twelve autocorrelations">
 
-<Quiz
-  client:visible
-  question="You regress overlapping 12-month returns of independent months on a constant. By roughly what factor is the classical standard error too small?"
-  options={["It is not too small", "About 3.5, the square root of 12", "About 11, the number of shared months", "About 12"]}
-  answer={1}
-  explanation="The long-run variance is $S = k^2\sigma^2$, while the classical formula keeps $k\sigma^2$. The variance is understated by a factor of $k = 12$, so the standard error is understated by $\sqrt{12} \approx 3.5$."
-/>
+We take the 1,698 overlapping 12-month log returns of shiller-monthly, February 1881 to June 2023, and work in
+percent, so a log return of 0.087 is 8.7. A computer adds up the 1,698 terms of each sum; everything after that is
+arithmetic you can check.
 
-<Quiz
-  client:visible
-  question="For 12-month overlapping returns you choose Newey–West with $L = 11$. Why can the standard error still be too small?"
-  options={["Because $L$ must be at least 100", "Because the Bartlett weights shrink the true covariances, for example to half their size at lag 6", "Because Newey–West ignores lag 0", "It cannot: $L = 11$ is always exactly right"]}
-  answer={1}
-  explanation="With $L = 11$, the weight at lag $j$ is $1 - j/12$. The true autocorrelations run to lag 11, but the estimator counts them only partly. A longer $L$ reduces this shrinkage."
-/>
+<Step tex="\Model{\hat\beta} = \frac{\sum_t y_t}{T} = \frac{14{,}765.37}{1{,}698} = 8.69574" why="the mean 12-month return: OLS on a constant is the sample mean" />
+<Step tex="\Err{\hat\varepsilon_1} = y_1 - \Model{\hat\beta} = 0.30563 - 8.69574 = -8.39011" why="one row to see what goes into the sums: February 1881 to January 1882, a year that gained 0.31%" />
+<Step tex="\sum_t \Err{\hat\varepsilon_t^2} = 560{,}833.58, \qquad \hat\Gamma_0 = \frac{560{,}833.58}{1{,}698} = 330.2907" why="the squared residuals added up, then (4.7) with $j = 0$; $\sqrt{330.29} = 18.17$ points is the typical miss of one 12-month return" />
+<Step tex="\mathrm{se}_0 = \sqrt{\frac{\hat\Gamma_0}{T}} = \sqrt{\frac{330.2907}{1{,}698}} = \sqrt{0.194517} = 0.44104" why="step 6 of the derivation of (4.11). The classical formula divides by $T - 1$ and gives 0.44117: the same 0.44" />
+<Step tex="\Err{\widehat{\mathit{ac}}_1} = \frac{\sum_{t \ge 2}\hat\varepsilon_t\hat\varepsilon_{t-1}}{\sum_t \hat\varepsilon_t^2} = \frac{532{,}011.37}{560{,}833.58} = 0.94861" why="the first bar of the widget, worked by hand" />
+
+The computer gives the other eleven bars the same way. With $L = 12$ the weights are $w_j = 1 - j/13 = (13 - j)/13$, so
+we multiply each autocorrelation by $13 - j$ first and divide by 13 once, at the end.
+
+<Step tex="12 \times 0.9486 = 11.3832, \qquad 11 \times 0.8675 = 9.5425" why="lags 1 and 2: $(13 - j)\,\widehat{\mathit{ac}}_j$, with each autocorrelation to four decimals" />
+<Step tex="10 \times 0.7847 = 7.8470, \qquad 9 \times 0.7050 = 6.3450" why="lags 3 and 4" />
+<Step tex="8 \times 0.6258 = 5.0064, \qquad 7 \times 0.5433 = 3.8031" why="lags 5 and 6" />
+<Step tex="6 \times 0.4610 = 2.7660, \qquad 5 \times 0.3758 = 1.8790" why="lags 7 and 8" />
+<Step tex="4 \times 0.2823 = 1.1292, \qquad 3 \times 0.1788 = 0.5364" why="lags 9 and 10" />
+<Step tex="2 \times 0.0712 = 0.1424, \qquad 1 \times (-0.0243) = -0.0243" why="lags 11 and 12: the last bar is just below zero" />
+<Step tex="\sum_{j=1}^{12} w_j\,\Err{\widehat{\mathit{ac}}_j} = \frac{50.3559}{13} = 3.87353" why="add the twelve products, then divide by 13" />
+<Step tex="1 + 2 \times 3.87353 = 8.74706" why="the number under the square root in (4.11), the widget's multiplier at $L = 12$" />
+<Step tex="\mathrm{se}_{12} = 0.44104 \times \sqrt{8.74706} = 0.44104 \times 2.95754 = 1.30439" why="(4.11): the Newey–West standard error, 1.30 points" />
+<Step tex="t = \frac{8.69574}{1.30439} = 6.67" why="the $t$-statistic for a zero mean, 6.7, against $8.69574/0.44104 = 19.72$ without lags" />
+<Step tex="k\,\frac{S_L}{S} = 12\Big(1 - \frac{143}{3 \times 12 \times 13}\Big) = 12 - \frac{143}{39} = 8.33333, \qquad \sqrt{8.33333} = 2.88675" why="what (4.10) predicts for independent months: $k^2 - 1 = 143$, and $S/\Gamma_0 = k$ by (4.6), so $S_L/\Gamma_0 = k\,S_L/S$" />
+
+<Callout type="key" title="What the numbers mean">
+Twelve bars, weighted by a straight line, turn the textbook standard error of 0.44 points into 1.30, three times
+as large. The multiplier of the data, 8.75, is close to 8.33, what independent months would give at the same $L$, so
+the overlap explains almost all of the correction; the small extra comes from the monthly returns themselves, whose
+lag-1 autocorrelation is 0.26. The mean is still clearly positive, $t = 6.7$, but two standard errors span about
+2.6 points on either side of 8.7%.
+</Callout>
+
+</WorkedExample>
 
 ## <span class="section-tag">Recap & next up</span> What to remember
 
 - Overlapping $k$-period returns share months, so their regression errors follow an MA($k-1$): the
   correlation at lag $j$ is $1 - j/k$ when months are independent.
-- With autocorrelated errors, $\operatorname{Var}(\hat\beta) = (X'X)^{-1}\,T S\,(X'X)^{-1}$, and $S$ includes
-  the covariances at every lag. The classical formula drops them.
+- With autocorrelated errors, $\operatorname{Var}(\hat{\vv\beta}) = (\mm{X}'\mm{X})^{-1}\,T\mm{S}\,(\mm{X}'\mm{X})^{-1}$,
+  and $\mm{S}$ includes the covariances at every lag. The classical formula drops them.
 - For the mean of overlapping 12-month returns, the classical standard error is too small by about
   $\sqrt{12} = 3.46$. On shiller-monthly data, 1881–2023, it is 0.44 points against 1.38 for Newey–West with $L = 24$.
 - Newey–West adds the estimated covariances up to lag $L$ with Bartlett weights $1 - j/(L+1)$, which keep the
-  variance positive. Choose $L$ above $k - 1$ and show that the result holds for a range of $L$.
+  variance positive but shrink it. Choose $L$ well above $k - 1$ and show that the result holds for a range of $L$.
 - No estimator creates information. The effective sample is about $T/k$ separate periods.
 
 **Next up:** Chapter 5 studies series that remember their past on purpose, the AR(1) and the VAR, and measures
