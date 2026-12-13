@@ -1,5 +1,6 @@
 /**
  * Drive every shared widget control in built chapters, at desktop and 360px.
+ * On every chapter, also use the course pane (the "Contents" button) at both widths.
  * Build first: npm run build.
  *
  *   npm run clickthrough             # all chapters
@@ -114,6 +115,79 @@ async function driveWidget(browser, base, path, index, viewport) {
   }
 }
 
+/**
+ * Use the course pane: it starts open on a wide screen and closed on a phone, the button flips it, a wide screen
+ * remembers the choice after a reload, and on a phone the page behind is inert while the drawer is open, Esc and a
+ * backdrop tap close it and focus returns to the button. The page never overflows sideways in either state.
+ */
+async function drivePane(browser, base, path, viewport) {
+  const page = await browser.newPage({ viewport });
+  const errors = [];
+  page.on('console', (message) => message.type() === 'error' && errors.push(message.text()));
+  page.on('pageerror', (error) => errors.push(error.message));
+  const wide = viewport.width > 960;
+  const toggle = page.locator('.pane-toggle');
+  let step = 'load';
+  async function expectPane(state) {
+    const now = await page.evaluate(() => ({
+      state: document.documentElement.dataset.pane,
+      expanded: document.querySelector('.pane-toggle').getAttribute('aria-expanded'),
+      inert: document.querySelector('#shell-main').inert,
+    }));
+    const inert = state === 'open' && !wide;
+    if (now.state !== state || now.expanded !== String(state === 'open') || now.inert !== inert) {
+      throw new Error(`data-pane="${now.state}" aria-expanded="${now.expanded}" inert=${now.inert}, want "${state}"`);
+    }
+    await checkState(page, page.locator('body'), errors);
+  }
+  async function expectFocusOnToggle() {
+    if (!(await toggle.evaluate((button) => document.activeElement === button))) throw new Error('focus did not return to the button');
+  }
+  try {
+    await page.goto(base + path, { waitUntil: 'networkidle' });
+    step = 'initial state';
+    await expectPane(wide ? 'open' : 'closed');
+    step = 'current chapter marked, its Part open';
+    const current = page.locator('#course-pane [aria-current="page"]');
+    if (await current.count() !== 1) throw new Error(`${await current.count()} links marked as current`);
+    if (!(await current.evaluate((link) => link.closest('details').open))) throw new Error('the Part of the current chapter is closed');
+    step = 'toggle';
+    await toggle.click();
+    await expectPane(wide ? 'closed' : 'open');
+    if (wide) {
+      step = 'reload keeps the choice';
+      await page.reload({ waitUntil: 'networkidle' });
+      await expectPane('closed');
+      await toggle.click();
+      await expectPane('open');
+    } else {
+      step = 'current chapter in view';
+      // The drawer slides in over 0.2s; wait for it, then check the link lies inside the drawer's visible area.
+      await current.waitFor({ state: 'visible', timeout: 2000 });
+      const inView = await current.evaluate((link) => {
+        const box = link.getBoundingClientRect();
+        const frame = link.closest('#course-pane').getBoundingClientRect();
+        return box.top >= frame.top && box.bottom <= frame.bottom;
+      });
+      if (!inView) throw new Error('the current chapter is not scrolled into view in the drawer');
+      step = 'Esc closes the drawer';
+      await page.keyboard.press('Escape');
+      await expectPane('closed');
+      await expectFocusOnToggle();
+      step = 'backdrop closes the drawer';
+      await toggle.click();
+      await expectPane('open');
+      await page.mouse.click(viewport.width - 10, viewport.height - 10);
+      await expectPane('closed');
+      await expectFocusOnToggle();
+    }
+  } catch (error) {
+    throw new Error(`${path} · ${viewport.width}px · pane · ${step}: ${error.message}`);
+  } finally {
+    await page.close();
+  }
+}
+
 async function main() {
   if (!existsSync('dist/index.html')) throw new Error('build missing; run npm run build first');
   const paths = chapterPages().filter((path) => !process.argv[2] || path.includes(process.argv[2]));
@@ -132,6 +206,10 @@ async function main() {
       } finally {
         await page.close();
       }
+      for (const viewport of [{ width: 1280, height: 900 }, { width: 360, height: 800 }]) {
+        await drivePane(browser, base, path, viewport);
+      }
+      console.log(`✓ ${path} · pane: open at 1280px and closed at 360px; button, reload, Esc, backdrop and focus work`);
       for (let index = 0; index < count; index++) {
         const results = [];
         for (const viewport of [{ width: 1280, height: 900 }, { width: 360, height: 800 }]) {
