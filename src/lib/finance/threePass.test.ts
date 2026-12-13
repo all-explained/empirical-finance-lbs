@@ -187,8 +187,20 @@ describe('simulateOmittedFactor', () => {
       bias: { twoPass: 0.008685424037687127, threePass: 0.0020095015717324608 },
       rmse: { twoPass: 0.009855923326589454, threePass: 0.0031625127482353675 },
     };
-    expect(simulateOmittedFactor(5, options)).toEqual(reference);
-    expect(simulateOmittedFactor(5, { ...options, factors: 2 })).toEqual(reference);
+    // Linear algebra differs in the last digits across platforms, so compare with a tolerance.
+    const expectClose = (actual: ReturnType<typeof simulateOmittedFactor>) => {
+      expect(actual.truth).toBe(reference.truth);
+      for (const key of ['twoPass', 'threePass'] as const) {
+        expect(actual[key]).toHaveLength(reference[key].length);
+        reference[key].forEach((v, i) => expect(actual[key][i]).toBeCloseTo(v, 12));
+      }
+      for (const key of ['twoPass', 'threePass'] as const) {
+        expect(actual.bias[key]).toBeCloseTo(reference.bias[key], 12);
+        expect(actual.rmse[key]).toBeCloseTo(reference.rmse[key], 12);
+      }
+    };
+    expectClose(simulateOmittedFactor(5, options));
+    expectClose(simulateOmittedFactor(5, { ...options, factors: 2 }));
   });
 
   it('with one PC leaves bias near strength · correlation · λ_2', () => {
