@@ -78,10 +78,11 @@ export function campbellShillerPrice(beliefs: GrowthBeliefs, params: PricingPara
 
 /**
  * Mean log dividend growth at which the Gordon price of eq. (3) equals meanPd: (κ − r + g)/(1 − ρ) = pd̄ gives
- * g = r − log(1 + e^{−pd̄}). Prices then stay at the point around which the identity is linearised.
+ * g = r − κ + (1 − ρ) pd̄. Prices then stay at the point around which the identity is linearised.
  */
 function steadyGrowth(params: PricingParams): number {
-  return params.requiredReturn - Math.log1p(Math.exp(-params.meanPd));
+  const { rho, kappa } = linearisationConstants(params.meanPd);
+  return params.requiredReturn - kappa + (1 - rho) * params.meanPd;
 }
 
 // ---------------------------------------------------------------------------------------------------------------

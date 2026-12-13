@@ -261,7 +261,7 @@ export default function OverreactionSim({ initialView = 'paths' }: { initialView
             <dd>{t} of {n - 1}</dd>
             <dt>5-year error</dt>
             <dd>{error === null ? 'not yet known' : `${num(error * 100)} pts a year`}</dd>
-            <dt><RichText>{'Return slope $b_1$'}</RichText></dt>
+            <dt><RichText>{'Return slope $b_1$, pts per pt'}</RichText></dt>
             <dd style={{ color: 'var(--c-model)' }}>{num(returns.slopes[0])}</dd>
             <dt>Its Newey–West t</dt>
             <dd>{num(returns.tStats[0])}</dd>

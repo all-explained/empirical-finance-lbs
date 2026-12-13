@@ -163,9 +163,9 @@ export default function DemandSystem({ initialView = 'demand' }: { initialView?:
             <dd>{seed}</dd>
             <dt>{`Δ log price, ${name}`}</dt>
             <dd style={{ color: 'var(--c-model)' }}>{signed(change[asset])}</dd>
-            <dt>Elasticity alone</dt>
+            <dt>Δ log price, own elasticity alone</dt>
             <dd>{signed(elasticityOnly[asset])}</dd>
-            <dt>Aggregate elasticity</dt>
+            <dt>{`Aggregate elasticity, ${name}`}</dt>
             <dd>{num(model.elasticity)}</dd>
             <dt>Solver steps</dt>
             <dd>{model.steps}</dd>
