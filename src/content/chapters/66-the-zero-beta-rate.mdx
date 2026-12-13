@@ -29,8 +29,9 @@ Draw a straight line through all 25 portfolios and follow it back to a beta of z
 with a standard error of 2.2. The CAPM says it should arrive at the bill rate, 4.4%. The gap is 8.7 points a year,
 3.9 standard errors.
 
-So a portfolio of stocks with no market risk at all is priced to earn about what the market earns. If it carries no
-risk premium, why is its return three times the bill rate? And what does that say about the bill rate itself?
+A portfolio of stocks with no market risk at all is priced to earn about what the market earns. So here is the
+question. **If that portfolio carries no risk premium, why does it earn three times the bill rate, and what does that
+say about the bill rate itself?**
 
 ## <span class="section-tag">Intuition</span> Two intercepts
 
@@ -112,7 +113,10 @@ $$
 
 The OLS constant is $\hat R^0$. Chapter 17 ran the same regression on excess returns $\Ret{R^e_i}$; its constant
 $\lambda_0$ is then $R^0 - \bar R^f$, the spread, which is why the CAPM wants it to be zero. Chapter 17's large
-constant was this spread. The Fama–MacBeth standard error of $\hat R^0$ is the standard deviation of the monthly
+constant was this spread. Chapters 17, [27](/empirical-finance-lbs/chapters/27-weak-and-useless-factors/),
+[28](/empirical-finance-lbs/chapters/28-skeptical-look-at-asset-pricing-tests/) and [58](/empirical-finance-lbs/chapters/58-intermediary-asset-pricing/) call
+$\lambda_0$ itself the zero-beta rate: on excess returns it is the zero-beta rate measured over the bill,
+$R^0 - \bar R^f$. This chapter keeps the name for $R^0$. The Fama–MacBeth standard error of $\hat R^0$ is the standard deviation of the monthly
 intercepts over $\sqrt T$, and Shanken's correction ([Chapter
 18](/empirical-finance-lbs/chapters/18-errors-in-variables-and-shanken/)) scales its residual part by
 $1 + \zeta$, $\zeta = \lambda'\Sigma_f^{-1}\lambda$. The mean bill rate is treated as known, so the spread has the same
@@ -173,6 +177,7 @@ cannot run in order.
 Any zero-beta $w$ works. The paper picks the one with the least variance, because the noise $u_{t+1}$ is then
 smallest and $\vartheta$ is estimated most precisely. Minimise $\tfrac12 w'\Sigma w$ subject to $A'w = e_1$, with
 $A = [\mathbf 1\ \beta]$, the $N \times (K+1)$ matrix of a column of ones and the betas, and $e_1 = (1, 0, \dots, 0)'$.
+This $A$ is a matrix, not Chapter 7's number $\mathbf 1'\Sigma^{-1}\mathbf 1$.
 Here $\Sigma$ is the covariance of $R_{t+1} - \mathbf 1R^0_t$. With a vector of multipliers $\eta$, as in Chapter 7,
 the first-order condition is $\Sigma w = A\eta$, so $w = \Sigma^{-1}A\eta$. Put it in the constraint:
 $A'\Sigma^{-1}A\eta = e_1$, so $\eta = (A'\Sigma^{-1}A)^{-1}e_1$ and (eq. 15, pdf p. 17)
@@ -311,11 +316,19 @@ with a standard error of 5.4: narrow betas, from 0.87 to 1.40, leave the interce
   $\vartheta$. Our mean spread is 8.4% a year, theirs about 7.6%; both bill coefficients are above one.
 - Di Tella et al. read the spread as the convenience of safe assets, the theme of Chapter 46.
 
-**Where this fits.** Part XVII looked at frontier questions with the tools of the course.
-[Chapter 63](/empirical-finance-lbs/chapters/63-belief-overreaction-and-the-stock-market/) priced the market with
-forecasts that overreact. [Chapter 65](/empirical-finance-lbs/chapters/65-does-peer-review-help-predict-returns/)
-measured how much of a predictor's mean survives after its sample. This chapter asked which riskless rate stocks
-are priced against.
+Part XVII in six lines:
+
+- **Inelastic demand** ([Chapter 61](/empirical-finance-lbs/chapters/61-demand-systems/), *Demand systems*): demand for stocks is
+  inelastic, so shifts in supply and demand move prices a lot.
+- **Subjective premia** ([Chapter 62](/empirical-finance-lbs/chapters/62-subjective-risk-premia/), *Subjective risk premia*): the premia
+  investors report barely follow the predictors, and fading memory is one reason.
+- **Over-reacting beliefs** ([Chapter 63](/empirical-finance-lbs/chapters/63-belief-overreaction-and-the-stock-market/), *Belief overreaction and the stock market*):
+  growth forecasts that over-react give excess volatility and predictable returns with a constant required return.
+- **Holdings as data** ([Chapter 64](/empirical-finance-lbs/chapters/64-asset-embeddings/), *Asset embeddings*): who holds what turns
+  each asset into a vector.
+- **Decay after the sample** ([Chapter 65](/empirical-finance-lbs/chapters/65-does-peer-review-help-predict-returns/), *Does peer review help predict returns?*):
+  published and mined signals both keep about half of their mean.
+- **The zero-beta rate** (this chapter): stocks are priced against a zero-beta rate far above the bill.
 
 **The end of the course.** From the returns of Part I, through predictability, factor tests, GMM, consumption,
 bonds, learning, fund managers and intermediaries, the course has asked one question of the data again and again:

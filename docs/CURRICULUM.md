@@ -827,8 +827,8 @@ Each chapter entry lists:
 ### 61. Demand systems
 - **Goals:** Model each investor's portfolio as a demand curve in characteristics and price. Clear the market and
   measure how inelastic demand for stocks is.
-- **Key math:** $\tfrac{w_i(n)}{w_i(0)} = \exp\big(\beta_{0,i}\,me(n) + \beta_{1,i}'x(n) + \epsilon_i(n)\big)$; market
-  clearing $ME(n) = \sum_i A_i w_i(n)$; instruments from investment universes.
+- **Key math:** $\tfrac{w_i(n)}{w_i(0)} = \exp\big(\xi_{0,i}\,\mathit{me}(n) + \xi_i'z(n)\big)\,\mathit{ld}_i(n)$;
+  market clearing $\mathit{ME}(n) = \sum_i W_i w_i(n)$; instruments from investment universes.
 - **Widgets:** `DemandSystem`: three seeded investors, a supply shock, and the price change at different
   elasticities.
 - **Data:** simulated (seeded).
@@ -841,7 +841,8 @@ Each chapter entry lists:
 - **Key math:** $\tilde{\mathbb{E}}_t[\Delta d_{t+1}] = (1 - \nu)\sum_{j \ge 0} \nu^j \Delta d_{t-j}$; the subjective
   premium against the objective one implied by the model.
 - **Widgets:** `FadingMemory`: belief paths for different $\nu$ on dividend data.
-- **Data:** `shiller-monthly`, `livingston-sp500-semiannual`.
+- **Data:** `shiller-monthly`, `livingston-sp500-semiannual`, `goyal-welch-monthly`, `fred-treasury-monthly`,
+  `fred-macro-monthly`, `fred-cay-quarterly`.
 - **Readings:** Nagel & Xu (2023).
 - **Prereqs:** 10, 54.
 
@@ -857,8 +858,8 @@ Each chapter entry lists:
 ### 64. Asset embeddings
 - **Goals:** Represent assets as vectors learned from who holds them. Use the vectors to measure similarity and to
   predict returns and co-movement.
-- **Key math:** a holdings matrix $H \approx U V'$; cosine similarity $\tfrac{v_i'v_j}{\lVert v_i\rVert\lVert
-  v_j\rVert}$; embeddings as characteristics in a factor model.
+- **Key math:** double-demeaned log holdings $[h_{ia} - \delta_i - \delta_a] \approx UV'$; cosine similarity
+  $\tfrac{x_a'x_b}{\lVert x_a\rVert\lVert x_b\rVert}$; embeddings as characteristics in a factor model.
 - **Widgets:** `EmbeddingMap`: seeded investors and assets, the learned 2-D embedding, and nearest neighbours.
 - **Data:** simulated (seeded).
 - **Readings:** Gabaix et al. (2024).
@@ -867,10 +868,11 @@ Each chapter entry lists:
 ### 65. Does peer review help predict returns?
 - **Goals:** Compare predictors from published papers with predictors found by data mining. Measure how much of
   each survives out of sample and after publication.
-- **Key math:** the post-publication decay $\mathbb{E}[\mu^{\text{OOS}}] = (1 - d)\,\hat\mu^{\text{IS}}$; shrinkage
-  $\mathbb{E}[\mu \mid \hat\mu] = \bar\mu + (1 - \tfrac{\sigma_e^2}{\sigma_e^2 + \sigma_\mu^2})(\hat\mu - \bar\mu)$.
+- **Key math:** the post-sample decay $\mathbb{E}[\bar R^{\text{PS}}_i \mid \bar R^{\text{IS}}_i] = (1 - d)\,\bar R^{\text{IS}}_i$;
+  shrinkage $\mathbb{E}[\mu_i \mid \bar R^{\text{IS}}_i] = \bar\mu + (1 - \tfrac{\sigma_e^2}{\sigma_e^2 + \sigma_\mu^2})(\bar R^{\text{IS}}_i - \bar\mu)$.
 - **Widgets:** `MultipleTesting` preset: published against mined signals, with in-sample and out-of-sample means.
-- **Data:** simulated (seeded).
+- **Data:** `osap-ls-monthly`, OSAP signal documentation, `ff3-monthly`, `mom-monthly`; mined signals simulated
+  (seeded).
 - **Readings:** Chen, Lopez-Lira & Zimmermann (2024).
 - **Prereqs:** 21, 29.
 
@@ -880,7 +882,8 @@ Each chapter entry lists:
 - **Key math:** $\mathbb{E}[R_i] = R^0 + \beta_i'\lambda$ with $R^0$ estimated in the cross-section; the spread
   $R^0 - R^f$.
 - **Widgets:** `SMLPlot` preset with a free intercept, against the T-bill rate.
-- **Data:** `ff25-size-bm-monthly`, `fred-treasury-monthly`, `ff25-size-beta-monthly`, `fed-ebp-monthly`, `fred-unrate-monthly`.
+- **Data:** `ff25-size-bm-monthly`, `ff25-size-beta-monthly`, `ff5-monthly`, `ff30-industry-monthly`,
+  `goyal-welch-monthly`, `fed-ebp-monthly`, `fred-unrate-monthly`.
 - **Readings:** Di Tella et al. (2024).
 - **Prereqs:** 7, 17.
 

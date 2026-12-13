@@ -11,6 +11,13 @@ import MultipleTesting from '../../components/plots/MultipleTesting';
 import Callout from '../../components/ui/Callout.astro';
 import { Quiz } from '../../components/ui/Quiz';
 
+<Callout type="note" title="What you need from Chapters 21 and 29">
+[Chapter 21](/empirical-finance-lbs/chapters/21-anomalies-and-the-factor-zoo/) meets the 165 published predictors of Chen & Zimmermann's
+Open Source Asset Pricing data, and counts how many survive a later sample.
+[Chapter 29](/empirical-finance-lbs/chapters/29-multiple-testing/) shows that when many strategies are tried, a filter of $t > 2$ lets
+through false discoveries, and counts true and false ones in a seeded search.
+</Callout>
+
 ## <span class="section-tag">Hook</span> A journal or a spreadsheet?
 
 You hold a trading signal with an in-sample $t$-statistic above 2. How much of its in-sample mean should you expect
@@ -26,7 +33,7 @@ standard error of 7.0 bps. Half the mean is gone.
 
 Chen, Lopez-Lira & Zimmermann (2024) asked what a computer would have kept. They mined 29,000 accounting ratios and
 applied the same $t > 2$ filter. Their mined strategies also decay to about 50% of the in-sample mean (pdf p. 2).
-This chapter asks why both decay by half, and what that says about peer review.
+So here is the question. **Why do both decay by half, and what does that say about peer review?**
 
 ## <span class="section-tag">Intuition</span> Two clouds and a 45-degree line
 
@@ -47,7 +54,7 @@ retention you would expect from luck alone.
 
 <p class="try-this"><strong>Try this:</strong> read the readout. The published predictors keep 50.3%, the 26,946 mined
 signals that pass keep 51.2%, and the dotted line says 60.7%. Now move "Mean lost after the sample" to 0%. The mined
-retention rises to 60.5%, right on the dotted line. Then push the noise to 30% a year: fewer signals pass, and the
+retention rises to 60.5%, right on the dotted line. Then put the loss back and push the noise to 30% a year: fewer signals pass, and the
 mined retention falls to 23.8%.</p>
 
 Two forces pull a point below the 45-degree line.
@@ -274,7 +281,7 @@ slider moves only $\Delta\mu_i$, and only for the mined signals: the published s
 <p class="try-this"><strong>Try this:</strong> switch to "CAPM". The published predictors now keep 57.1% and the
 mined signals 50.9%, the same ordering as the paper's 60% against 52%. Switch to "FF3 + Mom": the published side
 keeps 60.8%. Then set the noise to 5% a year. Almost every mined signal is now real, and the dotted line rises to
-92.5%. What is left between the dotted and the dashed lines is $\Delta\mu_i$ alone.</p>
+92.6%. What is left between the dotted and the dashed lines is $\Delta\mu_i$ alone.</p>
 
 ## <span class="section-tag">Check yourself</span> Three questions
 
@@ -313,11 +320,11 @@ keeps 60.8%. Then set the noise to 5% a year. Almost every mined signal is now r
 - By the paper's count, theory does not buy better post-sample returns; only agnostic papers show an edge, and it is
   the largest of many estimates.
 
-The previous chapter, *Asset embeddings*, built predictors from who holds what. This one asked how much any
+[Chapter 64](/empirical-finance-lbs/chapters/64-asset-embeddings/), *Asset embeddings*, built predictors from who holds what. This one asked how much any
 predictor keeps once its sample ends. [Chapter 30](/empirical-finance-lbs/chapters/30-shrinking-the-cross-section/)
 applied the same idea, a prior that pulls noisy means toward zero, to the weights of a portfolio of many factors.
 
-**Next up:** *The zero-beta rate* estimates the riskless rate that the cross-section of stock returns implies, and
+**Next up:** [Chapter 66](/empirical-finance-lbs/chapters/66-the-zero-beta-rate/), *The zero-beta rate*, estimates the riskless rate that the cross-section of stock returns implies, and
 asks why it differs from the T-bill rate.
 
 ### Further reading

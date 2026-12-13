@@ -76,7 +76,7 @@ demand separately and let market clearing set prices.
 
 ### Characteristics-based demand
 
-Investor $i$ has wealth $W_i$ (Koijen & Yogo write $A_i$; $A$ is a VAR matrix in this course). It may hold the assets
+Investor $i$ has wealth $W_i$ (Koijen & Yogo write $A_i$; wealth is $W$ in Parts III and XVI). It may hold the assets
 $n$ of its universe $\mathcal{N}_i$, and puts the rest in an **outside asset** $n = 0$: everything other than these
 stocks, such as cash or bonds. Write $\mathit{ME}(n)$ for the market equity of asset $n$ and $\mathit{me}(n)$ for its
 log. With $\mathit{so}(n)$ the log shares outstanding and $p(n)$ the log price per share,
@@ -208,7 +208,8 @@ Asset 4 is also in the picker's universe of five, so $\mathit{me}^{\mathrm{IV}}_
 The moment condition becomes $\mathbb{E}[\mathit{ld}_i(n) \mid \mathit{me}^{\mathrm{IV}}_i(n), z(n)] = 1$ (eq. 20), which
 GMM with instruments solves, as in [Chapter 24](/empirical-finance-lbs/chapters/24-generalized-method-of-moments/).
 The paper checks the instrument's strength with a first-stage $t$-statistic against Stock and Yogo's 5% critical value
-of 4.05 (pdf p. 22).
+of 4.05 (pdf p. 22), a test for a weak instrument: one that moves the endogenous variable too little to identify its
+effect.
 
 We test both estimators on a seeded economy of 1,500 assets (seed 61) in which half the variance of log latent demand
 is common to all active investors. One broad investor has a planted $\xi_{0,i} = 0.686$. Nonlinear least squares
@@ -265,7 +266,8 @@ simulate, so they show the method, not a fact.
 ### What this can and cannot show
 
 The model takes characteristics and universes as exogenous and demand curves as stable under policy changes, or else
-the Lucas critique applies (pdf p. 14). Our seeded economies show how the pieces fit, not how elastic real demand is.
+the Lucas critique applies (pdf p. 14): demand curves estimated under one policy may shift when the policy changes.
+Our seeded economies show how the pieces fit, not how elastic real demand is.
 
 ## <span class="section-tag">Playground</span> A supply shock, asset by asset
 
@@ -321,7 +323,7 @@ times: latent demand changes the numbers, but on every seed we tried a more elas
 [Chapter 60](/empirical-finance-lbs/chapters/60-cip-violations-and-capital-regulation/) closed Part XVI with an
 arbitrage kept open by costly balance sheets; this chapter opened Part XVII with who holds what.
 
-**Next up:** Chapter 62, *Subjective risk premia*, asks what investors expect stocks to return, and why.
+**Next up:** [Chapter 62](/empirical-finance-lbs/chapters/62-subjective-risk-premia/), *Subjective risk premia*, asks what investors expect stocks to return, and why.
 
 ### Further reading
 

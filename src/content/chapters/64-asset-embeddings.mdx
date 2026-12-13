@@ -243,9 +243,10 @@ Over 36 seeded months the embeddings score 0.279, the characteristics 0.130 and 
 
 **A masked holding.** Fit the embeddings without 12 test funds, drawn from those that hold part of the universe. For
 each test fund, hide its second-largest position, and score the hidden stock and the 25 stocks the fund does not hold
-by their cosine similarity to the mean embedding of what it still holds: the rule of Word2Vec (eq. 5, pdf p. 14). The
-paper scores recommender fits by a logit instead (eq. 15, pdf p. 21). The hidden stock ranks first for 9 of the 12
-funds and in the top ten for 10. Placebo embeddings rank it first for none and in the top ten for 4; a random guess
+by their cosine similarity to the mean embedding of what it still holds: the rule of Word2Vec (eq. 5, pdf p. 14), a
+small neural network from language models that "What the paper adds" describes below. The paper scores recommender
+fits by a logit instead (eq. 15, pdf p. 21). The hidden stock ranks first for 9 of the 12 funds and in the top ten
+for 10. Placebo embeddings rank it first for none and in the top ten for 4; a random guess
 ranks it first with probability 1/26, about 3.8%.
 
 What this can and cannot show. Our valuations and returns load only on $x_a$, so embeddings must win once the fit
@@ -318,7 +319,10 @@ but the groups stay together.</p>
 - On our seeded economy the embeddings beat noisy characteristics and a placebo on all three tests. In the paper they
   win on valuation, characteristics stay hard to beat on comovement, and language models win on the masked holding.
 
-**Next up:** Chapter 65, *Does peer review help predict returns?*: published predictors against predictors found by
+[Chapter 63](/empirical-finance-lbs/chapters/63-belief-overreaction-and-the-stock-market/) read investors' beliefs from their forecasts;
+this chapter read what investors know about each asset from what they hold.
+
+**Next up:** [Chapter 65](/empirical-finance-lbs/chapters/65-does-peer-review-help-predict-returns/), *Does peer review help predict returns?*: published predictors against predictors found by
 data mining.
 
 ### Further reading
