@@ -5,21 +5,31 @@ chapter: 5
 difficulty: 2
 prerequisites: [3]
 summary: "An AR(1) measures how long a series remembers its past, and a VAR(1) forecasts several series together."
+standard: true
 ---
 
 import AR1Simulator from '../../components/plots/AR1Simulator';
+import AR1Map from '../../components/plots/AR1Map';
+import ShockWeights from '../../components/plots/ShockWeights';
+import HalfLifeCurve from '../../components/plots/HalfLifeCurve';
 import VARForecast from '../../components/plots/VARForecast';
+import { MatrixShapes } from '../../components/plots/MatrixShapes';
 import Callout from '../../components/ui/Callout.astro';
-import { Quiz } from '../../components/ui/Quiz';
+import Derivation from '../../components/ui/Derivation.astro';
+import Step from '../../components/ui/Step.astro';
+import SymbolTable from '../../components/ui/SymbolTable.astro';
+import WorkedExample from '../../components/ui/WorkedExample.astro';
 
 <Callout type="note" title="What you need from Chapter 3">
-This chapter uses one tool from [Chapter 3](../03-regression-and-standard-errors/): regression. A short reminder:
+This chapter uses one tool from [Chapter 3](/empirical-finance-lbs/chapters/03-regression-and-standard-errors/):
+regression. A short reminder:
 
-- **Ordinary least squares (OLS)** fits the line $y_t = a + b\,x_t + \varepsilon_t$ with the smallest sum of
-  squared errors.
+- **Ordinary least squares (OLS)** fits the line $y_t = a + \beta\,x_t + \varepsilon_t$ with the smallest sum of
+  squared errors. The slope is $\hat\beta = S_{xy}/S_{xx}$, a sum of products of deviations from the means over a
+  sum of squared deviations, and the line passes through the point of means.
 - The **residuals** are the errors left after the fit.
 - A **standard error** measures how much an estimate would change in a new sample. Two standard errors on each side
-  give a rough range for the true value.
+  give a rough range for the true value. With one regressor, the classical one is $\hat\sigma/\sqrt{S_{xx}}$.
 </Callout>
 
 ## <span class="section-tag">Hook</span> How long does an expensive market stay expensive?
@@ -43,8 +53,8 @@ temperature. A large share means the coffee cools fast. A small share means it s
 AR(1) series works the same way, plus a small random push every month.
 
 The number that matters is $\phi$, the **persistence**. Each month, the series keeps the share $\phi$ of its
-gap from the mean, and then gets a new random shock of typical size $\sigma$. The **half-life** is the number of
-months until half of today's gap is expected to be gone.
+gap from the mean, and then gets a new random shock of typical size $\sigma_\varepsilon$. The **half-life** is the
+number of months until half of today's gap is expected to be gone.
 
 <AR1Simulator client:visible />
 
@@ -59,138 +69,352 @@ is what this one simulated path shows. Where the dashed curve crosses the grey l
 half-life.
 
 Now choose the preset "shiller-monthly dp". The thick line is the real log dividend–price ratio. The sliders
-jump to the values that OLS estimates on it: $\phi = 0.997$ and $\sigma = 0.043$ a month, rounded to the slider
-steps. The thin line is a simulated path with the same mean, the same length and those values. It wanders in the
-same slow way as the real data. The half-life of the estimate itself, $\hat\phi = 0.9966$, is 205 months, or
-17.1 years. The readout shows it below the half-life of the rounded slider value.
+jump to the values that OLS estimates on it, rounded to the slider steps: $\hat\phi = 0.997$ and
+$\hat\sigma_\varepsilon = 0.043$ a month. The thin line is a simulated path with the same mean, the same length and
+those values. It wanders in the same slow way as the real data. The half-life of the estimate itself,
+$\hat\phi = 0.9966$, is 205 months, or 17.1 years. The readout shows it below the half-life of the rounded slider
+value.
 
 <Callout type="key">Persistence is memory. With $\phi$ close to 1, a shock today is still visible many years
 later, and the half-life measures how many.</Callout>
 
 ## <span class="section-tag">Formalisation</span> The AR(1) and the VAR(1)
 
+Each result comes with a picture, and its algebra sits in a **Derivation** toggle just after it.
+
+<SymbolTable>
+
+| Symbol | Meaning | Size or units | Colour |
+|---|---|---|---|
+| $\Signal{x_t}$ | The series in month $t$; in our data, the log dividend–price ratio $dp_t$ | log units | <span class="c-signal">signal</span> |
+| $\mu_x$, $\phi$ | Intercept and persistence of the AR(1): true values, never observed | number | none |
+| $\Err{\varepsilon_{t+1}}$, $\sigma_\varepsilon$ | The shock that arrives in month $t+1$, and its standard deviation | log units a month | <span class="c-error">error</span> |
+| $\mathbb{E}[\cdot]$, $\mathbb{E}_t[\cdot]$ | Expectation over all months; expectation given what is known in month $t$ | — | none |
+| $\Signal{\tilde x_t}$ | The gap from the mean, $x_t - \mathbb{E}[x]$ | log units | <span class="c-signal">signal</span> |
+| $k$, $j$ | A horizon in months, and a month inside it | count | none |
+| $T$ | Number of months in the sample | count | none |
+| $\mathit{ac}_k$ | Autocorrelation at lag $k$, $\operatorname{corr}(x_{t+k}, x_t)$, as in Chapter 4 | number | none |
+| $\bar x$, $\widehat{\mathit{ac}}_k$ | Sample mean of the $T$ months; sample autocorrelation at lag $k$ | log units; number | none |
+| $h$ | Half-life: months until half of a gap is expected to be gone | months | none |
+| $\Model{\hat\mu_x}$, $\Model{\hat\phi}$, $\hat\sigma_\varepsilon$ | OLS estimates: a hat marks an estimate | number | <span class="c-model">model</span> |
+| $\bar x_-$, $\bar x_+$ | Means of $x_1, \dots, x_{T-1}$ (this month) and of $x_2, \dots, x_T$ (next month) | log units | none |
+| $S_{00}$, $S_{01}$ | Sums over the $T - 1$ pairs of months: squared deviations of this month, and products of this month's and next month's deviations | squared log units | none |
+| $\mathrm{se}(\cdot)$ | Standard error of an estimate | number | none |
+| $\Signal{\vv{x}_t}$ | The two ratios of month $t$ stacked, $(dp_t, ep_t)'$ | $2 \times 1$ | <span class="c-signal">signal</span> |
+| $\vv\mu_x$, $\mm{A}$, $A_{jk}$ | Intercepts and the VAR matrix, with its entry in row $j$, column $k$ | $2 \times 1$, $2 \times 2$ | none |
+| $\Err{\vv\varepsilon_{t+1}}$ | The two shocks stacked | $2 \times 1$ | <span class="c-error">error</span> |
+| $\mm{I}$; $\Signal{\tilde{\vv{x}}_t}$ | The identity matrix; the gap vector $\vv{x}_t - \mathbb{E}[\vv{x}]$ | $2 \times 2$; $2 \times 1$ | none; <span class="c-signal">signal</span> |
+| $\Model{\hat{\mm{A}}}$ | The OLS estimate of $\mm{A}$ | $2 \times 2$ | <span class="c-model">model</span> |
+
+</SymbolTable>
+
+Bold letters are vectors and matrices; plain italic letters are numbers. So $x_t$ is one series in the AR(1), and
+$\vv{x}_t$ is the column of two series in the VAR.
+
 ### The model
 
-Write $\Signal{x_t}$ for the series at month $t$. An **AR(1)**, an autoregression of order one, says that next
-month's value depends only on this month's value and a new shock:
+An **AR(1)**, an autoregression of order one, says that next month's value depends only on this month's value and a
+new shock:
 
 $$
-\Signal{x_{t+1}} = \mu_x + \phi\,\Signal{x_t} + \Err{\varepsilon_{t+1}}.
+\Signal{x_{t+1}} = \mu_x + \phi\,\Signal{x_t} + \Err{\varepsilon_{t+1}}. \eqtag{5.1}
 $$
 
 The shock $\Err{\varepsilon_{t+1}}$ has mean zero and variance $\sigma_\varepsilon^2$. It is uncorrelated with
-$\Signal{x_t}$ and with every earlier value, so nobody can forecast it at $t$. The intercept $\mu_x$ is not the mean
-of $x$, as the next step shows. We assume $0 \le \phi < 1$.
+$\Signal{x_t}$ and with every earlier value, so nobody can forecast it at $t$. We assume $0 \le \phi < 1$. The top
+panel of the first widget draws one path of (5.1).
 
-### The mean
+### The mean and the gap
 
-If the series is **stationary**, its mean and variance are the same at every date. Take the mean of both sides.
-The shock has mean zero, so $\mathbb{E}[x_{t+1}] = \mu_x + \phi\,\mathbb{E}[x_t]$. Stationarity says the two means
-are the same number $\bar x$:
-
-$$
-\bar x = \mu_x + \phi\,\bar x
-\quad\Longrightarrow\quad
-\bar x = \frac{\mu_x}{1 - \phi}.
-$$
-
-Now subtract $\bar x = \mu_x + \phi\,\bar x$ from the model. The intercept drops out, and you get the gap form:
+If the series is **stationary**, its mean and variance are the same at every date. Then the mean is not the
+intercept $\mu_x$:
 
 $$
-\Signal{x_{t+1}} - \bar x = \phi\,(\Signal{x_t} - \bar x) + \Err{\varepsilon_{t+1}}.
+\mathbb{E}[x] = \frac{\mu_x}{1 - \phi}. \eqtag{5.2}
 $$
 
-This is the coffee rule. Each month keeps the share $\phi$ of the gap, and adds a shock.
+Measure each month by its gap from the mean, $\Signal{\tilde x_t} = \Signal{x_t} - \mathbb{E}[x]$. The intercept drops
+out, and you get the coffee rule: each month keeps the share $\phi$ of the gap, and adds a shock.
+
+$$
+\Signal{\tilde x_{t+1}} = \phi\,\Signal{\tilde x_t} + \Err{\varepsilon_{t+1}}. \eqtag{5.3}
+$$
+
+The widget draws (5.1) without its shock as a line: next month against this month. The line meets the 45° line,
+where next month equals this month, at the mean (5.2). The staircase is the coffee rule (5.3): from today's value,
+go to the line to read next month's expected value, across to the 45° line to make it the new "today", and repeat.
+
+<AR1Map client:visible />
+
+<p class="try-this"><strong>Try this:</strong> the widget opens with $\mu_x = 0.5$ and $\phi = 0.75$, so the mean is
+$0.5/0.25 = 2$. Today is 5, a gap of 3; after 6 steps, $0.75^6 = 0.178$ of it is left, 0.53. Now move $\phi$ to 0.5
+without touching $\mu_x$: the mean falls to 1. At $\phi = 0$ the mean is $\mu_x$ itself, and one step gets there.</p>
+
+<Derivation title="Where the mean (5.2) comes from">
+<Step tex="\Signal{x_{t+1}} = \mu_x + \phi\,\Signal{x_t} + \Err{\varepsilon_{t+1}}" why="the model, (5.1)" />
+<Step tex="\mathbb{E}[x_{t+1}] = \mu_x + \phi\,\mathbb{E}[x_t] + \mathbb{E}[\Err{\varepsilon_{t+1}}]" why="take the expectation of both sides: the expectation of a sum is the sum of the expectations, and constants come out" />
+<Step tex="\mathbb{E}[\Err{\varepsilon_{t+1}}] = 0" why="the shock has mean zero" />
+<Step tex="\mathbb{E}[x_{t+1}] = \mathbb{E}[x_t] = \mathbb{E}[x]" why="stationarity: the mean is the same number at every date" />
+<Step tex="\mathbb{E}[x] = \mu_x + \phi\,\mathbb{E}[x]" why="put steps 3 and 4 into step 2" />
+<Step tex="(1 - \phi)\,\mathbb{E}[x] = \mu_x" why="subtract $\phi\,\mathbb{E}[x]$ from both sides" />
+<Step tex="\mathbb{E}[x] = \frac{\mu_x}{1 - \phi}" why="divide by $1 - \phi$, which is positive because $\phi < 1$. This is (5.2)" />
+<Step tex="\mu_x = (1 - \phi)\,\mathbb{E}[x]" why="read backwards: the intercept equals the mean only when $\phi = 0$. At $\phi = 0.98$ it is 2% of the mean" />
+</Derivation>
+
+<Derivation title="Where the gap form (5.3) comes from">
+<Step tex="\Signal{x_{t+1}} = \mu_x + \phi\,\Signal{x_t} + \Err{\varepsilon_{t+1}}" why="the model, (5.1)" />
+<Step tex="\mathbb{E}[x] = \mu_x + \phi\,\mathbb{E}[x]" why="step 5 of the previous derivation" />
+<Step tex="\Signal{x_{t+1}} - \mathbb{E}[x] = \phi\,\Signal{x_t} - \phi\,\mathbb{E}[x] + \Err{\varepsilon_{t+1}}" why="subtract step 2 from step 1: $\mu_x$ appears on both and cancels" />
+<Step tex="= \phi\,\big(\Signal{x_t} - \mathbb{E}[x]\big) + \Err{\varepsilon_{t+1}}" why="take the common factor $\phi$ out of the first two terms" />
+<Step tex="\Signal{\tilde x_{t+1}} = \phi\,\Signal{\tilde x_t} + \Err{\varepsilon_{t+1}}" why="write each gap as $\tilde x = x - \mathbb{E}[x]$. This is (5.3)" />
+</Derivation>
+
+### Many months ahead
+
+Apply the coffee rule again and again. After $k$ months, the gap is today's gap shrunk $k$ times, plus every shock
+since, each shrunk once for every month it has been around:
+
+$$
+\Signal{\tilde x_{t+k}} = \undernote{\phi^k\,\Signal{\tilde x_t}}{today's gap, faded} + \Err{\undernote{\sum_{j=0}^{k-1} \phi^j\,\varepsilon_{t+k-j}}{shocks since, faded}}. \eqtag{5.4}
+$$
+
+The "weights" view draws the weights of (5.4). The newest shock counts fully; the one $j$ months back counts
+$\phi^j$; today's gap, the green bar, counts $\phi^k$.
+
+<ShockWeights client:visible />
+
+<p class="try-this"><strong>Try this:</strong> at $\phi = 0.9$ and $k = 24$, today's gap keeps a weight of only
+0.080, and the shock 12 months back counts 0.282. Push $\phi$ to 0.95: today's gap keeps 0.292 after two years.</p>
+
+<Derivation title="Iterating the gap form to (5.4)">
+<Step tex="\Signal{\tilde x_{t+1}} = \phi\,\Signal{\tilde x_t} + \Err{\varepsilon_{t+1}}" why="the gap form, (5.3)" />
+<Step tex="\Signal{\tilde x_{t+2}} = \phi\,\Signal{\tilde x_{t+1}} + \Err{\varepsilon_{t+2}}" why="the same rule one month later: add 1 to every date" />
+<Step tex="= \phi\,\big(\phi\,\Signal{\tilde x_t} + \Err{\varepsilon_{t+1}}\big) + \Err{\varepsilon_{t+2}}" why="put step 1 into step 2" />
+<Step tex="= \phi^2\,\Signal{\tilde x_t} + \phi\,\Err{\varepsilon_{t+1}} + \Err{\varepsilon_{t+2}}" why="multiply out the bracket" />
+<Step tex="\Signal{\tilde x_{t+3}} = \phi\,\Signal{\tilde x_{t+2}} + \Err{\varepsilon_{t+3}} = \phi^3\,\Signal{\tilde x_t} + \phi^2\,\Err{\varepsilon_{t+1}} + \phi\,\Err{\varepsilon_{t+2}} + \Err{\varepsilon_{t+3}}" why="the rule once more; put in step 4 and multiply out" />
+<Step tex="\Signal{\tilde x_{t+k}} = \phi^k\,\Signal{\tilde x_t} + \Err{\sum_{j=0}^{k-1} \phi^j\,\varepsilon_{t+k-j}}" why="the pattern of steps 4 and 5: the shock that arrives $j$ months before $t+k$ has weight $\phi^j$, with $\phi^0 = 1$. This is (5.4); the next steps check it for every $k$" />
+<Step tex="\Signal{\tilde x_{t+k+1}} = \phi\,\Signal{\tilde x_{t+k}} + \Err{\varepsilon_{t+k+1}}" why="suppose step 6 holds for some $k$, and apply the rule (5.3) once more" />
+<Step tex="= \phi^{k+1}\,\Signal{\tilde x_t} + \Err{\sum_{j=0}^{k-1} \phi^{j+1}\,\varepsilon_{t+k-j}} + \Err{\varepsilon_{t+k+1}}" why="put step 6 in and multiply by $\phi$" />
+<Step tex="= \phi^{k+1}\,\Signal{\tilde x_t} + \Err{\sum_{j=0}^{k} \phi^{j}\,\varepsilon_{t+k+1-j}}" why="rename $j + 1$ as $j$ in the sum, and the new shock is the term $j = 0$. This is step 6 with $k + 1$, so the pattern holds for every $k$ (induction)" />
+</Derivation>
+
+### The forecast
+
+Take the expectation of (5.4) at month $t$. Every shock in the sum arrives after $t$, so each one has expectation
+zero, and only the faded gap is left:
+
+$$
+\mathbb{E}_t[\Signal{\tilde x_{t+k}}] = \phi^k\,\Signal{\tilde x_t}, \qquad\text{that is}\qquad \mathbb{E}_t[\Signal{x_{t+k}}] = \mathbb{E}[x] + \phi^k\,\big(\Signal{x_t} - \mathbb{E}[x]\big). \eqtag{5.5}
+$$
+
+The expected gap shrinks by the factor $\phi$ every month, so the forecast slides back to the mean along a curve
+that gets flatter as it goes. That is the staircase of the map widget above, with $k$ steps, and the green bar of
+the weights view.
+
+<Derivation title="Where the forecast (5.5) comes from">
+<Step tex="\Signal{\tilde x_{t+k}} = \phi^k\,\Signal{\tilde x_t} + \Err{\sum_{j=0}^{k-1} \phi^j\,\varepsilon_{t+k-j}}" why="(5.4)" />
+<Step tex="\mathbb{E}_t[\Signal{\tilde x_{t+k}}] = \phi^k\,\mathbb{E}_t[\Signal{\tilde x_t}] + \sum_{j=0}^{k-1} \phi^j\,\mathbb{E}_t[\Err{\varepsilon_{t+k-j}}]" why="take the expectation given month $t$ of both sides: it is linear, like any expectation" />
+<Step tex="\mathbb{E}_t[\Signal{\tilde x_t}] = \Signal{\tilde x_t}" why="the gap of month $t$ is known in month $t$" />
+<Step tex="\mathbb{E}_t[\Err{\varepsilon_{t+k-j}}] = 0 \quad\text{for } j = 0, \dots, k-1" why="each of these shocks arrives in month $t + k - j \ge t + 1$, and nobody can forecast a shock before it arrives" />
+<Step tex="\mathbb{E}_t[\Signal{\tilde x_{t+k}}] = \phi^k\,\Signal{\tilde x_t}" why="put steps 3 and 4 into step 2" />
+<Step tex="\mathbb{E}_t[\Signal{x_{t+k}}] = \mathbb{E}[x] + \phi^k\,\big(\Signal{x_t} - \mathbb{E}[x]\big)" why="add the constant $\mathbb{E}[x]$ back to both sides: the same forecast in levels. This is (5.5)" />
+</Derivation>
 
 ### The variance
 
-Take the variance of both sides of the model. $\mu_x$ is a constant, and $\Err{\varepsilon_{t+1}}$ is uncorrelated
-with $\Signal{x_t}$, so there is no covariance term:
+The same sum gives the variance. Each past shock adds its own share, $\phi^{2j}\sigma_\varepsilon^2$, and the shares
+add up to a finite total because they shrink:
 
 $$
-\operatorname{Var}(x_{t+1}) = \phi^2 \operatorname{Var}(x_t) + \sigma_\varepsilon^2.
+\operatorname{Var}(x) = \sigma_\varepsilon^2\,\big(1 + \phi^2 + \phi^4 + \dots\big) = \frac{\sigma_\varepsilon^2}{1 - \phi^2}. \eqtag{5.6}
 $$
 
-Stationarity sets $\operatorname{Var}(x_{t+1}) = \operatorname{Var}(x_t) = \operatorname{Var}(x)$. Move the
-$\phi^2$ term to the left and divide:
+The "variance" view of the widget above stacks these shares. As $\phi$ gets close to 1, the bottom of (5.6) gets
+close to 0, and the variance grows without limit. Small monthly shocks add up to large swings, because the series
+never forgets them.
 
-$$
-\operatorname{Var}(x) = \frac{\sigma_\varepsilon^2}{1 - \phi^2}.
-$$
+<p class="try-this"><strong>Try this:</strong> in the shock widget, choose "variance". At $\phi = 0.9$ the limit
+is 5.26, so the series swings $\sqrt{5.26} = 2.29$ times as much as its shocks. The 24 months shown already add up
+to 5.23, 99% of it. At $\phi = 0.95$ the limit is 10.26.</p>
 
-As $\phi$ gets close to 1, the bottom gets close to 0, and the variance grows without limit. Small monthly shocks
-add up to large swings, because the series never forgets them. For the dividend–price ratio, the formula with
-$\hat\phi = 0.9966$ and $\hat\sigma_\varepsilon = 0.043$ gives a standard deviation of 0.52. The sample standard
-deviation of the log ratio is 0.45. The two are close but not equal, because $1 - \hat\phi^2$ is a small number
-that the data measure only roughly.
+For the dividend–price ratio, (5.6) with $\hat\phi = 0.9966$ and $\hat\sigma_\varepsilon = 0.043$ gives a standard
+deviation of 0.52. The sample standard deviation of the log ratio is 0.45. The two are close but not equal, because
+$1 - \hat\phi^2$ is a small number that the data measure only roughly.
 
-### Forecasts many steps ahead
+<Derivation title="Where the variance (5.6) comes from">
+<Step tex="\Signal{\tilde x_{t+1}} = \phi\,\Signal{\tilde x_t} + \Err{\varepsilon_{t+1}}" why="the gap form, (5.3)" />
+<Step tex="\Signal{\tilde x_{t+1}^2} = \phi^2\,\Signal{\tilde x_t^2} + 2\phi\,\Signal{\tilde x_t}\,\Err{\varepsilon_{t+1}} + \Err{\varepsilon_{t+1}^2}" why="square both sides: $(a + b)^2 = a^2 + 2ab + b^2$" />
+<Step tex="\mathbb{E}[\Signal{\tilde x_{t+1}^2}] = \phi^2\,\mathbb{E}[\Signal{\tilde x_t^2}] + 2\phi\,\mathbb{E}[\Signal{\tilde x_t}\,\Err{\varepsilon_{t+1}}] + \mathbb{E}[\Err{\varepsilon_{t+1}^2}]" why="take expectations, term by term" />
+<Step tex="\mathbb{E}[\Signal{\tilde x_t}\,\Err{\varepsilon_{t+1}}] = \operatorname{Cov}(x_t, \Err{\varepsilon_{t+1}}) = 0" why="both factors have mean zero, so the mean of their product is their covariance; the shock is uncorrelated with $x_t$" />
+<Step tex="\mathbb{E}[\Err{\varepsilon_{t+1}^2}] = \sigma_\varepsilon^2, \qquad \mathbb{E}[\Signal{\tilde x_t^2}] = \operatorname{Var}(x_t)" why="a variable with mean zero has its variance as mean square; $\tilde x_t$ is $x_t$ minus its mean" />
+<Step tex="\operatorname{Var}(x_{t+1}) = \phi^2\operatorname{Var}(x_t) + \sigma_\varepsilon^2" why="put steps 4 and 5 into step 3" />
+<Step tex="\operatorname{Var}(x) = \phi^2\operatorname{Var}(x) + \sigma_\varepsilon^2" why="stationarity: the variance is the same at $t$ and $t + 1$" />
+<Step tex="(1 - \phi^2)\operatorname{Var}(x) = \sigma_\varepsilon^2" why="subtract $\phi^2\operatorname{Var}(x)$ from both sides" />
+<Step tex="\operatorname{Var}(x) = \frac{\sigma_\varepsilon^2}{1 - \phi^2}" why="divide by $1 - \phi^2$, positive because $0 \le \phi < 1$. This is the right side of (5.6)" />
+</Derivation>
 
-Write the gap form for month $t+2$, and put in the gap form for month $t+1$:
-
-$$
-\begin{aligned}
-\Signal{x_{t+2}} - \bar x &= \phi\,(\Signal{x_{t+1}} - \bar x) + \Err{\varepsilon_{t+2}} \\
-&= \phi^2\,(\Signal{x_t} - \bar x) + \phi\,\Err{\varepsilon_{t+1}} + \Err{\varepsilon_{t+2}}.
-\end{aligned}
-$$
-
-Each step multiplies the old gap by $\phi$ once more and adds one new shock. After $k$ steps:
-
-$$
-\Signal{x_{t+k}} - \bar x = \phi^k\,(\Signal{x_t} - \bar x) + \sum_{j=0}^{k-1} \phi^j\,\Err{\varepsilon_{t+k-j}}.
-$$
-
-Now take the expectation given what you know at $t$. Every shock in the sum comes after $t$, so each one has
-expectation zero:
-
-$$
-\mathbb{E}_t[\Signal{x_{t+k}}] - \bar x = \phi^k\,(\Signal{x_t} - \bar x).
-$$
-
-This is the many-step forecast. The expected gap shrinks by the factor $\phi$ every month, so the forecast slides
-back to the mean along a curve that gets flatter as it goes.
+<Derivation title="The same variance as a sum of faded shocks, the middle of (5.6)">
+<Step tex="\Signal{\tilde x_{t+k}} - \phi^k\,\Signal{\tilde x_t} = \Err{\sum_{j=0}^{k-1} \phi^j\,\varepsilon_{t+k-j}}" why="(5.4), with today's faded gap moved to the left" />
+<Step tex="\operatorname{Var}\Big(\Err{\sum_{j=0}^{k-1} \phi^j\,\varepsilon_{t+k-j}}\Big) = \sum_{j=0}^{k-1} \phi^{2j}\,\sigma_\varepsilon^2" why="the shocks of different months are uncorrelated, so the variance of the sum is the sum of the variances; $\operatorname{Var}(c\,\varepsilon) = c^2\operatorname{Var}(\varepsilon)$ with $c = \phi^j$" />
+<Step tex="= \sigma_\varepsilon^2\,\big(1 + \phi^2 + \dots + \phi^{2(k-1)}\big) = \sigma_\varepsilon^2\,\frac{1 - \phi^{2k}}{1 - \phi^2}" why="the geometric sum $1 + q + \dots + q^{k-1} = (1 - q^k)/(1 - q)$ with $q = \phi^2$: multiply the sum by $q$ and subtract, as in Chapter 10's geometric sum" />
+<Step tex="\phi^{2k} \to 0 \text{ as } k \to \infty" why="$0 \le \phi < 1$: today's gap fades away, the green bar of the weights view" />
+<Step tex="\operatorname{Var}(x) = \sigma_\varepsilon^2\,\big(1 + \phi^2 + \phi^4 + \dots\big) = \frac{\sigma_\varepsilon^2}{1 - \phi^2}" why="let $k$ grow: the series is the sum of all its past shocks, faded. This is (5.6), the running total of the variance view" />
+</Derivation>
 
 ### Autocorrelation
 
-Multiply the $k$-step equation by $(\Signal{x_t} - \bar x)$ and take the mean. The future shocks are uncorrelated
-with $\Signal{x_t}$, so only the first term survives:
-$\operatorname{Cov}(x_{t+k}, x_t) = \phi^k \operatorname{Var}(x)$. Divide by $\operatorname{Var}(x)$ to get the
-correlation:
+How much does the series today tell you about the series $k$ months on? Its correlation, which (5.4) gives at once:
 
 $$
-\operatorname{corr}(x_{t+k}, x_t) = \Model{\phi^k}.
+\mathit{ac}_k = \operatorname{corr}(x_{t+k}, x_t) = \phi^k. \eqtag{5.7}
 $$
 
-That is the dashed curve in the widget. The solid curve is the **sample autocorrelation**. At lag $k$ it puts the
-sample mean $\bar x$ in place of the true one:
+That is the dashed curve in the first widget's bottom panel. The solid curve is the **sample autocorrelation**. It
+puts the sample mean $\bar x = \tfrac1T\sum_t x_t$ in place of the true one:
 
 $$
-\widehat{\operatorname{corr}}_k = \frac{\sum_{t=k+1}^{T} (x_t - \bar x)(x_{t-k} - \bar x)}{\sum_{t=1}^{T} (x_t - \bar x)^2}.
+\widehat{\mathit{ac}}_k = \frac{\sum_{t=k+1}^{T} (x_t - \bar x)(x_{t-k} - \bar x)}{\sum_{t=1}^{T} (x_t - \bar x)^2}. \eqtag{5.8}
 $$
+
+<Derivation title="Where the autocorrelation (5.7) comes from">
+<Step tex="\Signal{\tilde x_{t+k}}\,\Signal{\tilde x_t} = \phi^k\,\Signal{\tilde x_t^2} + \sum_{j=0}^{k-1} \phi^j\,\Err{\varepsilon_{t+k-j}}\,\Signal{\tilde x_t}" why="multiply both sides of (5.4) by $\tilde x_t$" />
+<Step tex="\mathbb{E}[\Signal{\tilde x_{t+k}}\,\Signal{\tilde x_t}] = \phi^k\,\mathbb{E}[\Signal{\tilde x_t^2}] + \sum_{j=0}^{k-1} \phi^j\,\mathbb{E}[\Err{\varepsilon_{t+k-j}}\,\Signal{\tilde x_t}]" why="take expectations, term by term" />
+<Step tex="\mathbb{E}[\Err{\varepsilon_{t+k-j}}\,\Signal{\tilde x_t}] = 0" why="each shock arrives after $t$, so it is uncorrelated with $x_t$; both have mean zero" />
+<Step tex="\operatorname{Cov}(x_{t+k}, x_t) = \phi^k\operatorname{Var}(x)" why="the mean product of two gaps is the covariance, and $\mathbb{E}[\tilde x_t^2] = \operatorname{Var}(x)$" />
+<Step tex="\operatorname{corr}(x_{t+k}, x_t) = \frac{\operatorname{Cov}(x_{t+k}, x_t)}{\sqrt{\operatorname{Var}(x_{t+k})}\,\sqrt{\operatorname{Var}(x_t)}} = \frac{\phi^k\operatorname{Var}(x)}{\operatorname{Var}(x)}" why="a correlation is the covariance over the two standard deviations, which are equal by stationarity" />
+<Step tex="\mathit{ac}_k = \phi^k" why="cancel $\operatorname{Var}(x)$, and name the autocorrelation at lag $k$ as Chapter 4 does. This is (5.7)" />
+</Derivation>
+
+<Derivation title="Why (5.8) is the sample version of (5.7)">
+<Step tex="\operatorname{corr}(x_{t+k}, x_t) = \frac{\mathbb{E}[\Signal{\tilde x_{t+k}}\,\Signal{\tilde x_t}]}{\mathbb{E}[\Signal{\tilde x_t^2}]}" why="steps 4 and 5 of the previous derivation: the covariance over the variance" />
+<Step tex="\Signal{\tilde x_t} \approx x_t - \bar x" why="the true mean is unknown; put the sample mean $\bar x$ in its place" />
+<Step tex="\mathbb{E}[\Signal{\tilde x_{t}}\,\Signal{\tilde x_{t-k}}] \approx \frac1T\sum_{t=k+1}^{T} (x_t - \bar x)(x_{t-k} - \bar x)" why="estimate the mean product by the average over the $T - k$ pairs $k$ months apart. Dividing by $T$ rather than $T - k$ is the usual choice; it shrinks the long lags a little towards zero" />
+<Step tex="\mathbb{E}[\Signal{\tilde x_t^2}] \approx \frac1T\sum_{t=1}^{T} (x_t - \bar x)^2" why="estimate the variance by the average squared deviation over all $T$ months" />
+<Step tex="\widehat{\mathit{ac}}_k = \frac{\sum_{t=k+1}^{T} (x_t - \bar x)(x_{t-k} - \bar x)}{\sum_{t=1}^{T} (x_t - \bar x)^2}" why="divide step 3 by step 4; the $1/T$ cancels. This is (5.8)" />
+</Derivation>
 
 ### The half-life
 
-The half-life $h$ is the horizon at which the expected gap is half of today's gap. By the forecast formula, that
-means $\phi^h = 1/2$. Take logs of both sides, $h \log\phi = \log(1/2)$, and divide by $\log\phi$:
+The half-life $h$ is the horizon at which the expected gap is half of today's gap. By the forecast (5.5), that
+means $\phi^h = 1/2$, so
 
 $$
-h = \frac{\log(1/2)}{\log\phi}.
+h = \frac{\log(1/2)}{\log\phi}. \eqtag{5.9}
 $$
 
-Both logs are negative, so $h$ is positive. At $\phi = 0.5$, $h = 1$ month. At $\phi = 0.98$, $h$ is 34 months.
-Close to 1, the half-life is very sensitive to $\phi$. That fact is the main limit of this chapter.
+Close to 1, a shortcut shows how the half-life behaves. It is proportional to one over the distance of $\phi$ from 1:
+
+$$
+h \approx \frac{\log 2}{1 - \phi} = \frac{0.693}{1 - \phi}. \eqtag{5.10}
+$$
+
+So halving the distance $1 - \phi$ doubles the half-life. The curve shows both formulas, and the dot sits at the
+estimate for the dividend–price ratio.
+
+<HalfLifeCurve client:visible band={false} />
+
+<p class="try-this"><strong>Try this:</strong> at $\hat\phi = 0.9966$ the half-life is 204.8 months, and the
+shortcut gives 205.1. Move $\phi$ from 0.9900 to 0.9950, half the distance from 1: the half-life doubles, from
+5.7 to 11.5 years. At the default example, $\phi = 0.98$, the two formulas give 34.3 and 34.7 months.</p>
+
+<Derivation title="Where the half-life (5.9) comes from">
+<Step tex="\mathbb{E}_t[\Signal{\tilde x_{t+h}}] = \phi^h\,\Signal{\tilde x_t}" why="the forecast (5.5) at horizon $h$" />
+<Step tex="\phi^h\,\Signal{\tilde x_t} = \tfrac12\,\Signal{\tilde x_t}" why="the definition of the half-life: half of today's gap is expected to be left" />
+<Step tex="\phi^h = \tfrac12" why="divide by $\tilde x_t$, which is not zero. The answer does not depend on the size of today's gap" />
+<Step tex="h\,\log\phi = \log\tfrac12" why="take logs of both sides: $\log(a^h) = h\log a$" />
+<Step tex="h = \frac{\log(1/2)}{\log\phi}" why="divide by $\log\phi$, which is negative for $0 < \phi < 1$. This is (5.9)" />
+<Step tex="\log\tfrac12 = -\log 2 = -0.693" why="both logs are negative, so $h$ is positive" />
+</Derivation>
+
+<Derivation title="Where the shortcut (5.10) comes from">
+<Step tex="\log y \approx y - 1 \quad\text{for } y \text{ near } 1" why="the tangent line of $\log y$ at $y = 1$: $\log 1 = 0$, and the slope $1/y$ is 1 there" />
+<Step tex="\log\phi \approx \phi - 1 = -(1 - \phi)" why="step 1 with $y = \phi$, which is close to 1" />
+<Step tex="h = \frac{\log(1/2)}{\log\phi} \approx \frac{-\log 2}{-(1 - \phi)}" why="put step 2 into (5.9), and $\log(1/2) = -\log 2$" />
+<Step tex="= \frac{\log 2}{1 - \phi}" why="the two minus signs cancel. This is (5.10)" />
+<Step tex="\log y < y - 1 \quad\Rightarrow\quad \frac{\log 2}{1 - \phi} > h" why="the log curve bends down, so it lies below its tangent: the shortcut is a little too long, by about $(1 - \phi)/2$ as a share, 1% at $\phi = 0.98$" />
+</Derivation>
 
 ### Estimating an AR(1), and what the data cannot tell you
 
-The AR(1) is a regression of $\Signal{x_{t+1}}$ on $\Signal{x_t}$, so OLS estimates it. On the log
-dividend–price ratio from shiller-monthly, 1881 to 2023, OLS gives $\hat\phi = 0.9966$ with a classical
+The AR(1) is a regression of $\Signal{x_{t+1}}$ on $\Signal{x_t}$ over the $T - 1$ pairs of months, so OLS estimates
+it with Chapter 3's formulas. Write $\bar x_-$ for the mean of $x_1, \dots, x_{T-1}$, the "this month" column, and
+$\bar x_+$ for the mean of $x_2, \dots, x_T$, the "next month" column:
+
+$$
+\Model{\hat\phi} = \frac{S_{01}}{S_{00}} = \frac{\sum_{t=1}^{T-1} (x_t - \bar x_-)(x_{t+1} - \bar x_+)}{\sum_{t=1}^{T-1} (x_t - \bar x_-)^2}, \qquad \Model{\hat\mu_x} = \bar x_+ - \Model{\hat\phi}\,\bar x_-. \eqtag{5.11}
+$$
+
+On the log dividend–price ratio from shiller-monthly, 1881 to 2023, OLS gives $\hat\phi = 0.9966$ with a classical
 standard error of 0.0023. The residual standard deviation is $\hat\sigma_\varepsilon = 0.043$.
 
-Now look at the range of two standard errors on each side. At the low end, $\phi = 0.9921$ gives a half-life of
-7.3 years. At the high end, $\phi$ is 1.0012, above 1. There the series never comes back, and the half-life is
-infinite. So the data are consistent with a half-life of seven years and with no half-life at all. Near 1, even
-the classical standard error is only a rough guide.
+Put the estimates into (5.2) and you get the long-run level the fitted AR(1) returns to. It is not the sample mean:
+
+$$
+\frac{\Model{\hat\mu_x}}{1 - \Model{\hat\phi}} = \undernote{\bar x_-}{sample mean} + \undernote{\frac{\bar x_+ - \bar x_-}{1 - \Model{\hat\phi}}}{end effect}, \qquad \bar x_+ - \bar x_- = \frac{x_T - x_1}{T - 1}. \eqtag{5.12}
+$$
+
+The ratio ended its sample far below where it began, so $\bar x_+$ is a little below $\bar x_-$. Divided by the tiny
+$1 - \hat\phi$, that little becomes a lot: the fitted level is a dividend–price ratio of 3.17%, while the mean of
+the sample is 3.76%. The "data" view shows why. Subtract $x_t$ from both sides of the AR(1), and each month's change is a
+line in its level with slope $\hat\phi - 1$. That line is almost flat, so where it crosses zero is poorly pinned down.
+
+<AR1Map client:visible view="data" />
+
+<p class="try-this"><strong>Try this:</strong> compare the pull back to the mean, $1 - \hat\phi = 0.0034$ a month
+per unit of gap, with the shock size, $\hat\sigma_\varepsilon = 0.043$. A gap of 0.5, far from the mean, is pulled
+back by 0.0017 a month, a twenty-fifth of a typical shock. Now switch to "the rule" and set $\phi = 0.9$: there the
+pull is plain to see.</p>
+
+<Derivation title="Where (5.11) comes from: the AR(1) is Chapter 3's regression">
+<Step tex="y_t = a + \beta\,x_t + \varepsilon_t" why="the regression of Chapter 3, with one regressor" />
+<Step tex="y \to x_{t+1}, \quad x \to x_t, \quad a \to \mu_x, \quad \beta \to \phi, \qquad t = 1, \dots, T - 1" why="(5.1) is this regression with next month on the left; the last month has no next month, so there are $T - 1$ pairs" />
+<Step tex="\bar y \to \bar x_+ = \frac{1}{T - 1}\sum_{t=1}^{T-1} x_{t+1}, \qquad \bar x \to \bar x_- = \frac{1}{T - 1}\sum_{t=1}^{T-1} x_t" why="the means of the two columns of pairs: they share all months but one at each end" />
+<Step tex="\Model{\hat\phi} = \frac{\sum_{t=1}^{T-1} (x_t - \bar x_-)(x_{t+1} - \bar x_+)}{\sum_{t=1}^{T-1} (x_t - \bar x_-)^2} = \frac{S_{01}}{S_{00}}" why="Chapter 3's equation 3.4, $\hat\beta = S_{xy}/S_{xx}$, renamed by step 2" />
+<Step tex="\Model{\hat\mu_x} = \bar x_+ - \Model{\hat\phi}\,\bar x_-" why="Chapter 3's equation 3.3, $\hat a = \bar y - \hat\beta\,\bar x$, renamed. This is (5.11)" />
+</Derivation>
+
+<Derivation title="Where the end effect (5.12) comes from">
+<Step tex="\frac{\Model{\hat\mu_x}}{1 - \Model{\hat\phi}} = \frac{\bar x_+ - \Model{\hat\phi}\,\bar x_-}{1 - \Model{\hat\phi}}" why="the mean (5.2) with the estimates, and $\hat\mu_x$ from (5.11)" />
+<Step tex="\bar x_+ - \Model{\hat\phi}\,\bar x_- = (1 - \Model{\hat\phi})\,\bar x_- + (\bar x_+ - \bar x_-)" why="add and subtract $\bar x_-$ on top" />
+<Step tex="\frac{\Model{\hat\mu_x}}{1 - \Model{\hat\phi}} = \bar x_- + \frac{\bar x_+ - \bar x_-}{1 - \Model{\hat\phi}}" why="divide both terms of step 2 by $1 - \hat\phi$" />
+<Step tex="(T - 1)(\bar x_+ - \bar x_-) = \sum_{t=1}^{T-1} x_{t+1} - \sum_{t=1}^{T-1} x_t = x_T - x_1" why="the two sums share $x_2, \dots, x_{T-1}$, which cancel; the first has $x_T$, the second $x_1$" />
+<Step tex="\bar x_+ - \bar x_- = \frac{x_T - x_1}{T - 1}" why="divide by $T - 1$. With step 3, this is (5.12): the end effect is small when the series ends where it began, and large when $1 - \hat\phi$ is small" />
+</Derivation>
+
+How precise is $\hat\phi$, and the half-life it implies? Chapter 3's classical standard error is
+$\mathrm{se}(\hat\phi) = \hat\sigma_\varepsilon/\sqrt{S_{00}}$. Its population version leads to a simple rule for the
+**relative** error of $1 - \hat\phi$, the distance that sets the half-life in (5.10):
+
+$$
+\mathrm{se}(\Model{\hat\phi}) \approx \sqrt{\frac{1 - \phi^2}{T - 1}}, \qquad \frac{\mathrm{se}(\Model{\hat\phi})}{1 - \phi} \approx \sqrt{\frac{2}{T\,(1 - \phi)}} \approx 1.70\sqrt{\frac{h}{T}}. \eqtag{5.13}
+$$
+
+The ratio $T/h$ counts the half-lives the sample holds: a series that comes back to its mean only a few times cannot
+tell you how fast it comes back. The shaded strip shows $\phi \pm 2$ standard errors and their half-lives.
+
+<HalfLifeCurve client:visible />
+
+<p class="try-this"><strong>Try this:</strong> the preset copies the dividend–price ratio: $T = 1{,}710$ months
+hold only 8.4 half-lives, so the relative error is 0.59 and the strip runs from a half-life of 7.8 years to none at
+all. Drag the sample length to 300 years: the strip still runs from 9.4 to 90.1 years. Then choose the default
+example, $\phi = 0.98$ and $T = 600$: half-lives from 1.6 to 15.4 years.</p>
+
+<Derivation title="Where the precision rule (5.13) comes from">
+<Step tex="\mathrm{se}(\Model{\hat\phi}) = \frac{\hat\sigma_\varepsilon}{\sqrt{S_{00}}}" why="Chapter 3's classical standard error of a slope with one regressor, $\hat\sigma/\sqrt{S_{xx}}$, in the names of (5.11)" />
+<Step tex="S_{00} = \sum_{t=1}^{T-1} (x_t - \bar x_-)^2 \approx (T - 1)\operatorname{Var}(x)" why="a sum of $T - 1$ squared deviations is about $T - 1$ times their mean, the variance" />
+<Step tex="\approx (T - 1)\,\frac{\sigma_\varepsilon^2}{1 - \phi^2}" why="the variance (5.6)" />
+<Step tex="\mathrm{se}(\Model{\hat\phi}) \approx \frac{\sigma_\varepsilon}{\sqrt{(T - 1)\,\sigma_\varepsilon^2/(1 - \phi^2)}} = \sqrt{\frac{1 - \phi^2}{T - 1}}" why="put step 3 into step 1 with $\hat\sigma_\varepsilon \approx \sigma_\varepsilon$; $\sigma_\varepsilon$ cancels. The left part of (5.13)" />
+<Step tex="\frac{\mathrm{se}(\Model{\hat\phi})}{1 - \phi} \approx \sqrt{\frac{(1 - \phi)(1 + \phi)}{(T - 1)(1 - \phi)^2}} = \sqrt{\frac{1 + \phi}{(T - 1)(1 - \phi)}}" why="divide by $1 - \phi = \sqrt{(1 - \phi)^2}$, and factor $1 - \phi^2 = (1 - \phi)(1 + \phi)$" />
+<Step tex="\approx \sqrt{\frac{2}{T\,(1 - \phi)}}" why="near 1, $1 + \phi \approx 2$; in a long sample $T - 1 \approx T$" />
+<Step tex="\approx \sqrt{\frac{2\,h}{T\log 2}} = \sqrt{\frac{2}{\log 2}}\,\sqrt{\frac{h}{T}} = 1.70\sqrt{\frac{h}{T}}" why="the shortcut (5.10) read backwards, $1 - \phi \approx \log 2/h$; and $\sqrt{2/0.693} = 1.70$. This is (5.13)" />
+<Step tex="\frac{\Delta h}{h} \approx -\frac{\Delta(1 - \phi)}{1 - \phi}" why="by (5.10) $h$ is proportional to $1/(1 - \phi)$, so a small error in $1 - \phi$ as a share is the same share of error in $h$, with the sign flipped" />
+</Derivation>
+
+On the data, the regression's own standard error is a little larger than (5.13) gives, 0.0023 against 0.0020,
+because the sample variance of the log ratio, $0.45^2$, is below the model's $0.52^2$. Take two of them on each
+side. At the low end, $\phi = 0.9921$ gives a half-life of 7.3 years. At the high end, $\phi$ is 1.0012, above 1.
+There the series never comes back, and the half-life is infinite. So the data are consistent with a half-life of
+seven years and with no half-life at all. Near 1, even the classical standard error is only a rough guide.
 
 The estimate also depends on the sample. From 1881 to 1951, $\hat\phi = 0.979$ and the half-life is 2.7 years.
 From 1952 to 2023, $\hat\phi = 0.995$ and the half-life is 12.7 years. Perhaps the true $\phi$ changed. Perhaps
@@ -208,57 +432,115 @@ in $\hat\phi$ is a huge error in the half-life.</Callout>
 
 ### Stacking series: the VAR(1)
 
-Often you want to forecast two or more series that move together. Stack them in a column vector $z_t$. Here we
-use the log dividend–price ratio $\Signal{dp_t}$ and the log **earnings–price ratio** $\Signal{ep_t}$, the
-earnings of the market over its price, in logs:
+Often you want to forecast two or more series that move together. Stack them in a column vector $\Signal{\vv{x}_t}$.
+Here we use the log dividend–price ratio $\Signal{dp_t}$ and the log **earnings–price ratio** $\Signal{ep_t}$, the
+earnings of the market over its price, in logs, so $\Signal{\vv{x}_t} = (\Signal{dp_t}, \Signal{ep_t})'$. A
+**VAR(1)**, a vector autoregression of order one, lets each series depend on last month's value of every series:
 
 $$
-z_t = \begin{pmatrix} \Signal{dp_t} \\ \Signal{ep_t} \end{pmatrix}.
+\dims{\Signal{\vv{x}_{t+1}}}{2 \times 1} = \dims{\vv\mu_x}{2 \times 1} + \dims{\mm{A}}{2 \times 2}\,\dims{\Signal{\vv{x}_t}}{2 \times 1} + \dims{\Err{\vv\varepsilon_{t+1}}}{2 \times 1},
+\qquad
+\mm{A} = \begin{pmatrix} A_{11} & A_{12} \\ A_{21} & A_{22} \end{pmatrix}. \eqtag{5.14}
 $$
 
-A **VAR(1)**, a vector autoregression of order one, lets each series depend on last month's value of every
-series. Measure $z_t$ from its mean, as in the gap form. Then:
+It is (5.1) in bold: the number $\phi$ becomes the matrix $\mm{A}$. The entry $A_{12}$ says how much this month's
+$\Signal{ep}$ moves next month's $\Signal{dp}$. If $A_{12} = A_{21} = 0$, the VAR is just two separate AR(1)s. We
+assume that the powers $\mm{A}^k$ shrink to zero as $k$ grows, the matrix version of $\phi < 1$.
+
+<MatrixShapes
+  title="The shapes in (5.14)"
+  ariaLabel="Boxes drawn to scale: the 2 by 1 column of next month's two ratios equals a 2 by 1 column of intercepts, plus the 2 by 2 matrix A times this month's 2 by 1 column, plus a 2 by 1 column of shocks."
+  caption="With two series every column has two entries and $\mm{A}$ is square; with $n$ series, $\mm{A}$ would be $n \times n$."
+  terms={[
+    { tex: "\\Signal{\\vv{x}_{t+1}}", rows: 2, cols: 1, dims: "2 \\times 1", color: "var(--c-signal)" },
+    { op: "=" },
+    { tex: "\\vv\\mu_x", rows: 2, cols: 1, dims: "2 \\times 1" },
+    { op: "+" },
+    { tex: "\\mm{A}", rows: 2, cols: 2, dims: "2 \\times 2" },
+    { tex: "\\Signal{\\vv{x}_t}", rows: 2, cols: 1, dims: "2 \\times 1", color: "var(--c-signal)" },
+    { op: "+" },
+    { tex: "\\Err{\\vv\\varepsilon_{t+1}}", rows: 2, cols: 1, dims: "2 \\times 1", color: "var(--c-error)" },
+  ]}
+/>
+
+<Derivation title="What (5.14) says, one row at a time">
+<MatrixShapes
+  title="Row times column"
+  ariaLabel="The 2 by 2 matrix A with entries A11, A12, A21, A22 times the column dp, ep gives the column A11 dp plus A12 ep, A21 dp plus A22 ep."
+  terms={[
+    { tex: "\\mm{A}", rows: 2, cols: 2, dims: "2 \\times 2", entries: [["A_{11}", "A_{12}"], ["A_{21}", "A_{22}"]] },
+    { tex: "\\Signal{\\vv{x}_t}", rows: 2, cols: 1, dims: "2 \\times 1", color: "var(--c-signal)", entries: [["dp_t"], ["ep_t"]] },
+    { op: "=" },
+    { tex: "\\mm{A}\\Signal{\\vv{x}_t}", rows: 2, cols: 1, dims: "2 \\times 1", entries: [["A_{11}\\,dp_t + A_{12}\\,ep_t"], ["A_{21}\\,dp_t + A_{22}\\,ep_t"]] },
+  ]}
+/>
+<Step tex="(\mm{A}\Signal{\vv{x}_t})_j = A_{j1}\,\Signal{dp_t} + A_{j2}\,\Signal{ep_t}" why="a matrix times a column: entry $j$ of the result is row $j$ of $\mm{A}$ times the column, entry by entry, added up" />
+<Step tex="\Signal{dp_{t+1}} = \mu_{x,1} + A_{11}\,\Signal{dp_t} + A_{12}\,\Signal{ep_t} + \Err{\varepsilon_{1,t+1}}" why="row 1 of (5.14): one regression of next month's $dp$ on this month's $dp$ and $ep$" />
+<Step tex="\Signal{ep_{t+1}} = \mu_{x,2} + A_{21}\,\Signal{dp_t} + A_{22}\,\Signal{ep_t} + \Err{\varepsilon_{2,t+1}}" why="row 2: the same for next month's $ep$" />
+<Step tex="A_{12} = A_{21} = 0 \;\Rightarrow\; \Signal{dp_{t+1}} = \mu_{x,1} + A_{11}\,\Signal{dp_t} + \Err{\varepsilon_{1,t+1}}" why="without the cross terms, each row is an AR(1) (5.1) with its own $\phi$, $A_{11}$ or $A_{22}$" />
+</Derivation>
+
+The mean and the gap form work exactly as before, with matrices in place of numbers:
 
 $$
-z_{t+1} = A\,z_t + \Err{\varepsilon_{t+1}},
+\mathbb{E}[\Signal{\vv{x}}] = (\mm{I} - \mm{A})^{-1}\,\vv\mu_x, \qquad \Signal{\tilde{\vv{x}}_{t+1}} = \mm{A}\,\Signal{\tilde{\vv{x}}_t} + \Err{\vv\varepsilon_{t+1}}. \eqtag{5.15}
 $$
 
-where $A$ is a $2 \times 2$ matrix:
+Here $\mm{I}$ is the $2 \times 2$ identity matrix, ones on the diagonal and zeros elsewhere, so $\mm{I}\vv{v} = \vv{v}$
+for every column $\vv{v}$; and $\Signal{\tilde{\vv{x}}_t} = \Signal{\vv{x}_t} - \mathbb{E}[\Signal{\vv{x}}]$ is the
+gap vector. The forecast follows as for the AR(1): each month multiplies the expected gap by $\mm{A}$ once more.
 
 $$
-A = \begin{pmatrix} a_{11} & a_{12} \\ a_{21} & a_{22} \end{pmatrix}.
+\mathbb{E}_t[\Signal{\tilde{\vv{x}}_{t+k}}] = \mm{A}^k\,\Signal{\tilde{\vv{x}}_t}. \eqtag{5.16}
 $$
 
-The entry $a_{12}$ says how much this month's $ep$ moves next month's $dp$. If $a_{12} = a_{21} = 0$, the VAR is
-just two separate AR(1)s.
+$\mm{A}^k$ is the matrix $\mm{A}$ multiplied by itself $k$ times. The "as a path" view draws (5.15) and (5.16)
+in the plane of the two gaps. The long-run level $\mathbb{E}[\vv{x}]$ is the origin, and the forecast is a path of
+points, one month apart, that ends there. Two AR(1)s would shrink each gap on its own; the cross terms of $\mm{A}$
+bend the path.
 
-The forecast works exactly as before, with a matrix in place of the number $\phi$. One month ahead, the shock has
-expectation zero, so $\mathbb{E}_t[z_{t+1}] = A\,z_t$. Two months ahead, apply the same rule to that forecast:
-$\mathbb{E}_t[z_{t+2}] = A\,\mathbb{E}_t[z_{t+1}] = A^2 z_t$. Each step multiplies by $A$ once more:
+<VARForecast client:visible view="plane" />
+
+<p class="try-this"><strong>Try this:</strong> from June 2023 at 120 months, the forecast starts at gaps of
+$-0.81$ for $\Signal{dp}$ and $-0.47$ for $\Signal{ep}$. Ten years on, the $\Signal{ep}$ gap has closed and turned
+positive, $+0.06$, while $\Signal{dp}$ is still $-0.30$ below its level. Switch to "two AR(1)s": each gap shrinks on its own,
+neither changes sign, and the path heads to the origin without crossing an axis.</p>
+
+<Derivation title="Where the mean and the gap form (5.15) come from">
+<Step tex="\mathbb{E}[\Signal{\vv{x}_{t+1}}] = \vv\mu_x + \mm{A}\,\mathbb{E}[\Signal{\vv{x}_t}]" why="take expectations of (5.14): each row is a sum of constants times variables, so the expectation of $\mm{A}\vv{x}_t$ is $\mm{A}$ times the expectation; the shocks have mean zero" />
+<Step tex="\mathbb{E}[\Signal{\vv{x}}] = \vv\mu_x + \mm{A}\,\mathbb{E}[\Signal{\vv{x}}]" why="stationarity: the mean vector is the same at every date" />
+<Step tex="\mm{I}\,\mathbb{E}[\Signal{\vv{x}}] - \mm{A}\,\mathbb{E}[\Signal{\vv{x}}] = (\mm{I} - \mm{A})\,\mathbb{E}[\Signal{\vv{x}}] = \vv\mu_x" why="subtract $\mm{A}\,\mathbb{E}[\vv{x}]$ from both sides, write $\mathbb{E}[\vv{x}] = \mm{I}\,\mathbb{E}[\vv{x}]$, and take the common factor out on the right" />
+<Step tex="(\mm{I} - \mm{A})\vv{v} = \vv{0} \;\Rightarrow\; \mm{A}\vv{v} = \vv{v} \;\Rightarrow\; \mm{A}^k\vv{v} = \vv{v} \text{ for every } k" why="$\mm{I} - \mm{A}$ has an inverse: if some column $\vv{v}$ had $\mm{A}\vv{v} = \vv{v}$, every power of $\mm{A}$ would leave it unchanged, so $\mm{A}^k\vv{v}$ could not shrink to zero unless $\vv{v} = \vv{0}$" />
+<Step tex="\mathbb{E}[\Signal{\vv{x}}] = (\mm{I} - \mm{A})^{-1}\,\vv\mu_x" why="multiply both sides of step 3 on the left by $(\mm{I} - \mm{A})^{-1}$, which step 4 shows exists. The left part of (5.15)" />
+<Step tex="\vv\mu_x = \mathbb{E}[\Signal{\vv{x}}] - \mm{A}\,\mathbb{E}[\Signal{\vv{x}}]" why="step 2, rearranged" />
+<Step tex="\Signal{\vv{x}_{t+1}} - \mathbb{E}[\Signal{\vv{x}}] = \mm{A}\,\Signal{\vv{x}_t} - \mm{A}\,\mathbb{E}[\Signal{\vv{x}}] + \Err{\vv\varepsilon_{t+1}}" why="put step 6 into (5.14) and subtract $\mathbb{E}[\vv{x}]$ from both sides" />
+<Step tex="\Signal{\tilde{\vv{x}}_{t+1}} = \mm{A}\,\Signal{\tilde{\vv{x}}_t} + \Err{\vv\varepsilon_{t+1}}" why="take $\mm{A}$ out on the left, $\mm{A}\vv{u} - \mm{A}\vv{w} = \mm{A}(\vv{u} - \vv{w})$, and name the gaps. The right part of (5.15)" />
+</Derivation>
+
+<Derivation title="Where the forecast (5.16) comes from">
+<Step tex="\Signal{\tilde{\vv{x}}_{t+2}} = \mm{A}\,\Signal{\tilde{\vv{x}}_{t+1}} + \Err{\vv\varepsilon_{t+2}} = \mm{A}\big(\mm{A}\,\Signal{\tilde{\vv{x}}_t} + \Err{\vv\varepsilon_{t+1}}\big) + \Err{\vv\varepsilon_{t+2}}" why="the gap form (5.15) one month later, with the gap form for $t + 1$ put in" />
+<Step tex="= \mm{A}^2\,\Signal{\tilde{\vv{x}}_t} + \mm{A}\,\Err{\vv\varepsilon_{t+1}} + \Err{\vv\varepsilon_{t+2}}" why="multiply out; $\mm{A}(\mm{A}\vv{v}) = (\mm{A}\mm{A})\vv{v} = \mm{A}^2\vv{v}$, because a product of matrices can be grouped either way" />
+<Step tex="\Signal{\tilde{\vv{x}}_{t+k}} = \mm{A}^k\,\Signal{\tilde{\vv{x}}_t} + \Err{\sum_{j=0}^{k-1} \mm{A}^j\,\vv\varepsilon_{t+k-j}}" why="repeat, as in the derivation of (5.4), with $\mm{A}^0 = \mm{I}$" />
+<Step tex="\mathbb{E}_t[\Signal{\tilde{\vv{x}}_{t+k}}] = \mm{A}^k\,\Signal{\tilde{\vv{x}}_t}" why="take $\mathbb{E}_t$: today's gap is known, and every shock in the sum arrives after $t$, so its forecast is zero. This is (5.16)" />
+<Step tex="\mm{A} = \begin{pmatrix} \phi_1 & 0 \\ 0 & \phi_2 \end{pmatrix} \;\Rightarrow\; \mm{A}^k = \begin{pmatrix} \phi_1^k & 0 \\ 0 & \phi_2^k \end{pmatrix}" why="with two separate AR(1)s, $\mm{A}$ is diagonal, and a product of diagonal matrices multiplies their diagonals: each gap shrinks on its own, as in (5.5)" />
+</Derivation>
+
+To estimate a VAR, run one OLS regression per row of (5.14). Each one has an intercept and last month's value of
+every series on the right. On shiller-monthly data, 1881 to 2023, OLS gives
 
 $$
-\mathbb{E}_t[z_{t+k}] = A^k z_t.
+\Model{\hat{\mm{A}}} = \begin{pmatrix} 0.989 & 0.012 \\ -0.007 & 0.997 \end{pmatrix}.
 $$
 
-$A^k$ is the matrix $A$ multiplied by itself $k$ times. To estimate a VAR, run one OLS regression per series. Each
-one has an intercept and last month's value of every series on the right. With a vector of intercepts $\mu_z$, the
-mean solves $\bar z = \mu_z + A\bar z$, so $\bar z = (I - A)^{-1} \mu_z$, the same step as for the AR(1).
-
-On shiller-monthly data, 1881 to 2023, OLS gives
-
-$$
-\hat A = \begin{pmatrix} 0.989 & 0.012 \\ -0.007 & 0.997 \end{pmatrix}.
-$$
-
-The entry 0.012 has a classical standard error of 0.0038, a $t$-statistic of 3.2. So a high earnings–price ratio,
-for a given dividend–price ratio, comes before a rising dividend–price ratio. The plain reading: when companies pay
-out a small share of their earnings, dividends tend to catch up later, or prices fall. The entry −0.007 has a
-standard error of 0.0040, a $t$-statistic of −1.7, so that link is weaker.
+The entry $\hat A_{12} = 0.012$ has a classical standard error of 0.0038, a $t$-statistic of 3.2. So a high
+earnings–price ratio, for a given dividend–price ratio, comes before a rising dividend–price ratio. The plain
+reading: when companies pay out a small share of their earnings, dividends tend to catch up later, or prices fall.
+The entry $\hat A_{21} = -0.007$ has a standard error of 0.0040, a $t$-statistic of $-1.7$, so that link is weaker.
 
 ## <span class="section-tag">Playground</span> Forecasting two ratios together
 
 The widget shows both ratios, 20 years either side of a month you choose, as percentages. The dashed lines are
-the forecast from that month. Faint lines show what really happened next.
+the forecast (5.16) from that month, turned back into levels. Faint lines show what really happened next.
 
 <VARForecast client:visible />
 
@@ -271,49 +553,68 @@ the long-run level in the VAR is 54%. The VAR expects that gap to close.</p>
 the faint lines. Ten years later, the dividend–price ratio was 2.02%. The VAR forecast 2.32% and the AR(1)s 1.63%.
 For the earnings–price ratio, the VAR forecast 7.11%, but the data show 4.59%.</p>
 
-So the VAR helps for one series and misses for the other. Be honest about what this widget can show. Both models
-are fitted on all of the data, including the years after the forecast month. An investor in 1999 could not have
-used these numbers. The long-run level itself is uncertain: the VAR puts the dividend–price ratio at 3.57% in the
-long run, and the AR(1) puts it at 3.17%. And a forecast from June 1932 slides down slowly, while the real ratio
-fell from 13.8% to 4.5% within a year. A linear model of averages cannot see a sharp rebound coming.
+So the VAR helps for one series and misses for the other. Both models are fitted on all of the data, including
+the years after the forecast month, which an investor in 1999 could not have used. The long-run level itself is uncertain: the VAR puts the dividend–price ratio at 3.57% in the
+long run, and the AR(1) puts it at 3.17%, by the end effect of (5.12). And a forecast from June 1932 slides down
+slowly, while the real ratio fell from 13.8% to 4.5% within a year. A linear model of averages cannot see a sharp
+rebound coming.
 
-## <span class="section-tag">Check yourself</span> Three questions
+## <span class="section-tag">Worked example</span> June 2023, by hand
 
-<Quiz
-  client:visible
-  question="A monthly series is an AR(1) with $\phi = 0.9$. What is its half-life?"
-  options={["About 0.9 months", "About 6.6 months", "About 9 months", "About 10 months"]}
-  answer={1}
-  explanation="$h = \log(1/2)/\log(0.9) = -0.693/-0.105 \approx 6.6$ months. Check: $0.9^{6.6} \approx 0.5$."
-/>
+<WorkedExample title="How far below normal was the dividend–price ratio in June 2023, for how long, and how sure are we?">
 
-<Quiz
-  client:visible
-  question="An AR(1) has $\phi = 0.8$ and shocks with standard deviation $\sigma_\varepsilon = 0.06$. What is the standard deviation of the series itself?"
-  options={["0.06", "0.075", "0.10", "0.30"]}
-  answer={2}
-  explanation="$\operatorname{Var}(x) = 0.06^2/(1 - 0.8^2) = 0.0036/0.36 = 0.01$, so the standard deviation is 0.10. Persistence makes the series swing more than its shocks."
-/>
+We fit the AR(1) to the log dividend–price ratio, January 1881 to June 2023. A computer adds up the sums over the
+1,709 pairs of months; the rest is arithmetic you can check, carried to six or seven digits.
 
-<Quiz
-  client:visible
-  question="A VAR(1) in deviations from the mean has $A = \begin{pmatrix} 0.5 & 0 \\ 0.5 & 0.5 \end{pmatrix}$ and today $z_t = (1, 0)'$. What is $\mathbb{E}_t[z_{t+2}]$?"
-  options={["$(0.25, 0)'$", "$(0.25, 0.5)'$", "$(0.5, 0.5)'$", "$(1, 1)'$"]}
-  answer={1}
-  explanation="$A^2 = \begin{pmatrix} 0.25 & 0 \\ 0.5 & 0.25 \end{pmatrix}$, so $A^2 z_t = (0.25, 0.5)'$. The second series starts at its mean, but the first one pushes it up through $a_{21}$."
-/>
+<Step tex="\bar x_- = -3.279338, \quad \bar x_+ = -3.279921, \quad S_{00} = 348.66555, \quad S_{01} = 347.48731" why="the means of the “this month” and “next month” columns, and the two sums of (5.11)" />
+<Step tex="\Model{\hat\phi} = \frac{S_{01}}{S_{00}} = \frac{347.48731}{348.66555} = 0.9966207, \qquad 1 - \Model{\hat\phi} = 0.0033793" why="the persistence, (5.11): rounded, 0.9966" />
+<Step tex="\bar x_+ - \bar x_- = \frac{x_T - x_1}{1709} = \frac{-4.146972 - (-3.150961)}{1709} = \frac{-0.996011}{1709} = -0.0005828" why="the end effect's top, (5.12): June 2023 against January 1881" />
+<Step tex="\frac{\Model{\hat\mu_x}}{1 - \Model{\hat\phi}} = -3.279338 + \frac{-0.0005828}{0.0033793} = -3.279338 - 0.172462 = -3.451800" why="the fitted long-run level, (5.12): the end effect moves it 0.17 below the sample mean" />
+<Step tex="e^{-3.451800} = 0.03169, \qquad e^{-3.279338} = 0.03765" why="back to ratios: a long-run level of 3.17%, against 3.8% for the typical level of the hook" />
+<Step tex="\Signal{\tilde x_T} = x_T - \frac{\Model{\hat\mu_x}}{1 - \Model{\hat\phi}} = -4.146972 - (-3.451800) = -0.695172" why="June 2023's gap: $e^{-4.146972} = 1.58\%$, about half of 3.17% in ratio terms ($e^{-0.695} = 0.50$)" />
+<Step tex="\log\Model{\hat\phi} = \log 0.9966207 = -0.0033850, \qquad h = \frac{-0.693147}{-0.0033850} = 204.77 \text{ months}" why="the half-life, (5.9)" />
+<Step tex="\frac{204.77}{12} = 17.06 \text{ years}, \qquad \frac{0.693147}{0.0033793} = 205.12 \text{ months}" why="in years, rounded 17.1; and the shortcut (5.10), only 0.35 months longer" />
+<Step tex="\Model{\hat\phi}^{120} = e^{120 \times (-0.0033850)} = e^{-0.406200} = 0.66618" why="how much of the gap is expected to be left after ten years, (5.5): $a^{120} = e^{120\log a}$" />
+<Step tex="0.66618 \times (-0.695172) = -0.463110, \qquad e^{-3.451800 - 0.463110} = e^{-3.914910} = 0.01994" why="the forecast (5.5) in ten years: a dividend–price ratio of 1.99%, the AR(1) forecast of the playground" />
+
+Now the precision. The computer gives the residual standard deviation, $\hat\sigma_\varepsilon = 0.042534$.
+
+<Step tex="\mathrm{se}(\Model{\hat\phi}) = \frac{\hat\sigma_\varepsilon}{\sqrt{S_{00}}} = \frac{0.042534}{\sqrt{348.66555}} = \frac{0.042534}{18.67259} = 0.0022779" why="the first step of the derivation of (5.13): rounded, 0.0023" />
+<Step tex="0.9966207 \pm 2 \times 0.0022779 = 0.9966207 \pm 0.0045558 \;\Rightarrow\; [\,0.9920649,\ 1.0011765\,]" why="two standard errors on each side" />
+<Step tex="h_{\text{low}} = \frac{-0.693147}{\log 0.9920649} = \frac{-0.693147}{-0.0079668} = 87.00 \text{ months} = 7.25 \text{ years}" why="the half-life at the low end, (5.9): rounded, 7.3 years" />
+<Step tex="1.0011765 > 1 \;\Rightarrow\; h_{\text{high}} = \infty" why="at the high end the gap never shrinks: no half-life at all" />
+
+The VAR answers the same question with both ratios. Its long-run levels, $(\mm{I} - \hat{\mm{A}})^{-1}\hat{\vv\mu}_x$
+from (5.15), are $-3.332525$ for $\Signal{dp}$ and $-2.709133$ for $\Signal{ep}$; in June 2023, $\Signal{ep_T} = -3.177431$.
+
+<Step tex="\Signal{\tilde{\vv{x}}_T} = \begin{pmatrix} -4.146972 + 3.332525 \\ -3.177431 + 2.709133 \end{pmatrix} = \begin{pmatrix} -0.814447 \\ -0.468298 \end{pmatrix}" why="the gap vector of June 2023, from the VAR's own levels" />
+<Step tex="\Model{\hat{\mm{A}}}\,\Signal{\tilde{\vv{x}}_T} = \begin{pmatrix} 0.989137 \times (-0.814447) + 0.012109 \times (-0.468298) \\ -0.006982 \times (-0.814447) + 0.997094 \times (-0.468298) \end{pmatrix}" why="one month ahead, (5.16) with $k = 1$: each row of $\hat{\mm{A}}$ times the gap vector" />
+<Step tex="= \begin{pmatrix} -0.805600 - 0.005671 \\ 0.005686 - 0.466937 \end{pmatrix} = \begin{pmatrix} -0.811271 \\ -0.461251 \end{pmatrix}" why="the products and sums: the low $ep$ holds the $dp$ gap open, so it closes by only 0.0032 in the month" />
+<Step tex="\Model{\hat{\mm{A}}}^{120} = \begin{pmatrix} 0.05903 & 0.53936 \\ -0.31098 & 0.41345 \end{pmatrix}" why="$\hat{\mm{A}}$ multiplied by itself 120 times, by computer" />
+<Step tex="0.05903 \times (-0.814447) + 0.53936 \times (-0.468298) = -0.048077 - 0.252581 = -0.300658" why="row 1 of $\hat{\mm{A}}^{120}\tilde{\vv{x}}_T$: the $dp$ gap in ten years, (5.16). Most of it now comes from today's $ep$ gap" />
+<Step tex="e^{-3.332525 - 0.300658} = e^{-3.633183} = 0.02643" why="back to a ratio: the VAR forecasts 2.64% in ten years, against 1.99% from the AR(1)" />
+
+<Callout type="key" title="What the numbers mean">
+In June 2023 the dividend–price ratio, 1.58%, was about half its fitted long-run level of 3.17%. The AR(1) expects
+half of that gap to close in 17 years, and a third of it in ten, to 1.99%. But two standard errors span a half-life
+of 7.3 years and none at all: 142 years of data hold only about eight half-lives. The VAR, which also watches the
+earnings–price ratio, expects a faster rise, to 2.64%. Both forecasts lean on long-run levels that the data pin down
+poorly.
+</Callout>
+
+</WorkedExample>
 
 ## <span class="section-tag">Recap & next up</span> What to remember
 
 - An AR(1) keeps the share $\phi$ of its gap from the mean each period:
-  $\mathbb{E}_t[x_{t+k}] - \bar x = \phi^k(x_t - \bar x)$.
+  $\mathbb{E}_t[x_{t+k}] - \mathbb{E}[x] = \phi^k(x_t - \mathbb{E}[x])$, with $\mathbb{E}[x] = \mu_x/(1 - \phi)$.
 - Its variance is $\sigma_\varepsilon^2/(1 - \phi^2)$, its autocorrelation at lag $k$ is $\phi^k$, and its
-  half-life is $\log(1/2)/\log\phi$.
+  half-life is $\log(1/2)/\log\phi \approx 0.693/(1 - \phi)$.
 - On shiller-monthly data, 1881 to 2023, the log dividend–price ratio has $\hat\phi = 0.9966$ (standard error
-  0.0023) and a half-life of 17.1 years. But two standard errors span seven years to forever, and the estimate
-  changes with the sample.
-- A VAR(1) stacks several series: $\mathbb{E}_t[z_{t+k}] = A^k z_t$. Cross terms in $A$ let one series forecast
-  another, as the earnings–price ratio does for the dividend–price ratio.
+  0.0023) and a half-life of 17.1 years. But two standard errors span seven years to forever, because the sample
+  holds only about eight half-lives, and the estimate changes with the sample.
+- A VAR(1) stacks several series: $\mathbb{E}_t[\tilde{\vv{x}}_{t+k}] = \mm{A}^k\tilde{\vv{x}}_t$. Cross terms in
+  $\mm{A}$ let one series forecast another, as the earnings–price ratio does for the dividend–price ratio.
 
 **Next up:** Chapter 6 looks at many series at once and asks how few common patterns, its principal components,
 explain most of their movement.
