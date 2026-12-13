@@ -5,12 +5,24 @@ chapter: 2
 difficulty: 1
 prerequisites: [1]
 summary: "How to estimate a mean return, a volatility and a Sharpe ratio, why the mean is so much harder to pin down, and how real returns differ from the normal curve."
+standard: true
 ---
 
 import SamplingErrorMean from '../../components/plots/SamplingErrorMean';
+import DriftFan from '../../components/plots/DriftFan';
+import TailWeights from '../../components/plots/TailWeights';
 import DistributionExplorer from '../../components/plots/DistributionExplorer';
+import MeanRuler from '../../components/plots/MeanRuler';
+import AnnualiseDiagram from '../../components/plots/AnnualiseDiagram';
+import SameEndDiagram from '../../components/plots/SameEndDiagram';
+import SqrtTangentDiagram from '../../components/plots/SqrtTangentDiagram';
+import SharpeSlopeDiagram from '../../components/plots/SharpeSlopeDiagram';
+import { MatrixShapes } from '../../components/plots/MatrixShapes';
 import Callout from '../../components/ui/Callout.astro';
-import { Quiz } from '../../components/ui/Quiz';
+import Derivation from '../../components/ui/Derivation.astro';
+import Step from '../../components/ui/Step.astro';
+import SymbolTable from '../../components/ui/SymbolTable.astro';
+import WorkedExample from '../../components/ui/WorkedExample.astro';
 
 ## <span class="section-tag">Hook</span> How sure are we about the reward for risk?
 
@@ -66,144 +78,347 @@ sample measures volatility well and the mean return badly.</Callout>
 
 ## <span class="section-tag">Formalisation</span> Means, standard errors and Sharpe ratios
 
-Write $\Ret{R^e_t}$ for the excess return in month $t$, for $t = 1, \dots, T$. We assume for now that the months
-are independent draws with the same mean $\mu = \mathbb{E}[\Ret{R^e_t}]$ and volatility
-$\sigma$. Chapter 4 relaxes the independence.
+Each result below comes with a picture of what it does. The algebra behind it sits in a **Derivation** toggle just
+after it: open it to follow every step, or skip it on a first reading.
+
+<SymbolTable>
+
+| Symbol | Meaning | Size or units | Colour |
+|---|---|---|---|
+| $\Ret{R^e_t}$ | Excess return of the market in month $t$, for $t = 1, \dots, T$ | decimal a month | <span class="c-return">return</span> |
+| $T$ | Number of months in the sample | count | none |
+| $\mu$, $\sigma$, $\sigma^2$ | True mean, volatility and variance of one month's excess return. Never observed | decimal a month; its square | none |
+| $\Model{\bar R^e}$ | Sample mean: the average of the $T$ returns, our estimate of $\mu$ | decimal a month | <span class="c-model">model</span> |
+| $\operatorname{Var}$, $\operatorname{Cov}$, $\mathbb{E}$ | Variance, covariance and mean (expectation) of random quantities | squared units; units | none |
+| $\mathrm{se}(\cdot)$, $\widehat{\mathrm{se}}(\cdot)$ | Standard error of an estimate, and its estimate from the data | units of the estimate | none |
+| $\Model{\hat\sigma^2}$, $\Model{\hat\sigma}$ | Sample variance, with divisor $T - 1$, and sample volatility | squared units; decimal a month | <span class="c-model">model</span> |
+| $t$ | $t$-statistic: an estimate's distance from a hypothesised value, in standard errors | number | none |
+| $Z$, $\Phi(\cdot)$, $\varphi(\cdot)$ | A standard normal variable, its cumulative distribution and its density | number | none |
+| $\mu_{\text{ann}}$, $\sigma_{\text{ann}}$ | Annual mean and volatility of the excess return | decimal a year | none |
+| $Y$, $k$ | Years in the sample, $Y = T/12$; periods per year in general ($k = 12$ for months) | count | none |
+| $\operatorname{skew}$, $\operatorname{kurt}$, $\operatorname{exkurt}$ | Skewness, kurtosis and excess kurtosis $\operatorname{kurt} - 3$; a hat marks their estimates | number | none |
+| $z$, $\hat z_t$ | Standardised return $(R^e - \mu)/\sigma$, its distance from the mean in standard deviations; its sample version for month $t$ | number | none |
+| $\hat s^2$ | Sample variance with divisor $T$, used in the skewness and kurtosis estimates | squared units | none |
+| $\tilde\sigma^2$ | Variance estimate that uses the true $\mu$ instead of $\bar R^e$, a step towards $\hat\sigma^2$ | squared units | none |
+| $SR$, $\Model{\widehat{SR}}$ | Sharpe ratio $\mu/\sigma$, and its estimate $\bar R^e/\hat\sigma$ | number a month | <span class="c-model">model</span> for the estimate |
+
+</SymbolTable>
+
+We assume for now that the months are **independent** draws with the same distribution: the same mean $\mu$, the same
+volatility $\sigma$, the same shape. Chapter 4 relaxes the independence.
 
 ### The sample mean and its standard error
 
 The **sample mean** is the plain average:
 
 $$
-\bar R^e = \frac1T \sum_{t=1}^{T} \Ret{R^e_t}.
+\Model{\bar R^e} = \frac1T \sum_{t=1}^{T} \Ret{R^e_t}. \eqtag{2.1}
 $$
 
-It is a random number, because the sample is random. Its variance tells us how far it typically lands from
-$\mu$. The variance of a sum of independent terms is the sum of their variances, and a constant factor
-$\tfrac1T$ comes out squared:
+There is a picture of (2.1) that explains much of this chapter. Add up the returns month by month, $R^e_1$, then
+$R^e_1 + R^e_2$, and so on: a path that ends at $\sum_t R^e_t = T\bar R^e$. A straight chord from the start to the end
+of the path climbs $T\bar R^e$ in $T$ months, so its slope is $\bar R^e$ a month. Only the two ends of the path
+matter; every wiggle in between cancels. The widget draws the path of the real market. Ignore the shaded fan for
+now; it comes with [(2.4)](#eq2.4).
+
+<DriftFan client:visible />
+
+<p class="try-this"><strong>Try this:</strong> on all 1,202 months, the path ends at 836.1%, and the chord's slope is
+8.3% a year. Now slide to the last 362 months, the 30 years from July 1996. The slope is 9.0% a year, but the fan
+opens to slopes from 3.2% to 14.8%.</p>
+
+The sample mean is a random number, because the sample is random. On average it hits $\mu$: each $R^e_t$ has mean
+$\mu$, so the average of $T$ of them has mean $T\mu/T = \mu$. How far it typically lands from $\mu$ is measured by its
+variance:
 
 $$
-\operatorname{Var}(\bar R^e) = \frac{1}{T^2} \sum_{t=1}^{T} \operatorname{Var}(\Ret{R^e_t})
-= \frac{1}{T^2} \cdot T\sigma^2 = \frac{\sigma^2}{T}.
+\operatorname{Var}(\Model{\bar R^e}) = \frac{\sigma^2}{T}. \eqtag{2.2}
 $$
 
-The **standard error** is the square root of this variance, the typical size of the estimation error:
+<Derivation title="Where the variance of the mean (2.2) comes from">
+<MatrixShapes
+  title="The T × T covariances of a sum of independent months"
+  ariaLabel="A square grid of T rows and T columns. Entry t, s is the covariance of month t and month s. The T entries on the diagonal are each sigma squared; every entry off the diagonal is zero, because different months are independent. Adding up the whole grid gives T times sigma squared."
+  caption="The variance of a sum adds up every entry of this grid. Independent months leave only the diagonal: $T$ entries of $\sigma^2$."
+  terms={[
+    { tex: "\\operatorname{Cov}(R^e_t, R^e_s)", rows: 4, cols: 4, dims: "T \\times T", entries: [["\\sigma^2", "0", "\\cdots", "0"], ["0", "\\sigma^2", "\\cdots", "0"], ["\\vdots", "\\vdots", "\\ddots", "\\vdots"], ["0", "0", "\\cdots", "\\sigma^2"]] },
+  ]}
+/>
+<Step tex="\mathbb{E}[\Model{\bar R^e}] = \frac1T\sum_t \mathbb{E}[\Ret{R^e_t}] = \frac1T \cdot T\mu = \mu" why="linearity of expectation: the mean of a sum is the sum of the means, and a constant factor $\tfrac1T$ comes out. So the sample mean is unbiased" />
+<Step tex="\Model{\bar R^e} - \mu = \frac1T\sum_t (\Ret{R^e_t} - \mu)" why="subtract $\mu = \tfrac1T \sum_t \mu$ from (2.1): $\mu$ added $T$ times, over $T$" />
+<Step tex="\operatorname{Var}(\Model{\bar R^e}) = \mathbb{E}\big[(\Model{\bar R^e} - \mu)^2\big] = \frac{1}{T^2}\,\mathbb{E}\Big[\Big(\sum_t (\Ret{R^e_t} - \mu)\Big)^2\Big]" why="a variance is the mean squared distance from the mean, which is $\mu$ by step 1; then step 2, with $(\tfrac1T)^2$ taken out" />
+<Step tex="\Big(\sum_t a_t\Big)^2 = \sum_t\sum_s a_t\,a_s" why="the square of a sum is the sum of the products of all $T^2$ pairs of its terms, with $a_t = R^e_t - \mu$" />
+<Step tex="\operatorname{Var}(\Model{\bar R^e}) = \frac{1}{T^2}\sum_t\sum_s \mathbb{E}\big[(\Ret{R^e_t} - \mu)(\Ret{R^e_s} - \mu)\big] = \frac{1}{T^2}\sum_t\sum_s \operatorname{Cov}(\Ret{R^e_t}, \Ret{R^e_s})" why="the mean of a sum is the sum of the means; each term is a covariance, the entry $(t, s)$ of the grid above" />
+<Step tex="\operatorname{Cov}(\Ret{R^e_t}, \Ret{R^e_s}) = 0 \text{ if } s \ne t, \qquad \operatorname{Cov}(\Ret{R^e_t}, \Ret{R^e_t}) = \operatorname{Var}(\Ret{R^e_t}) = \sigma^2" why="independent months have zero covariance; a variable's covariance with itself is its variance" />
+<Step tex="\operatorname{Var}(\Model{\bar R^e}) = \frac{1}{T^2}\cdot T\sigma^2 = \frac{\sigma^2}{T}" why="only the $T$ diagonal terms are left. This is (2.2)" />
+</Derivation>
+
+The **standard error** is the square root of this variance, the typical size of the estimation error. We do not know
+$\sigma$, so we estimate it from the same data, with the **sample variance** $\hat\sigma^2$:
 
 $$
-\mathrm{se}(\bar R^e) = \frac{\sigma}{\sqrt{T}}.
+\mathrm{se}(\Model{\bar R^e}) = \frac{\sigma}{\sqrt{T}}, \qquad
+\widehat{\mathrm{se}}(\Model{\bar R^e}) = \frac{\Model{\hat\sigma}}{\sqrt{T}}, \qquad
+\Model{\hat\sigma^2} = \frac{1}{T - 1}\sum_{t=1}^{T} \big(\Ret{R^e_t} - \Model{\bar R^e}\big)^2. \eqtag{2.3}
 $$
 
-We do not know $\sigma$, so we use the sample volatility $\hat\sigma$ in its place. This is the formula that the
-widget's "average standard error" uses. Two features matter. First, the error shrinks like $1/\sqrt{T}$: to halve
-it you need four times as much data. Second, the error is large when $\sigma$ is large compared with $\mu$. On
-the data, $\bar R^e = 0.70\%$ a month and $\hat\sigma = 5.30\%$ a month, so
+The sample variance divides by $T - 1$ rather than $T$, because the deviations are measured from $\bar R^e$, which was
+fitted to the same data and so sits a little closer to them than $\mu$ does. The second toggle shows that this makes
+$\hat\sigma^2$ right on average.
+
+Two features of (2.3) matter. First, the error shrinks like $1/\sqrt{T}$: to halve it you need four times as much data.
+Second, the error is large when $\sigma$ is large compared with $\mu$. The "spread vs T" view below plots the
+spread of the 1,000 simulated means, as a share of the true mean, against $T$ (filled dots). They sit on the
+curve $\sigma/(\mu\sqrt{T})$, the first formula of (2.3) over $\mu$.
+
+<SamplingErrorMean client:visible initialT={600} initialView="spread" />
+
+<p class="try-this"><strong>Try this:</strong> at 600 months the formula gives 36.7% and the dots 37%. Slide to 60
+months: the formula climbs to 116.2%, and the hollow dots of the volatility sit near 9%. Ignore the hollow dots
+until [(2.10)](#eq2.10).</p>
+
+<Derivation title="Where the standard error (2.3) comes from">
+<Step tex="\mathrm{se}(\Model{\bar R^e}) = \sqrt{\operatorname{Var}(\Model{\bar R^e})} = \sqrt{\frac{\sigma^2}{T}} = \frac{\sigma}{\sqrt{T}}" why="the standard error is the standard deviation of the estimate: the square root of (2.2)" />
+<Step tex="\widehat{\mathrm{se}}(\Model{\bar R^e}) = \frac{\Model{\hat\sigma}}{\sqrt{T}}" why="put the estimate $\hat\sigma$ in place of the unknown $\sigma$; this is what the widget’s “average standard error” computes" />
+</Derivation>
+
+<Derivation title="Why the sample variance in (2.3) divides by $T - 1$">
+<Step tex="\Ret{R^e_t} - \Model{\bar R^e} = (\Ret{R^e_t} - \mu) - (\Model{\bar R^e} - \mu)" why="add and subtract $\mu$" />
+<Step tex="\sum_t (\Ret{R^e_t} - \Model{\bar R^e})^2 = \sum_t (\Ret{R^e_t} - \mu)^2 - 2(\Model{\bar R^e} - \mu)\sum_t (\Ret{R^e_t} - \mu) + T(\Model{\bar R^e} - \mu)^2" why="square, $(p - q)^2 = p^2 - 2pq + q^2$, and add up over $t$; $\bar R^e - \mu$ is the same in every term" />
+<Step tex="\sum_t (\Ret{R^e_t} - \mu) = T(\Model{\bar R^e} - \mu)" why="multiply step 2 of the last derivation by $T$" />
+<Step tex="\sum_t (\Ret{R^e_t} - \Model{\bar R^e})^2 = \sum_t (\Ret{R^e_t} - \mu)^2 - T(\Model{\bar R^e} - \mu)^2" why="put step 3 into step 2: $-2T(\bar R^e - \mu)^2 + T(\bar R^e - \mu)^2$. Deviations from $\bar R^e$ are smaller than deviations from $\mu$" />
+<Step tex="\mathbb{E}\Big[\sum_t (\Ret{R^e_t} - \Model{\bar R^e})^2\Big] = T\sigma^2 - T\cdot\frac{\sigma^2}{T} = (T - 1)\,\sigma^2" why="take means: each $(R^e_t - \mu)^2$ has mean $\sigma^2$, and $(\bar R^e - \mu)^2$ has mean $\operatorname{Var}(\bar R^e) = \sigma^2/T$ by (2.2)" />
+<Step tex="\mathbb{E}[\Model{\hat\sigma^2}] = \frac{(T - 1)\,\sigma^2}{T - 1} = \sigma^2" why="divide by $T - 1$, as (2.3) does: on average, $\hat\sigma^2$ hits $\sigma^2$" />
+</Derivation>
+
+### How sure: the $t$-statistic and the band of two standard errors
+
+On the data, $\bar R^e = 0.70\%$ a month, $\hat\sigma = 5.30\%$ a month and $T = 1{,}202$, so
+$\widehat{\mathrm{se}}(\bar R^e) = 5.30\%/\sqrt{1202} = 0.15\%$ a month. Two numbers summarise what this says:
 
 $$
-\mathrm{se}(\bar R^e) = \frac{5.30\%}{\sqrt{1202}} = 0.15\% \text{ a month}.
+t = \frac{\Model{\bar R^e} - 0}{\widehat{\mathrm{se}}(\Model{\bar R^e})}, \qquad
+\Model{\bar R^e} \pm 2\,\widehat{\mathrm{se}}(\Model{\bar R^e}). \eqtag{2.4}
 $$
 
-The ratio $\bar R^e / \mathrm{se}(\bar R^e) = 4.5$ is the $t$-statistic of the hypothesis "the true mean is zero".
-The mean is 4.5 standard errors above zero, so a century is enough to say that the premium is positive. It is
-not enough to say how big it is. A range of two standard errors on each side covers the true mean in about 95%
-of samples, if the sample mean is close to normal.
+The first is the **$t$-statistic** of the hypothesis "the true mean is zero": how many standard errors the estimate
+sits above zero. Here $t = 4.5$, so a century is enough to say that the premium is positive. The second is a range
+that holds the true mean in about 95% of samples, if the sample mean is close to normal. It is not narrow: in annual
+terms it runs from 4.7% to 12.0%. The picture draws both. The bell is where the annual mean would land if the true mean
+were zero; the market's mean sits far out to the right. In the widget above, the fan holds the slopes of this band.
 
-### Why more frequent data does not help the mean
+<MeanRuler />
 
-To compare with yearly figures, multiply the monthly mean by 12: $\mu_{\text{ann}} = 12\mu$. A year is 12
-independent months, so its variance is $12\sigma^2$ and its volatility is $\sigma_{\text{ann}} = \sqrt{12}\,\sigma$.
-Now suppose the sample covers $T/12$ years. The standard error of the annual mean is
+<Derivation title="Why two standard errors cover the true mean in about 95% of samples, (2.4)">
+<Step tex="Z = \frac{\Model{\bar R^e} - \mu}{\mathrm{se}(\Model{\bar R^e})}" why="standardise: subtract the mean of $\bar R^e$, which is $\mu$, and divide by its standard deviation, (2.3). $Z$ has mean 0 and variance 1" />
+<Step tex="Z \approx \text{standard normal}" why="the central limit theorem, stated here and not derived: a mean of many independent terms with a finite variance is close to normal, whatever the shape of each term" />
+<Step tex="\Pr(-1.96 \le Z \le 1.96) = \Phi(1.96) - \Phi(-1.96) = 0.975 - 0.025 = 0.95" why="$\Phi$ is the standard normal cumulative distribution, from a table or the library" />
+<Step tex="-1.96\,\mathrm{se} \le \Model{\bar R^e} - \mu \le 1.96\,\mathrm{se}" why="multiply the inequalities in step 3 by $\mathrm{se} > 0$, using step 1" />
+<Step tex="\Model{\bar R^e} - 1.96\,\mathrm{se} \le \mu \le \Model{\bar R^e} + 1.96\,\mathrm{se}" why="move $\mu$ to the middle: subtract $\bar R^e$ from all three parts and multiply by $-1$, which flips both inequalities" />
+<Step tex="\Model{\bar R^e} \pm 2\,\widehat{\mathrm{se}}(\Model{\bar R^e})" why="round 1.96 up to 2, and put the estimate $\widehat{\mathrm{se}}$ in place of $\mathrm{se}$: about 95%, when $T$ is large" />
+<Step tex="t = \frac{\Model{\bar R^e} - 0}{\widehat{\mathrm{se}}(\Model{\bar R^e})} \approx Z \text{ if } \mu = 0" why="step 1 with $\mu = 0$ and the estimated standard error. A value of $|t|$ above 2 would happen in fewer than 5% of samples if the true mean were zero" />
+</Derivation>
+
+### Annualising, and why more frequent data does not help the mean
+
+To compare with yearly figures, we treat a year's excess return as the sum of its 12 monthly ones. (Compounding adds
+small cross-products that this ignores; Chapter 1's log returns add up exactly.) Then
 
 $$
-\mathrm{se}(12\,\bar R^e) = \frac{12\,\sigma}{\sqrt{T}} = \frac{\sqrt{12}\,\sigma \cdot \sqrt{12}}{\sqrt{T}}
-= \frac{\sigma_{\text{ann}}}{\sqrt{T/12}}.
+\mu_{\text{ann}} = 12\,\mu, \qquad \sigma_{\text{ann}} = \sqrt{12}\,\sigma. \eqtag{2.5}
 $$
 
-The number of months has disappeared. Only the number of *years* is left. Daily data over the same years would
-give the same answer, because the mean depends on the drift, and only a longer span shows more drift. On our
-data, $\sigma_{\text{ann}} = 18.4\%$ and there are 100 years, so the standard error is 1.8% a year. To bring it
-down to 1% a year, you would need $(18.4/1)^2$, about 340 years of data.
+Means add up month by month. So do variances, when the months are independent. The volatility is the square root
+of the variance, so it grows with $\sqrt{12} \approx 3.46$, not with 12.
+
+<AnnualiseDiagram />
+
+<Derivation title="Where the annual mean and volatility (2.5) come from">
+<Step tex="R^e_{\text{year}} = \sum_{j=1}^{12} \Ret{R^e_j}" why="a year's excess return as the sum of its 12 monthly ones, the approximation stated above" />
+<Step tex="\mu_{\text{ann}} = \mathbb{E}[R^e_{\text{year}}] = \sum_{j=1}^{12} \mathbb{E}[\Ret{R^e_j}] = 12\,\mu" why="linearity of expectation: each month has mean $\mu$" />
+<Step tex="\operatorname{Var}(R^e_{\text{year}}) = \sum_{j=1}^{12}\sum_{l=1}^{12} \operatorname{Cov}(\Ret{R^e_j}, \Ret{R^e_l}) = 12\,\sigma^2" why="steps 4 to 6 of the derivation of (2.2), without the factor $1/T^2$: only the 12 diagonal terms are left" />
+<Step tex="\sigma_{\text{ann}} = \sqrt{12\,\sigma^2} = \sqrt{12}\,\sigma" why="the volatility is the square root of the variance" />
+</Derivation>
+
+Now suppose the sample covers $Y = T/12$ years. The standard error of the annual mean $12\bar R^e$ is
+
+$$
+\mathrm{se}(12\,\Model{\bar R^e}) = \frac{\sigma_{\text{ann}}}{\sqrt{Y}}. \eqtag{2.6}
+$$
+
+The number of months has disappeared. Only the number of *years* is left. Daily data over the same years would give
+the same answer, because the mean is the slope of the chord in the drift widget, and the chord sees only the two ends
+of the path. Sampling more often adds points between the ends, and nothing at the ends. Only a longer span moves the
+far end further out.
+
+<SameEndDiagram />
+
+<Derivation title="Where (2.6) comes from, at any sampling frequency">
+<Step tex="\operatorname{Var}(12\,\Model{\bar R^e}) = 12^2\,\operatorname{Var}(\Model{\bar R^e}) = \frac{144\,\sigma^2}{T}" why="a constant factor comes out of a variance squared: $\operatorname{Var}(cX) = \mathbb{E}[(cX - c\,\mathbb{E}X)^2] = c^2\operatorname{Var}(X)$; then (2.2)" />
+<Step tex="\mathrm{se}(12\,\Model{\bar R^e}) = \frac{12\,\sigma}{\sqrt{T}}" why="take the square root" />
+<Step tex="= \frac{\sqrt{12}\,\sigma \cdot \sqrt{12}}{\sqrt{T}} = \frac{\sqrt{12}\,\sigma}{\sqrt{T/12}}" why="write $12 = \sqrt{12}\cdot\sqrt{12}$, and move one $\sqrt{12}$ under the square root below" />
+<Step tex="= \frac{\sigma_{\text{ann}}}{\sqrt{Y}}" why="$\sqrt{12}\,\sigma = \sigma_{\text{ann}}$ by (2.5), and $T/12 = Y$. This is (2.6)" />
+<Step tex="\mathrm{se}(k\,\bar R^e_{(k)}) = \frac{k\,\sigma_{(k)}}{\sqrt{kY}} = \frac{\sqrt{k}\,\sigma_{(k)}}{\sqrt{Y}} = \frac{\sigma_{\text{ann}}}{\sqrt{Y}}" why="the same steps with $k$ periods a year, $kY$ observations, mean $\bar R^e_{(k)}$ and volatility $\sigma_{(k)}$ a period. (2.5) with $k$ in place of 12 gives $\sqrt{k}\,\sigma_{(k)} = \sigma_{\text{ann}}$: the answer does not depend on $k$" />
+</Derivation>
+
+On our data, $\hat\sigma_{\text{ann}} = 18.4\%$ and there are 100 years, so the standard error is 1.8% a year. To bring it
+down to 1% a year, you would need $\sigma_{\text{ann}}/\sqrt{Y} = 1\%$, so $\sqrt{Y} = 18.4$ and $Y = 18.4^2$: about
+340 years of data.
+
+### Skewness and fat tails
+
+Mean and volatility do not describe the whole shape of returns. Two more numbers help. Write
+$z = (\Ret{R^e} - \mu)/\sigma$ for a return measured in standard deviations from the mean. **Skewness** measures
+whether the distribution leans to one side, and **kurtosis** measures the weight of the tails, the very large moves in
+either direction:
+
+$$
+\operatorname{skew} = \mathbb{E}[z^3] = \frac{\mathbb{E}\big[(\Ret{R^e} - \mu)^3\big]}{\sigma^3}, \eqtag{2.7}
+$$
+
+$$
+\operatorname{exkurt} = \operatorname{kurt} - 3, \qquad \operatorname{kurt} = \mathbb{E}[z^4] = \frac{\mathbb{E}\big[(\Ret{R^e} - \mu)^4\big]}{\sigma^4}. \eqtag{2.8}
+$$
+
+Cubing keeps the sign, so big losses push skewness down and big gains push it up. The fourth power makes big moves
+count enormously: a month 5 standard deviations out adds $5^4 = 625$ to the sum, a month 1 standard deviation out adds 1.
+A normal distribution has skewness 0 and kurtosis 3, so we subtract 3: a positive **excess kurtosis** means
+**fat tails**, more extreme months than a normal with the same volatility predicts.
+
+The estimates replace each expectation by an average over the sample and each true moment by the sample one:
+$\widehat{\operatorname{skew}} = \tfrac1T\sum_t \hat z_t^3$ and $\widehat{\operatorname{kurt}} = \tfrac1T\sum_t \hat z_t^4$, with
+$\hat z_t = (R^e_t - \bar R^e)/\hat s$ and $\hat s^2 = \tfrac1T\sum_t (R^e_t - \bar R^e)^2$. (By the usual convention for
+these two, $\hat s^2$ divides by $T$, not $T - 1$; for $T = 1{,}202$ the two differ by less than 0.1%.)
+
+The widget splits each sum into bins of $\hat z_t$. Each bar is its bin's share of the sum, so the bars add up to the
+skewness (the "z³" view, for (2.7)) or the kurtosis (the "z⁴" view, for (2.8)). The dashed curve is a normal's share.
+
+<TailWeights client:visible />
+
+<p class="try-this"><strong>Try this:</strong> in the kurtosis view, the bars add up to 10.37, against 3 for a
+normal. The 17 months beyond three standard deviations, 1.4% of the sample, supply 83% of it; April 1933 alone adds
+2.23. Now choose the skewness view: the 6 big up-months add +0.92, the 11 big down-months −0.61, and the other 1,185
+months −0.16. The skewness, 0.15, is what is left of a tug of war between two tails.</p>
+
+<Derivation title="Why a normal has skewness 0 and kurtosis 3, the zero points of (2.7) and (2.8)">
+<Step tex="\varphi(z) = \frac{1}{\sqrt{2\pi}}\,e^{-z^2/2}" why="the density of a standard normal $Z$, with mean 0 and variance $\mathbb{E}[Z^2] = 1$" />
+<Step tex="\varphi'(z) = -z\,\varphi(z)" why="chain rule: the derivative of $e^{u}$ is $e^{u}u'$, with $u = -z^2/2$ and $u' = -z$" />
+<Step tex="\mathbb{E}[Z^3] = \int_{-\infty}^{\infty} z^3\varphi(z)\,dz = 0" why="$z^3\varphi(z)$ is odd: at $-z$ it takes minus its value at $z$, so the two halves cancel" />
+<Step tex="\mathbb{E}[Z^4] = \int_{-\infty}^{\infty} z^3 \cdot z\varphi(z)\,dz = -\int_{-\infty}^{\infty} z^3\varphi'(z)\,dz" why="split $z^4 = z^3 \cdot z$ and use step 2" />
+<Step tex="= -\Big[z^3\varphi(z)\Big]_{-\infty}^{\infty} + \int_{-\infty}^{\infty} 3z^2\varphi(z)\,dz" why="integration by parts, $\int u\,dv = uv - \int v\,du$, with $u = z^3$ and $v = \varphi(z)$" />
+<Step tex="= 0 + 3\,\mathbb{E}[Z^2] = 3" why="$z^3\varphi(z) \to 0$ at both ends, because $e^{-z^2/2}$ shrinks faster than any power of $z$ grows; $\mathbb{E}[Z^2] = 1$" />
+<Step tex="\Ret{R^e} = \mu + \sigma Z \;\Rightarrow\; z = \frac{\Ret{R^e} - \mu}{\sigma} = Z" why="a normal return with mean $\mu$ and volatility $\sigma$ is a shifted and stretched standard normal" />
+<Step tex="\operatorname{skew} = \mathbb{E}[Z^3] = 0, \qquad \operatorname{kurt} = \mathbb{E}[Z^4] = 3, \qquad \operatorname{exkurt} = 0" why="put step 7 into (2.7) and (2.8), then use steps 3 and 6" />
+</Derivation>
 
 ### Why the volatility is easy
 
-For the variance, every month counts. Suppose for a moment that we knew $\mu$. Then the variance estimate is an
-average of the squared deviations $(\Ret{R^e_t} - \mu)^2$, and the same rule as above gives its variance:
+For the variance, every month counts. To see why, suppose for a moment that we knew $\mu$, and estimated the variance
+by the average squared deviation, $\tilde\sigma^2 = \tfrac1T\sum_t (\Ret{R^e_t} - \mu)^2$. It is the sample mean of the
+squared deviations, so (2.2) gives its variance, with the variance of one squared deviation in place of $\sigma^2$:
 
 $$
-\operatorname{Var}(\hat\sigma^2) = \frac{1}{T}\operatorname{Var}\big((\Ret{R^e_t} - \mu)^2\big)
-= \frac{\mathbb{E}[(\Ret{R^e_t} - \mu)^4] - \sigma^4}{T}.
+\operatorname{Var}(\tilde\sigma^2) = \frac{\mathbb{E}\big[(\Ret{R^e_t} - \mu)^4\big] - \sigma^4}{T} = \frac{(2 + \operatorname{exkurt})\,\sigma^4}{T}. \eqtag{2.9}
 $$
 
-<details>
-<summary>Every step to the standard error of $\hat\sigma$</summary>
-
-1. For any random variable $Y$, $\operatorname{Var}(Y) = \mathbb{E}[Y^2] - (\mathbb{E}[Y])^2$. With
-   $Y = (\Ret{R^e_t} - \mu)^2$, $\mathbb{E}[Y^2] = \mathbb{E}[(\Ret{R^e_t} - \mu)^4]$ and $\mathbb{E}[Y] = \sigma^2$.
-   That is the last step above.
-2. The fourth moment, divided by $\sigma^4$, is the kurtosis. Write it as $3 + \text{excess kurtosis}$, because
-   a normal distribution has kurtosis 3. Then
-   $\operatorname{Var}(\hat\sigma^2) = (2 + \text{excess kurtosis})\,\sigma^4/T$.
-3. A small change in $\sigma^2$ changes $\sigma = \sqrt{\sigma^2}$ by that change divided by $2\sigma$, the
-   derivative of the square root. So $\mathrm{se}(\hat\sigma) \approx \mathrm{se}(\hat\sigma^2)/(2\sigma)$.
-4. Substitute: $\mathrm{se}(\hat\sigma) \approx \sigma^2\sqrt{(2 + \text{excess kurtosis})/T}\,/\,(2\sigma) =
-   \sigma\sqrt{(2 + \text{excess kurtosis})/(4T)}$.
-5. Using $\bar R^e$ in place of the unknown $\mu$ changes this only by terms of order $1/T$, which are small when
-   $T$ is large.
-
-</details>
-
-For normal returns the excess kurtosis is 0, and the result is simple:
+The fourth moment is the sum the "z⁴" view of the last widget splits into bars, times $\sigma^4$: fat tails make
+squared deviations very uneven, and so make the variance estimate noisy. Taking the square root gives the error of the
+volatility, as a share of its size:
 
 $$
-\frac{\mathrm{se}(\hat\sigma)}{\sigma} \approx \frac{1}{\sqrt{2T}}.
+\frac{\mathrm{se}(\Model{\hat\sigma})}{\sigma} \approx \sqrt{\frac{2 + \operatorname{exkurt}}{4T}}
+\;\overset{\text{normal}}{=}\; \frac{1}{\sqrt{2T}}. \eqtag{2.10}
 $$
 
-This shrinks with the number of *observations*, not the number of years. With 1,202 months it is 2.0%. Compare
-the mean: its standard error is 22% of its size. That is the whole puzzle of the Hook in two formulas. Real
-returns have fat tails, which raise the error of $\hat\sigma$; we come back to this in the Playground.
+This shrinks with the number of *observations*, not the number of years. The hollow dots in the "spread vs T" view
+above sit on the curve $1/\sqrt{2T}$: 2.9% at 600 months, against 36.7% for the mean. With 1,202 months it is 2.0%.
+Compare the mean: its standard error is 22% of its size. That is the whole puzzle of the Hook in two formulas.
+
+<Derivation title="Where the variance of the variance estimate (2.9) comes from">
+<Step tex="\tilde\sigma^2 = \frac1T\sum_t W_t, \qquad W_t = (\Ret{R^e_t} - \mu)^2" why="name each month's squared deviation $W_t$: $\tilde\sigma^2$ is their sample mean" />
+<Step tex="\mathbb{E}[W_t] = \sigma^2" why="the variance is the mean squared deviation from the mean" />
+<Step tex="\operatorname{Var}(\tilde\sigma^2) = \frac{\operatorname{Var}(W_t)}{T}" why="the $W_t$ are independent with the same distribution, because the months are; so the steps of (2.2) apply with $W_t$ in place of $R^e_t$" />
+<Step tex="\operatorname{Var}(W) = \mathbb{E}\big[(W - \mathbb{E}W)^2\big] = \mathbb{E}[W^2] - 2\,\mathbb{E}[W]\,\mathbb{E}[W] + (\mathbb{E}W)^2 = \mathbb{E}[W^2] - (\mathbb{E}W)^2" why="expand the square and take means term by term; $\mathbb{E}W$ is a constant" />
+<Step tex="\mathbb{E}[W^2] = \mathbb{E}\big[(\Ret{R^e} - \mu)^4\big], \qquad (\mathbb{E}W)^2 = \sigma^4" why="$W^2$ is the fourth power of the deviation; step 2" />
+<Step tex="\operatorname{Var}(\tilde\sigma^2) = \frac{\mathbb{E}\big[(\Ret{R^e} - \mu)^4\big] - \sigma^4}{T}" why="put step 5 into steps 4 and 3. This is the first form of (2.9)" />
+<Step tex="\mathbb{E}\big[(\Ret{R^e} - \mu)^4\big] = \operatorname{kurt}\cdot\sigma^4 = (3 + \operatorname{exkurt})\,\sigma^4" why="(2.8), multiplied by $\sigma^4$" />
+<Step tex="\operatorname{Var}(\tilde\sigma^2) = \frac{(3 + \operatorname{exkurt} - 1)\,\sigma^4}{T} = \frac{(2 + \operatorname{exkurt})\,\sigma^4}{T}" why="put step 7 into step 6. This is the second form of (2.9)" />
+</Derivation>
+
+<Derivation title="Where the error of the volatility (2.10) comes from">
+<SqrtTangentDiagram />
+<Step tex="\sigma = g(\sigma^2), \qquad g(v) = \sqrt{v}" why="the volatility is the square root of the variance" />
+<Step tex="g'(v) = \frac{1}{2\sqrt{v}}, \qquad g'(\sigma^2) = \frac{1}{2\sigma}" why="power rule: $\sqrt{v} = v^{1/2}$ has derivative $\tfrac12 v^{-1/2}$" />
+<Step tex="\tilde\sigma - \sigma = g(\tilde\sigma^2) - g(\sigma^2) \approx g'(\sigma^2)\,(\tilde\sigma^2 - \sigma^2) = \frac{\tilde\sigma^2 - \sigma^2}{2\sigma}" why="replace the curve by its tangent at $\sigma^2$, the picture above (the delta method). The error of the tangent shrinks faster than $\tilde\sigma^2 - \sigma^2$ as $T$ grows" />
+<Step tex="\operatorname{Var}(\tilde\sigma) \approx \frac{\operatorname{Var}(\tilde\sigma^2)}{4\sigma^2}" why="take variances of step 3: $\operatorname{Var}(cX) = c^2\operatorname{Var}(X)$ with $c = 1/(2\sigma)$, and $\sigma^2$ is a constant" />
+<Step tex="= \frac{(2 + \operatorname{exkurt})\,\sigma^4}{4\sigma^2\,T} = \frac{(2 + \operatorname{exkurt})\,\sigma^2}{4T}" why="(2.9); cancel $\sigma^2$" />
+<Step tex="\frac{\mathrm{se}(\tilde\sigma)}{\sigma} \approx \frac1\sigma\sqrt{\frac{(2 + \operatorname{exkurt})\,\sigma^2}{4T}} = \sqrt{\frac{2 + \operatorname{exkurt}}{4T}}" why="take the square root and divide by $\sigma$" />
+<Step tex="\sqrt{\frac{2 + 0}{4T}} = \frac{1}{\sqrt{2T}}" why="a normal has $\operatorname{exkurt} = 0$, by the last toggle of the skewness section" />
+<Step tex="\Model{\hat\sigma^2} = \frac{1}{T - 1}\Big[\sum_t (\Ret{R^e_t} - \mu)^2 - T(\Model{\bar R^e} - \mu)^2\Big] = \frac{T}{T - 1}\Big[\tilde\sigma^2 - (\Model{\bar R^e} - \mu)^2\Big]" why="now use $\bar R^e$ for the unknown $\mu$: (2.3) with step 4 of the $T - 1$ toggle, and $\sum_t (R^e_t - \mu)^2 = T\tilde\sigma^2$" />
+<Step tex="\mathbb{E}\big[(\Model{\bar R^e} - \mu)^2\big] = \frac{\sigma^2}{T}, \qquad \frac{T}{T - 1} = 1 + \frac{1}{T - 1}" why="(2.2). So $\hat\sigma^2$ and $\tilde\sigma^2$ differ by terms of size $\sigma^2/T$, while $\tilde\sigma^2 - \sigma^2$ is of size $\sigma^2/\sqrt{T}$ by (2.9). For large $T$, (2.10) holds for $\hat\sigma$ too" />
+</Derivation>
+
+Real returns have fat tails, which raise the error of $\hat\sigma$; the Playground puts in the market's excess
+kurtosis.
 
 ### The Sharpe ratio
 
 The **Sharpe ratio** measures the reward per unit of risk:
 
 $$
-SR = \frac{\mathbb{E}[\Ret{R^e}]}{\sigma(\Ret{R^e})}.
+SR = \frac{\mathbb{E}[\Ret{R^e}]}{\sigma(\Ret{R^e})} = \frac{\mu}{\sigma}, \qquad \Model{\widehat{SR}} = \frac{\Model{\bar R^e}}{\Model{\hat\sigma}}. \eqtag{2.11}
 $$
 
-On the monthly data, $SR = 0.70\% / 5.30\% = 0.13$. To annualise, put the annual mean over the annual
+On the monthly data, $\widehat{SR} = 0.70\% / 5.30\% = 0.13$. To annualise, put the annual mean over the annual
 volatility:
 
 $$
-SR_{\text{ann}} = \frac{12\mu}{\sqrt{12}\,\sigma} = \sqrt{12}\,\frac{\mu}{\sigma} = \sqrt{12}\,SR.
+SR_{\text{ann}} = \frac{\mu_{\text{ann}}}{\sigma_{\text{ann}}} = \sqrt{12}\,SR. \eqtag{2.12}
 $$
 
-So the market's annual Sharpe ratio is $\sqrt{12} \times 0.13 = 0.45$. The $\sqrt{12}$ comes from the
-volatility, and it assumes independent months. If returns were correlated from month to month, $\sqrt{12}$ would
-be the wrong factor.
+So the market's annual Sharpe ratio is $\sqrt{12} \times 0.13 = 0.45$. The $\sqrt{12}$ comes from the volatility, and
+it assumes independent months. If returns were correlated from month to month, $\sqrt{12}$ would be the wrong factor.
 
-How precise is 0.45? Volatility is measured well, so almost all the error comes from the mean. Treat
-$\sigma_{\text{ann}}$ as known. Then the error of $SR_{\text{ann}}$ is the error of the annual mean divided by
-$\sigma_{\text{ann}}$, which is $1/\sqrt{T/12}$. With 100 years, that is 0.10. So a century says that the Sharpe
-ratio is about 0.45, give or take 0.10.
-
-### Skewness and fat tails
-
-Mean and volatility do not describe the whole shape of returns. Two more numbers help. **Skewness** measures
-whether the distribution leans to one side:
+How precise is 0.45? Volatility is measured well, so almost all the error comes from the mean. Treating
+$\sigma$ as known,
 
 $$
-\text{skewness} = \frac{\mathbb{E}[(\Ret{R^e} - \mu)^3]}{\sigma^3}.
+\mathrm{se}(\Model{\widehat{SR}}_{\text{ann}}) \approx \frac{1}{\sqrt{Y}}. \eqtag{2.13}
 $$
 
-Cubing keeps the sign, so big losses push skewness down and big gains push it up. **Excess kurtosis** measures
-the weight of the tails, the very large moves in either direction:
+With 100 years, that is 0.10. So a century says that the Sharpe ratio is about 0.45, give or take 0.10. The picture
+shows all three formulas. The Sharpe ratio is the slope of the ray from the origin to a point (volatility, mean), so
+(2.11) is a slope; annualising moves the point $\sqrt{12}$ times further right and 12 times higher, which steepens the
+ray by $\sqrt{12}$, (2.12); and the bar of two standard errors on the annual mean becomes a fan of slopes from 0.25 to
+0.65, (2.13).
 
-$$
-\text{excess kurtosis} = \frac{\mathbb{E}[(\Ret{R^e} - \mu)^4]}{\sigma^4} - 3.
-$$
+<SharpeSlopeDiagram />
 
-The fourth power makes big moves count enormously. A normal distribution has skewness 0 and excess kurtosis 0.
-A positive excess kurtosis means **fat tails**: more extreme months than a normal with the same volatility
-predicts. Our library estimates both by replacing each expectation with a sample average.
+<Derivation title="Where the annual Sharpe ratio (2.12) comes from">
+<Step tex="SR_{\text{ann}} = \frac{\mu_{\text{ann}}}{\sigma_{\text{ann}}} = \frac{12\,\mu}{\sqrt{12}\,\sigma}" why="(2.11) for a year, with (2.5)" />
+<Step tex="= \frac{\sqrt{12}\cdot\sqrt{12}\,\mu}{\sqrt{12}\,\sigma} = \sqrt{12}\,\frac{\mu}{\sigma} = \sqrt{12}\,SR" why="write $12 = \sqrt{12}\cdot\sqrt{12}$ and cancel one $\sqrt{12}$. This is (2.12)" />
+</Derivation>
+
+<Derivation title="Where the standard error of the Sharpe ratio (2.13) comes from">
+<Step tex="\Model{\widehat{SR}}_{\text{ann}} = \sqrt{12}\,\frac{\Model{\bar R^e}}{\Model{\hat\sigma}}" why="(2.12) applied to the estimates of (2.11)" />
+<Step tex="\Model{\widehat{SR}}_{\text{ann}} - SR_{\text{ann}} \approx \sqrt{12}\,\frac{\Model{\bar R^e} - \mu}{\sigma}" why="treat $\hat\sigma$ as the true $\sigma$: its relative error, (2.10), is a small fraction of the mean's" />
+<Step tex="\operatorname{Var}(\Model{\widehat{SR}}_{\text{ann}}) \approx \frac{12}{\sigma^2}\operatorname{Var}(\Model{\bar R^e}) = \frac{12}{\sigma^2}\cdot\frac{\sigma^2}{T} = \frac{12}{T}" why="$\operatorname{Var}(cX) = c^2\operatorname{Var}(X)$ with $c = \sqrt{12}/\sigma$; then (2.2)" />
+<Step tex="\mathrm{se}(\Model{\widehat{SR}}_{\text{ann}}) \approx \sqrt{\frac{12}{T}} = \frac{1}{\sqrt{T/12}} = \frac{1}{\sqrt{Y}}" why="take the square root; $T/12 = Y$. This is (2.13)" />
+</Derivation>
+
+<Derivation title="How much the error of $\hat\sigma$ adds to (2.13)">
+<Step tex="\Model{\widehat{SR}} - SR = \frac{\Model{\bar R^e}}{\Model{\hat\sigma}} - \frac{\mu}{\sigma} \approx \frac{\Model{\bar R^e} - \mu}{\sigma} - \frac{\mu}{\sigma^2}\,(\Model{\hat\sigma} - \sigma)" why="replace $f(a, b) = a/b$ by its tangent plane at $(\mu, \sigma)$: $\partial f/\partial a = 1/b$ and $\partial f/\partial b = -a/b^2$, the two-variable delta method" />
+<Step tex="\Model{\hat\sigma} - \sigma \approx \frac{\tilde\sigma^2 - \sigma^2}{2\sigma}" why="step 3 of the last toggle, with $\hat\sigma$ for $\tilde\sigma$: they differ by terms of size $\sigma/T$ (its steps 8 and 9)" />
+<Step tex="\Model{\widehat{SR}} - SR \approx \frac1\sigma\Big[(\Model{\bar R^e} - \mu) - \frac{SR}{2\sigma}\,(\tilde\sigma^2 - \sigma^2)\Big]" why="put step 2 into step 1 and write $\mu/\sigma = SR$" />
+<Step tex="\operatorname{Cov}(\Model{\bar R^e}, \tilde\sigma^2) = \frac{1}{T^2}\sum_t\sum_s \mathbb{E}\big[(\Ret{R^e_t} - \mu)(\Ret{R^e_s} - \mu)^2\big] = \frac{\mathbb{E}\big[(\Ret{R^e} - \mu)^3\big]}{T} = \frac{\operatorname{skew}\cdot\sigma^3}{T}" why="for $s \ne t$ the months are independent and $\mathbb{E}[R^e_t - \mu] = 0$, so only the $T$ terms with $s = t$ are left; then (2.7)" />
+<Step tex="\operatorname{Var}(A - cB) = \operatorname{Var}(A) - 2c\operatorname{Cov}(A, B) + c^2\operatorname{Var}(B)" why="expand $\mathbb{E}[((A - \mathbb{E}A) - c(B - \mathbb{E}B))^2]$" />
+<Step tex="\operatorname{Var}(\Model{\widehat{SR}}) \approx \frac{1}{\sigma^2}\Big[\frac{\sigma^2}{T} - 2\,\frac{SR}{2\sigma}\,\frac{\operatorname{skew}\,\sigma^3}{T} + \frac{SR^2}{4\sigma^2}\,\frac{(2 + \operatorname{exkurt})\,\sigma^4}{T}\Big]" why="step 5 on the bracket of step 3, with $A = \bar R^e$, $B = \tilde\sigma^2$, $c = SR/(2\sigma)$, then (2.2), step 4 and (2.9)" />
+<Step tex="= \frac{1 - SR\cdot\operatorname{skew} + SR^2\,(2 + \operatorname{exkurt})/4}{T}" why="cancel the powers of $\sigma$ in each term" />
+<Step tex="\mathrm{se}(\Model{\widehat{SR}}_{\text{ann}}) \approx \sqrt{\frac{1 - SR\cdot\operatorname{skew} + SR^2\,(2 + \operatorname{exkurt})/4}{Y}}" why="$\widehat{SR}_{\text{ann}} = \sqrt{12}\,\widehat{SR}$ multiplies the variance by 12, and $T/12 = Y$. With $SR = 0$ the bracket is 1: (2.13)" />
+<Step tex="0.131211 \times 0.152818 = 0.020051, \qquad 0.131211^2 \times 9.371764/4 = 0.040337" why="the two terms of the bracket for the market: monthly $\widehat{SR} = 0.131211$, skewness 0.152818 and $2 + \widehat{\operatorname{exkurt}} = 9.371764$" />
+<Step tex="1 - 0.020051 + 0.040337 = 1.020286" why="the bracket of step 8" />
+<Step tex="\sqrt{\frac{1.020286}{100.1667}} = \sqrt{0.010186} = 0.1009" why="divide by $Y = 1202/12$: 0.10, 1% more than the 0.0999 of (2.13). Treating $\sigma$ as known costs almost nothing" />
+</Derivation>
 
 ## <span class="section-tag">Playground</span> Are monthly returns normal?
 
@@ -232,51 +447,82 @@ read too much into a single skewness number.
 
 There is a deeper reason for fat tails. Volatility was 28.1% a year before 1947 and 14.9% a year from 1947 on.
 A mix of calm and wild periods looks fat-tailed even if each period alone were normal: the wild months supply
-the extremes, the calm ones the tall middle. Later chapters treat volatility that changes over time.
+the extremes, the calm ones the tall middle. The toggle below works this out: a mix of two normals with the
+volatilities of the two subsamples has an excess kurtosis of 1.4. The data have 7.4, because each period also has fat
+tails of its own: an excess kurtosis of 4.9 before 1947 and 1.7 after.
+Later chapters treat volatility that changes over time.
 
-Fat tails also hurt the variance estimate. Plug the excess kurtosis of 7.4 into the formula of the Formalisation:
-the standard error of $\hat\sigma$ is 4.4% of its size, not 2.0%. That is still five times better than the mean.
+<Derivation title="Why a mix of calm and wild periods has fat tails">
+<Step tex="\Ret{R^e} = \sigma_J\,Z" why="a simple model: in a wild period ($J = 1$, probability $p$) the variance is $v_1$, in a calm one ($J = 2$) it is $v_2$; $Z$ is standard normal, independent of $J$. The mean is set to zero to keep the algebra short" />
+<Step tex="\mathbb{E}[(\Ret{R^e})^2] = \mathbb{E}[\sigma_J^2]\,\mathbb{E}[Z^2] = p\,v_1 + (1 - p)\,v_2" why="the mean of a product of independent variables is the product of the means; $\mathbb{E}[Z^2] = 1$" />
+<Step tex="\mathbb{E}[(\Ret{R^e})^4] = \mathbb{E}[\sigma_J^4]\,\mathbb{E}[Z^4] = 3\,\big(p\,v_1^2 + (1 - p)\,v_2^2\big)" why="the same rule; $\mathbb{E}[Z^4] = 3$ from the normal toggle" />
+<Step tex="\operatorname{kurt} = \frac{3\,\big(p\,v_1^2 + (1 - p)\,v_2^2\big)}{\big(p\,v_1 + (1 - p)\,v_2\big)^2}" why="(2.8) with $\mu = 0$: the fourth moment over the squared variance" />
+<Step tex="p\,v_1^2 + (1 - p)\,v_2^2 - \big(p\,v_1 + (1 - p)\,v_2\big)^2 = p(1 - p)(v_1 - v_2)^2 \ge 0" why="expand the square: $p v_1^2 - p^2v_1^2 = p(1 - p)v_1^2$, the same for $v_2$, and the cross term is $-2p(1 - p)v_1v_2$" />
+<Step tex="\operatorname{kurt} \ge 3" why="by step 5 the top of step 4 is at least 3 times its bottom, with equality only if $v_1 = v_2$: any mix of two volatilities has fat tails" />
+<Step tex="\operatorname{kurt} = \frac{3\,(0.2047 \times 65.81^2 + 0.7953 \times 18.46^2)}{(0.2047 \times 65.81 + 0.7953 \times 18.46)^2} = 4.38" why="the market: $p = 246/1202$ months before 1947, monthly variances $\hat\sigma^2$ of 65.81 and 18.46 in squared percent. Excess kurtosis 1.38" />
+</Derivation>
+
+Fat tails also hurt the variance estimate. Plug the excess kurtosis of 7.4 into [(2.10)](#eq2.10): the standard error
+of $\hat\sigma$ is 4.4% of its size, not 2.0%. That is still five times better than the mean.
 
 <Callout type="warning">A normal curve fitted to monthly returns understates crashes. A "five-standard-deviation
 month" sounds impossible under the normal, yet the US market has had several. Report skewness and excess
 kurtosis next to the volatility.</Callout>
 
-## <span class="section-tag">Check yourself</span> Three questions
+## <span class="section-tag">Worked example</span> The hook's numbers, by hand
 
-<Quiz
-  client:visible
-  question="You estimate a mean return from 25 years of monthly data. How many years of data do you need to halve its standard error?"
-  options={["50 years", "100 years", "25 years, but with daily data", "About 35 years"]}
-  answer={1}
-  explanation="The standard error shrinks like $1/\sqrt{T}$, so halving it needs four times the data: 100 years. More frequent data over the same 25 years does not help, because the error of the annual mean depends only on the number of years."
-/>
+<WorkedExample title="The equity premium, its standard error, the volatility and the Sharpe ratio, from three sums">
 
-<Quiz
-  client:visible
-  question="A fund has a monthly Sharpe ratio of 0.2, and its months are independent. What is its annual Sharpe ratio?"
-  options={["2.4", "0.69", "0.2", "0.058"]}
-  answer={1}
-  explanation="The annual mean is 12 times the monthly mean and the annual volatility is $\sqrt{12}$ times the monthly one, so $SR_{\text{ann}} = \sqrt{12} \times 0.2 = 0.69$. Multiplying by 12 forgets that volatility grows only with $\sqrt{12}$."
-/>
+We take the 1,202 months from July 1926 to August 2026 and work in percent, so an excess return of $0.0289$ is
+$2.89$. Every number in the hook comes out of three sums over these months. A computer adds up the 1,202 terms of
+each sum; everything after that is arithmetic you can check.
 
-<Quiz
-  client:visible
-  question="A friend replaces 20 years of monthly returns with 20 years of daily returns. Which estimate becomes much more precise?"
-  options={["The mean return", "The volatility", "Both, by the same amount", "Neither"]}
-  answer={1}
-  explanation="The standard error of $\hat\sigma$ shrinks with the number of observations, roughly like $1/\sqrt{2T}$. The error of the annual mean depends only on the number of years, which stays at 20."
-/>
+<Step tex="\Model{\bar R^e} = \frac{\sum_t R^e_t}{T} = \frac{836.14}{1202} = 0.695624" why="the first sum and (2.1): 0.70% a month" />
+<Step tex="R^e_1 - \Model{\bar R^e} = 2.89 - 0.695624 = 2.194376" why="one month to see what goes into the second sum: July 1926, when the market beat T-bills by 2.89%" />
+<Step tex="(R^e_1 - \Model{\bar R^e})^2 = 2.194376^2 = 4.815286" why="that month's term in the second sum" />
+<Step tex="\sum_t (R^e_t - \Model{\bar R^e})^2 = 33756.094" why="the second sum: that term added up over all 1,202 months" />
+<Step tex="\Model{\hat\sigma^2} = \frac{33756.094}{1201} = 28.106656" why="(2.3) with $T - 1 = 1201$" />
+<Step tex="\Model{\hat\sigma} = \sqrt{28.106656} = 5.301571" why="the monthly volatility: 5.30%" />
+<Step tex="\widehat{\mathrm{se}}(\Model{\bar R^e}) = \frac{5.301571}{\sqrt{1202}} = \frac{5.301571}{34.669872} = 0.152916" why="(2.3): 0.15% a month" />
+<Step tex="t = \frac{0.695624}{0.152916} = 4.549" why="(2.4): the mean is 4.5 standard errors above zero" />
+<Step tex="12\,\Model{\bar R^e} = 12 \times 0.695624 = 8.347488" why="the annual mean: 8.3% a year" />
+<Step tex="12\,\widehat{\mathrm{se}} = 12 \times 0.152916 = 1.834992" why="its standard error: give or take 1.8% a year" />
+<Step tex="8.347488 \pm 2 \times 1.834992 = 8.347488 \pm 3.669984 \;\Rightarrow\; [\,4.677504,\ 12.017472\,]" why="the band of (2.4) in annual terms: 4.7% to 12.0% a year" />
+<Step tex="\Model{\hat\sigma}_{\text{ann}} = \sqrt{12} \times 5.301571 = 3.464102 \times 5.301571 = 18.365183" why="(2.5): 18.4% a year" />
+<Step tex="Y = \frac{1202}{12} = 100.1667" why="the years in the sample" />
+<Step tex="\frac{18.365183}{\sqrt{100.1667}} = \frac{18.365183}{10.008332} = 1.834989" why="(2.6) gives the same standard error from the annual volatility and the years, up to rounding in the sixth digit" />
+<Step tex="\Model{\widehat{SR}} = \frac{0.695624}{5.301571} = 0.131211" why="(2.11): 0.13 a month" />
+<Step tex="\Model{\widehat{SR}}_{\text{ann}} = 3.464102 \times 0.131211 = 0.454528" why="(2.12): 0.45 a year" />
+<Step tex="\mathrm{se}(\Model{\widehat{SR}}_{\text{ann}}) \approx \frac{1}{\sqrt{100.1667}} = \frac{1}{10.008332} = 0.099917" why="(2.13): give or take 0.10" />
+<Step tex="\sum_t (R^e_t - \Model{\bar R^e})^4 = 9832241.1" why="the third sum, the fourth powers (for July 1926, $2.194376^4 = 23.187$)" />
+<Step tex="\frac{9832241.1}{1202} = 8179.901, \qquad \frac{33756.094}{1202} = 28.083273" why="the average fourth power and the average square, both with divisor $T$: $\hat s^2 = 28.083273$" />
+<Step tex="\widehat{\operatorname{kurt}} = \frac{8179.901}{28.083273^2} = \frac{8179.901}{788.6702} = 10.37176" why="(2.8) with the sample moments: the average fourth power over the squared average square" />
+<Step tex="\widehat{\operatorname{exkurt}} = 10.37176 - 3 = 7.37176" why="subtract a normal's 3: excess kurtosis 7.4" />
+<Step tex="\frac{\mathrm{se}(\Model{\hat\sigma})}{\sigma} \approx \sqrt{\frac{2 + 7.37176}{4 \times 1202}} = \sqrt{\frac{9.37176}{4808}} = \sqrt{0.00194920} = 0.044150" why="(2.10) with the market's fat tails: 4.4% of the volatility" />
+<Step tex="0.044150 \times 18.365183 = 0.811" why="in annual points: the volatility is 18.4% a year, give or take 0.8 points, less than one" />
+<Step tex="18.365183^2 = 337.28" why="years of data for a standard error of 1% a year: $\sigma_{\text{ann}}/\sqrt{Y} = 1$ gives $Y = \sigma_{\text{ann}}^2$, about 340" />
+
+<Callout type="key" title="What the numbers mean">
+A century of data says that stocks beat T-bills by 8.3% a year, give or take 1.8%: clearly positive, $t = 4.5$, but
+anywhere from 4.7% to 12.0%. The same months measure the volatility, 18.4% a year, to within 0.8 points, even with fat
+tails. The mean's error is 22% of its size, the volatility's 4.4%. The Sharpe ratio of 0.45 inherits the mean's error:
+give or take 0.10.
+</Callout>
+
+</WorkedExample>
 
 ## <span class="section-tag">Recap & next up</span> What to remember
 
 - The sample mean has standard error $\sigma/\sqrt{T}$. For the US market from 1926 to 2026, the excess return
   is 8.3% a year with a standard error of 1.8% a year.
-- The error of the annual mean depends on the number of years, not on how often you sample. The volatility's
+- The mean is the slope of the chord through the running sum, so it depends only on the span. The error of the annual
+  mean, $\sigma_{\text{ann}}/\sqrt{Y}$, depends on the number of years, not on how often you sample. The volatility's
   error shrinks with the number of observations, so the mean is hard to estimate and the volatility is easy.
 - Annualise with $\mu_{\text{ann}} = 12\mu$, $\sigma_{\text{ann}} = \sqrt{12}\,\sigma$ and
   $SR_{\text{ann}} = \sqrt{12}\,SR$. The market's annual Sharpe ratio is about 0.45, give or take 0.10.
 - Monthly returns have fat tails: an excess kurtosis of 7.4, and 11 months more than three standard deviations
-  below the mean where a normal expects 1.6. The sign of the skewness depends on the sample.
+  below the mean where a normal expects 1.6. The 17 months beyond three standard deviations supply 83% of the
+  kurtosis. The sign of the skewness depends on the sample.
 
 **Next up:** Chapter 3 moves from one average to a regression line, and asks the same question of its slope:
 how precise is it, and when is the usual standard error wrong?
@@ -285,4 +531,5 @@ how precise is it, and when is the usual standard error wrong?
 
 - Campbell (2018), Ch. 2.
 - Campbell, Lo and MacKinlay (1997), Ch. 1.
+- Lo (2002) and Mertens (2002), for the standard error of a Sharpe ratio with normal and with fat-tailed returns.
 - Data: Kenneth French Data Library, market and risk-free returns (`ff3-monthly`); Fama and French (1993).
