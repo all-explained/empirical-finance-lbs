@@ -6,6 +6,7 @@ import { unified } from '@astrojs/markdown-remark';
 import remarkMath from 'remark-math';
 import rehypeKatex from 'rehype-katex';
 import { katexOptions } from './src/lib/katexMacros.ts';
+import rehypeEqTag from './src/lib/rehypeEqTag.mjs';
 import rehypeMathPunctuation from './src/lib/rehypeMathPunctuation.mjs';
 
 // Deployed to GitHub Pages at https://all-explained.github.io/empirical-finance-lbs/
@@ -18,7 +19,7 @@ export default defineConfig({
     // TeX: $inline$ and $$display$$, rendered to HTML at build time by KaTeX.
     processor: unified({
       remarkPlugins: [remarkMath],
-      rehypePlugins: [[rehypeKatex, katexOptions], rehypeMathPunctuation],
+      rehypePlugins: [[rehypeKatex, katexOptions], rehypeEqTag, rehypeMathPunctuation],
     }),
   },
 });

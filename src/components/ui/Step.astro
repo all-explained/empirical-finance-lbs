@@ -5,8 +5,11 @@
  * Use \eqtag{N.M} inside `tex` to number a result; "(N.M)" in `why` links to it. Optional children
  * hold a sentence that explains a step too long for `why`. See docs/STYLE_GUIDE.md §6.
  */
+import { fromHtml } from 'hast-util-from-html';
+import { toHtml } from 'hast-util-to-html';
 import katex from 'katex';
 import { katexOptions } from '../../lib/katexMacros';
+import { wrapEqBody } from '../../lib/rehypeEqTag.mjs';
 import { inlineTexHtml } from './inlineTex';
 
 interface Props {
@@ -14,7 +17,8 @@ interface Props {
   why: string;
 }
 const { tex, why } = Astro.props;
-const math = tex ? katex.renderToString(tex, { ...katexOptions, displayMode: true }) : '';
+// The same tree step as rehype-katex + rehypeEqTag on MDX math, so a numbered step lays out like a numbered display.
+const math = tex ? toHtml(wrapEqBody(fromHtml(katex.renderToString(tex, { ...katexOptions, displayMode: true }), { fragment: true }))) : '';
 ---
 <div class="step">
   {tex && <div class="step-math" set:html={math} />}
