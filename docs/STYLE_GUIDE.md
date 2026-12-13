@@ -129,7 +129,11 @@ Rules for the typography:
 | $P_t$, $D_t$; $p_t$, $d_t$ | — | Price and dividend; their logs $p_t = \log P_t$, $d_t = \log D_t$ |
 | $\mu$, $\sigma$; $\vv\mu$, $\mm\Sigma$ | — | Mean and standard deviation of one return; the $N$-vector of mean returns and their $N \times N$ covariance matrix. Other covariances carry a subscript: $\mm\Sigma_\varepsilon$, $\mm\Sigma_f$ |
 | $\vv{w}$ | — | Portfolio weights, an $N$-vector |
-| $SR$ | — | Sharpe ratio $\mathbb{E}[R^e]/\sigma(R^e)$ |
+| $SR$, $\widehat{SR}$ | `\Model` for the estimate | Sharpe ratio $\mathbb{E}[\Ret{R^e}]/\sigma(\Ret{R^e}) = \mu/\sigma$, and its estimate $\Model{\widehat{SR}} = \Model{\bar R^e}/\Model{\hat\sigma}$ (Chapter 2). $SR_{\text{ann}} = \sqrt{12}\,SR$ for monthly data |
+| $\bar R^e$; $\hat\sigma^2$, $\hat\sigma$ | `\Model` | Sample mean of the excess returns, the estimate of $\mu$, and the sample variance with divisor $T - 1$, $\Model{\hat\sigma^2} = \tfrac{1}{T - 1}\sum_t (\Ret{R^e_t} - \Model{\bar R^e})^2$, and its square root (Chapter 2). Coloured only when the text sets the estimate against the truth |
+| $\mu_{\text{ann}}$, $\sigma_{\text{ann}}$; $Y$ | — | Annual mean and volatility, $\mu_{\text{ann}} = 12\mu$ and $\sigma_{\text{ann}} = \sqrt{12}\,\sigma$ for independent months; and the years in a sample, $Y = T/12$, so $\mathrm{se}(12\bar R^e) = \sigma_{\text{ann}}/\sqrt{Y}$ (Chapter 2). Chapter 2's derivation of this writes $k$ for the periods in a year, not a horizon |
+| $\tilde\sigma^2$ | — | Variance estimate with the true mean, $\tfrac1T\sum_t (\Ret{R^e_t} - \mu)^2$ (Chapter 2), a step in the derivation of the error of $\hat\sigma$, $\mathrm{se}(\hat\sigma)/\sigma \approx \sqrt{(2 + \operatorname{exkurt})/(4T)}$ |
+| $\operatorname{skew}$, $\operatorname{kurt}$, $\operatorname{exkurt}$ | — | Skewness $\mathbb{E}[z^3]$, kurtosis $\mathbb{E}[z^4]$ and excess kurtosis $\operatorname{kurt} - 3$ of a return, with $z = (\Ret{R^e} - \mu)/\sigma$ (Chapter 2); a normal has 0, 3 and 0. Their estimates wear hats and use $\hat z_t = (\Ret{R^e_t} - \bar R^e)/\hat s$ with the divisor-$T$ variance $\hat s^2 = \tfrac1T\sum_t (\Ret{R^e_t} - \bar R^e)^2$. Upright operator names, so they never read as products of letters. The standardised return $\hat z_t$ always wears its hat and $z$ is undated, so neither reads as the state variable $z_t$ of Part V or the gap $z_t$ of Chapter 14 |
 
 ### Regression (Chapters 3–4)
 
@@ -771,6 +775,8 @@ letters $m$, $d^2$ and $b^2$ inside `shrinkCovariance`.
 | $\mm{Q}$, $\vv{q}_k$; $\mm{L}$ | — | Eigendecomposition $\Sigma = QLQ'$ (Chapters 6 and 30): the orthonormal eigenvectors $q_k$ are the columns of $Q$, and $L$ is the diagonal matrix of the eigenvalues $\ell_k$. This $L$ always stands next to $Q$, so it never reads as the lag count $L$ of $\hat S$ or the entropy $L(X)$ |
 | $\vv\theta$, $\vv\theta_0$, $\hat{\vv\theta}$ | — | Parameter vector of a GMM estimator (Part VI), its true value and its estimate, with moments $g_T(\theta)$ and statistic $J = T\,g_T(\hat\theta)'\hat S^{-1}g_T(\hat\theta)$, compared with $\chi^2_{\dim g - \dim\theta}$ |
 | $\operatorname{Var}$, $\operatorname{Cov}$, $\operatorname{corr}$ | — | Variance, covariance and correlation |
+| $Z$ | — | A standard normal variable, mean 0 and variance 1 (Chapter 2): $\Pr(\lvert Z\rvert \le 1.96) = 0.95$, $\mathbb{E}[Z^3] = 0$, $\mathbb{E}[Z^4] = 3$. Undated, so it never reads as Chapter 59's shares $Z_t$ or Chapter 32's matrix $\mm{Z}_t$ |
+| $\widehat{\mathrm{se}}(\cdot)$ | — | A standard error estimated from the data, such as $\widehat{\mathrm{se}}(\bar R^e) = \hat\sigma/\sqrt{T}$ against the true $\mathrm{se}(\bar R^e) = \sigma/\sqrt{T}$ (Chapter 2). Write the hat where the text contrasts the two; elsewhere $\mathrm{se}(\cdot)$ stands for either |
 
 Conventions:
 - Time runs in periods $t$. Monthly data is the default. Report means and volatilities annualised, in percent:
