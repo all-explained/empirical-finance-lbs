@@ -5,6 +5,7 @@
 @import './theme.css';
 @import './prose.css';
 @import './widgets.css';
+@import './steps.css';
 
 *, *::before, *::after { box-sizing: border-box; }
 

@@ -9,6 +9,8 @@ export const DEFAULT_SEED = 1;
 export const WINDOW = 60;
 /** The French portfolio that stands in for "a stock": the biggest, highest book-to-market quintile. */
 export const PORTFOLIO = 'ME5-BM5';
+/** Chapter 3's squares widget opens with this slope, away from OLS, so the reader can find the lowest area. */
+export const SQUARES_START_SLOPE = 0.5;
 
 export interface RegressionSample {
   /** ISO month of each observation (empty for a simulation). */
@@ -64,6 +66,20 @@ export function useMarketSample(): { data: RegressionSample | null; failed: bool
   useEffect(() => {
     Promise.all([loadSeries('ff3-monthly'), loadSeries('ff25-size-bm-monthly')])
       .then(([ff3, ff25]) => setData(lastMonths(marketSample(ff3, ff25))), () => setFailed(true));
+  }, []);
+  return { data, failed };
+}
+
+/** Load ff3-monthly and ff25-size-bm-monthly once and keep every month as well as the last WINDOW; null while loading. */
+export function useMarketHistory(): { data: { full: RegressionSample; recent: RegressionSample } | null; failed: boolean } {
+  const [data, setData] = useState<{ full: RegressionSample; recent: RegressionSample } | null>(null);
+  const [failed, setFailed] = useState(false);
+  useEffect(() => {
+    Promise.all([loadSeries('ff3-monthly'), loadSeries('ff25-size-bm-monthly')])
+      .then(([ff3, ff25]) => {
+        const full = marketSample(ff3, ff25);
+        setData({ full, recent: lastMonths(full) });
+      }, () => setFailed(true));
   }, []);
   return { data, failed };
 }

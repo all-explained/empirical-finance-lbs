@@ -6,8 +6,10 @@
 import { describe, expect, test } from 'vitest';
 import gw from '../src/data/series/goyal-welch-annual.json';
 import type { Series } from '../src/lib/data/series';
-import { linearisationConstants, presentValueSlopes } from '../src/lib/finance/presentValue';
-import { logLinearRows, presentValueData, sampleData, sharesAt } from '../src/components/plots/presentValueSample';
+import { forwardDecomposition, linearisationConstants, logOnePlusExp, presentValueSlopes } from '../src/lib/finance/presentValue';
+import {
+  FORWARD_HORIZON, FORWARD_START, TANGENT_RATIO, logLinearRows, presentValueData, sampleData, sharesAt,
+} from '../src/components/plots/presentValueSample';
 
 const full = presentValueData(gw as unknown as Series<'goyal-welch-annual'>);
 const postwar = sampleData(full, 'postwar');
@@ -69,5 +71,40 @@ describe('chapter 10 prose numbers', () => {
     expect(shares(postwar, 15)).toEqual(['74', '6', '19']);
     const s20 = sharesAt(full, 20);
     expect([percent(s20.returns + s20.dividends + s20.future, 0), percent(s20.future, 0), fixed(s20.rho ** 20, 2)]).toEqual(['97', '27', '0.48']);
+  });
+
+  test('the tangent, forward-sum and long-run widgets', () => {
+    const { rho, kappa } = linearisationConstants(full.meanPd);
+    const gap = (ratioValue: number) => percent(logOnePlusExp(Math.log(ratioValue)) - kappa - rho * Math.log(ratioValue), 2);
+    expect([TANGENT_RATIO, gap(TANGENT_RATIO), gap(10), gap(88)]).toEqual([60, '0.93', '2.27', '1.80']);
+    const t = at(FORWARD_START);
+    const ten = forwardDecomposition(full.pd, full.r, full.dd, t, FORWARD_HORIZON, rho, kappa);
+    expect([FORWARD_START, FORWARD_HORIZON]).toEqual([1999, 10]);
+    expect([fixed(ten.pd, 2), fixed(ten.dividends, 2), fixed(-ten.returns, 2), ratio(2009), fixed(ten.future, 2)])
+      .toEqual(['4.48', '0.26', '0.11', '49.8', '2.69']);
+    expect(full.years.at(-1)! - FORWARD_START).toBe(26);
+    const all = forwardDecomposition(full.pd, full.r, full.dd, t, 26, rho, kappa);
+    expect([fixed(all.future, 2), fixed(all.returns, 2)]).toEqual(['1.70', '0.98']);
+    const s = slopes(full);
+    expect(percent(s.br - s.bd, 0)).toBe('11');
+    expect([fixed(1 / (1 - rho * s.phi), 1), fixed(1 / (1 - rho * 0.96), 1), percent(s.brLongRun - s.bdLongRun, 0)]).toEqual(['8.7', '13.3', '97']);
+  });
+
+  test('worked example: from the mean ratio to the long-run shares', () => {
+    const { rho, kappa } = linearisationConstants(full.meanPd);
+    const e = Math.exp(full.meanPd);
+    expect([fixed(full.meanPd, 5), fixed(e, 4), fixed(e + 1, 4), fixed(rho, 7)]).toEqual(['3.27391', '26.4144', '27.4144', '0.9635228']);
+    expect([fixed(Math.log(e + 1), 6), fixed(rho * full.meanPd, 6), fixed(kappa, 6)]).toEqual(['3.311069', '3.154487', '0.156582']);
+    const s = slopes(full);
+    expect([fixed(s.br, 6), fixed(s.bd, 6), fixed(s.phi, 7), fixed(rho * s.phi, 6)]).toEqual(['0.023872', '-0.087519', '0.9190304', '0.885507']);
+    expect([fixed(s.br - s.bd + rho * s.phi, 6), fixed(s.gap, 6), fixed(1 - rho * s.phi, 6), fixed(1 / (1 - rho * s.phi), 3)])
+      .toEqual(['0.996898', '0.003102', '0.114493', '8.734']);
+    expect([fixed(s.brLongRun, 4), fixed(s.bdLongRun, 4), fixed(s.brLongRun - s.bdLongRun, 4), fixed(s.gap / (1 - rho * s.phi), 4)])
+      .toEqual(['0.2085', '-0.7644', '0.9729', '0.0271']);
+    // The arithmetic as printed.
+    expect([fixed(26.4144 / 27.4144, 7), fixed(0.9635228 * 3.27391, 6), fixed(3.311069 - 3.154487, 6)]).toEqual(['0.9635228', '3.154487', '0.156582']);
+    expect([fixed(0.9635228 * 0.9190304, 6), fixed(0.023872 + 0.087519 + 0.885507, 6), fixed(1 - 0.885507, 6)]).toEqual(['0.885507', '0.996898', '0.114493']);
+    expect([fixed(0.023872 / 0.114493, 4), fixed(-0.087519 / 0.114493, 4), fixed(0.2085 + 0.7644, 4), fixed(0.003102 / 0.114493, 4)])
+      .toEqual(['0.2085', '-0.7644', '0.9729', '0.0271']);
   });
 });

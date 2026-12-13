@@ -8,6 +8,11 @@ import { arithmeticMean } from '../../lib/finance/returns';
 export type Sample = 'full' | 'postwar';
 /** The post-war sample starts with dp at the end of this year, so its first return is 1947's. */
 export const POSTWAR_START = 1946;
+/** Chapter 10's forward-sum widget opens at the end of 1999, the highest ratio, over ten years. */
+export const FORWARD_START = 1999;
+export const FORWARD_HORIZON = 10;
+/** Chapter 10's tangent widget opens with next year's price–dividend ratio at 60. */
+export const TANGENT_RATIO = 60;
 
 export interface PresentValueData {
   /** Year of each pd observation (pd at the end of that year). */

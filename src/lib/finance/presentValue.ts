@@ -20,6 +20,11 @@ export function linearisationConstants(meanPd: number): { rho: number; kappa: nu
   return { rho, kappa: Math.log1p(Math.exp(meanPd)) - rho * meanPd };
 }
 
+/** f(x) = log(1 + e^x), the one non-linear term of the return identity, without overflow for large x. */
+export function logOnePlusExp(x: number): number {
+  return x > 30 ? x + Math.log1p(Math.exp(-x)) : Math.log1p(Math.exp(x));
+}
+
 /** r_{t+1} = log(1 + e^{pd_{t+1}}) + Δd_{t+1} − pd_t, with no approximation. */
 export function exactLogReturn(pdNow: number, pdNext: number, dividendGrowth: number): number {
   return Math.log1p(Math.exp(pdNext)) + dividendGrowth - pdNow;
@@ -70,6 +75,41 @@ export function goyalWelchAnnualPresentValue(series: Series<'goyal-welch-annual'
     r: kept.map(({ p, d }, t) => Math.log(p + d) - Math.log(run[t].p)),
     dd: kept.map(({ d }, t) => Math.log(d) - Math.log(run[t].d)),
   };
+}
+
+/**
+ * The k-year identity on realised data, from the end of year index t:
+ * pd_t ≈ κ(1 − ρ^k)/(1 − ρ) + Σ_{j=1}^k ρ^{j−1} Δd_{t+j} − Σ_{j=1}^k ρ^{j−1} r_{t+j} + ρ^k pd_{t+k}.
+ * Inputs follow goyalWelchAnnualPresentValue: r[t+j] and dd[t+j] are earned during the year after pd[t+j−1].
+ * error = pd_t minus the right-hand side. With exact returns it is Σ ρ^{j−1} times each year's linearisation error,
+ * so it is never negative.
+ */
+export function forwardDecomposition(
+  pd: readonly number[], r: readonly number[], dd: readonly number[], t: number, k: number, rho: number, kappa: number,
+): { pd: number; constant: number; dividends: number; returns: number; future: number; error: number } {
+  requireSameLength(pd, r, dd);
+  if (!Number.isSafeInteger(t) || !Number.isSafeInteger(k) || t < 0 || k < 1 || t + k >= pd.length) {
+    throw new RangeError('Need whole t ≥ 0 and k ≥ 1 with t + k inside the sample');
+  }
+  requireFinite([rho, kappa, ...pd.slice(t, t + k + 1), ...r.slice(t + 1, t + k + 1), ...dd.slice(t + 1, t + k + 1)]);
+  let dividends = 0;
+  let returns = 0;
+  for (let j = 1; j <= k; j++) {
+    dividends += rho ** (j - 1) * dd[t + j];
+    returns += rho ** (j - 1) * r[t + j];
+  }
+  // κ(1 + ρ + … + ρ^{k−1}), summed term by term so that ρ = 1 needs no special case.
+  let constant = 0;
+  for (let j = 0; j < k; j++) constant += kappa * rho ** j;
+  const future = rho ** k * pd[t + k];
+  return { pd: pd[t], constant, dividends, returns, future, error: pd[t] - (constant + dividends - returns + future) };
+}
+
+/** Weights (ρφ)^{j−1}, j = 1, …, n, of the one-year slopes in the long-run slopes; they sum to 1/(1 − ρφ) as n grows. */
+export function longRunWeights(rho: number, phi: number, n: number): number[] {
+  requireFinite([rho, phi]);
+  if (!Number.isSafeInteger(n) || n < 1) throw new RangeError('n must be a positive integer');
+  return Array.from({ length: n }, (_, j) => (rho * phi) ** j);
 }
 
 /** Long-run coefficient b/(1 − ρφ) of a one-period slope b when dp follows an AR(1) with persistence φ. */

@@ -12,6 +12,8 @@ const chapters = defineCollection({
     difficulty: z.union([z.literal(1), z.literal(2), z.literal(3)]),
     prerequisites: z.array(z.number().int()).default([]),
     summary: z.string(),
+    // The chapter follows docs/STYLE_GUIDE.md in full; tests/chapter-standard.test.ts then enforces it (§8).
+    standard: z.boolean().default(false),
   }),
 });
 

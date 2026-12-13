@@ -1,0 +1,17 @@
+---
+/**
+ * The worked example of a chapter: one calculation on the chapter's own numbers, as numbered <Step>s with
+ * short paragraphs between them, ending with what the number means. See docs/STYLE_GUIDE.md §6.
+ */
+import { inlineTexHtml } from './inlineTex';
+
+interface Props {
+  title: string;
+}
+const { title } = Astro.props;
+---
+<section class="worked-example steps" aria-label={`Worked example: ${title.replace(/\$/g, '')}`}>
+  <p class="worked-label">Worked example</p>
+  <p class="worked-title" set:html={inlineTexHtml(title, false)} />
+  <slot />
+</section>

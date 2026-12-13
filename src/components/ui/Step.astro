@@ -1,0 +1,44 @@
+---
+/**
+ * One step of a <Derivation> or a <WorkedExample>: one displayed line of algebra or arithmetic (`tex`) and
+ * the reason it follows (`why`, a short line that may hold $math$). Steps are numbered by CSS counters.
+ * Use \eqtag{N.M} inside `tex` to number a result; "(N.M)" in `why` links to it. Optional children
+ * hold a sentence that explains a step too long for `why`. See docs/STYLE_GUIDE.md §6.
+ */
+import katex from 'katex';
+import { katexOptions } from '../../lib/katexMacros';
+import { inlineTexHtml } from './inlineTex';
+
+interface Props {
+  tex?: string;
+  why: string;
+}
+const { tex, why } = Astro.props;
+const math = tex ? katex.renderToString(tex, { ...katexOptions, displayMode: true }) : '';
+---
+<div class="step">
+  {tex && <div class="step-math" set:html={math} />}
+  <div class="step-why" set:html={inlineTexHtml(why)} />
+  {Astro.slots.has('default') && <div class="step-note"><slot /></div>}
+</div>
+
+<script>
+  // A step whose line of algebra does not fit beside its reason moves the reason below it ("stacked").
+  // Closed derivations have no layout, so measure again whenever one opens and when the width changes.
+  function fitSteps(root: ParentNode = document) {
+    for (const step of root.querySelectorAll<HTMLElement>('.step')) {
+      step.classList.remove('stacked');
+      const display = step.querySelector<HTMLElement>('.step-math .katex-display');
+      if (display && display.scrollWidth > display.clientWidth + 1) step.classList.add('stacked');
+    }
+  }
+  fitSteps();
+  document.addEventListener('toggle', (event) => {
+    if (event.target instanceof HTMLDetailsElement && event.target.open) fitSteps(event.target);
+  }, true);
+  let frame = 0;
+  addEventListener('resize', () => {
+    cancelAnimationFrame(frame);
+    frame = requestAnimationFrame(() => fitSteps());
+  });
+</script>

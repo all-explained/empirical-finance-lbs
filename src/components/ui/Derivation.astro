@@ -1,0 +1,48 @@
+---
+/**
+ * A derivation in a toggle, closed by default: a short title, an optional small figure first, then <Step>s.
+ * Printing opens every derivation, and a link to an equation inside one opens it. See docs/STYLE_GUIDE.md §6.
+ */
+import { inlineTexHtml } from './inlineTex';
+
+interface Props {
+  title: string;
+}
+const { title } = Astro.props;
+const body = await Astro.slots.render('default');
+const steps = (body.match(/class="step"/g) ?? []).length;
+---
+<details class="derivation">
+  <summary>
+    <span class="derivation-label">Derivation</span>
+    <span class="derivation-title" set:html={inlineTexHtml(title, false)} />
+    <span class="derivation-count">{steps} {steps === 1 ? 'step' : 'steps'}</span>
+  </summary>
+  <div class="derivation-body steps" set:html={body} />
+</details>
+
+<script>
+  const closedDerivations = () => [...document.querySelectorAll<HTMLDetailsElement>('details.derivation:not([open])')];
+  // Print every derivation open, then restore what the reader had closed.
+  let openedForPrint: HTMLDetailsElement[] = [];
+  addEventListener('beforeprint', () => {
+    openedForPrint = closedDerivations();
+    for (const details of openedForPrint) details.open = true;
+  });
+  addEventListener('afterprint', () => {
+    for (const details of openedForPrint) details.open = false;
+    openedForPrint = [];
+  });
+  // A link such as #eq3.4 to an equation inside a closed derivation opens it first.
+  function openTarget() {
+    const id = decodeURIComponent(location.hash.slice(1));
+    const target = id ? document.getElementById(id) : null;
+    const details = target?.closest<HTMLDetailsElement>('details.derivation');
+    if (target && details && !details.open) {
+      details.open = true;
+      target.scrollIntoView();
+    }
+  }
+  addEventListener('hashchange', openTarget);
+  openTarget();
+</script>

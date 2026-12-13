@@ -4,8 +4,8 @@ import { normalRng } from '../math/rng';
 import { simulateAR1 } from '../stats/var';
 import { arithmeticMean } from './returns';
 import {
-  approxLogReturn, exactLogReturn, goyalWelchAnnualPresentValue, impliedReturnSlope,
-  linearisationConstants, longRunCoefficient, presentValueSlopes, varianceShares,
+  approxLogReturn, exactLogReturn, forwardDecomposition, goyalWelchAnnualPresentValue, impliedReturnSlope,
+  linearisationConstants, logOnePlusExp, longRunCoefficient, longRunWeights, presentValueSlopes, varianceShares,
 } from './presentValue';
 
 describe('Campbell–Shiller linearisation', () => {
@@ -38,6 +38,48 @@ describe('Campbell–Shiller linearisation', () => {
     // 1 − 0.96·0.9 + 0.01 = 0.146.
     expect(impliedReturnSlope(0.01, 0.96, 0.9)).toBeCloseTo(0.146, 14);
     expect(impliedReturnSlope(0, 1, 1)).toBe(0);
+  });
+});
+
+describe('the forward identity, term by term', () => {
+  it('computes log(1 + e^x) without overflow', () => {
+    expect(logOnePlusExp(0)).toBe(Math.LN2);
+    expect(logOnePlusExp(Math.log(30))).toBeCloseTo(Math.log(31), 15);
+    expect(logOnePlusExp(800)).toBeCloseTo(800, 12);
+    expect(logOnePlusExp(-800)).toBe(0);
+  });
+
+  it('adds up the k-year identity by hand', () => {
+    // t = 0, k = 2, rho = 0.5, kappa = 0.2: constant 0.2(1 + 0.5) = 0.3; dividends 0.1 + 0.5·0.3 = 0.25;
+    // returns 0.5 + 0.5·0.2 = 0.6; future 0.25·3 = 0.75; right-hand side 0.7, so the error is 1 − 0.7 = 0.3.
+    const d = forwardDecomposition([1, 2, 3], [99, 0.5, 0.2], [99, 0.1, 0.3], 0, 2, 0.5, 0.2);
+    expect(d.pd).toBe(1);
+    expect(d.constant).toBeCloseTo(0.3, 15);
+    expect(d.dividends).toBeCloseTo(0.25, 15);
+    expect(d.returns).toBeCloseTo(0.6, 15);
+    expect(d.future).toBeCloseTo(0.75, 15);
+    expect(d.error).toBeCloseTo(0.3, 15);
+    expect(() => forwardDecomposition([1, 2, 3], [99, 0.5, 0.2], [99, 0.1, 0.3], 1, 2, 0.5, 0.2)).toThrow(RangeError);
+    expect(() => forwardDecomposition([1, 2, 3], [99, 0.5, 0.2], [99, 0.1, 0.3], 0, 0, 0.5, 0.2)).toThrow(RangeError);
+  });
+
+  it('leaves exactly the discounted linearisation errors when returns are exact', () => {
+    const pd = [3.2, 3.5, 2.9, 3.3, 3.0];
+    const dd = [0, 0.04, -0.02, 0.05, 0.01];
+    const r = pd.map((value, t) => (t === 0 ? 0 : exactLogReturn(pd[t - 1], value, dd[t])));
+    const { rho, kappa } = linearisationConstants(3.2);
+    const d = forwardDecomposition(pd, r, dd, 0, 4, rho, kappa);
+    let discounted = 0;
+    for (let j = 1; j <= 4; j++) discounted += rho ** (j - 1) * (logOnePlusExp(pd[j]) - kappa - rho * pd[j]);
+    expect(d.error).toBeCloseTo(discounted, 14);
+    expect(d.error).toBeGreaterThan(0);
+  });
+
+  it('gives geometric long-run weights', () => {
+    expect(longRunWeights(0.5, 0.5, 3)).toEqual([1, 0.25, 0.0625]);
+    const sum = longRunWeights(0.96, 0.9, 2000).reduce((s, w) => s + w, 0);
+    expect(sum).toBeCloseTo(1 / (1 - 0.96 * 0.9), 10);
+    expect(() => longRunWeights(0.5, 0.5, 0)).toThrow(RangeError);
   });
 });
 

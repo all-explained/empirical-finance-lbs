@@ -20,7 +20,8 @@ Each chapter entry lists:
 - **Prereqs**: the chapters to read first.
 
 `TimeSeriesChart` (a real series over time, with recession shading and a date brush) and the controls `Slider`,
-`Toggle`, `Quiz`, `Callout` and `Details` appear in almost every chapter and are not repeated below.
+`Toggle`, `Callout`, `Derivation`, `Step` and `WorkedExample` appear in almost every chapter and are not repeated
+below.
 
 ---
 
@@ -963,7 +964,7 @@ Each chapter entry lists:
 | `FadingMemory` | 62 | — |
 | `OverreactionSim` | 63 | — |
 | `EmbeddingMap` | 64 | — |
-| `Quiz`, `Slider`, `Toggle`, `Callout`, `Details` | 1 | all |
+| `Slider`, `Toggle`, `Callout`, `Derivation`, `Step`, `WorkedExample` | 1 | all |
 
 ## Coverage table
 
