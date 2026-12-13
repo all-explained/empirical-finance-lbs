@@ -93,7 +93,8 @@ Each result comes with a picture, and its algebra sits in a **Derivation** toggl
 | $\Signal{\tilde x_t}$ | The gap from the mean, $x_t - \mathbb{E}[x]$ | log units | <span class="c-signal">signal</span> |
 | $k$, $j$ | A horizon in months, and a month inside it | count | none |
 | $T$ | Number of months in the sample | count | none |
-| $\bar x$, $\widehat{\operatorname{corr}}_k$ | Sample mean of the $T$ months; sample autocorrelation at lag $k$ | log units; number | none |
+| $\mathit{ac}_k$ | Autocorrelation at lag $k$, $\operatorname{corr}(x_{t+k}, x_t)$, as in Chapter 4 | number | none |
+| $\bar x$, $\widehat{\mathit{ac}}_k$ | Sample mean of the $T$ months; sample autocorrelation at lag $k$ | log units; number | none |
 | $h$ | Half-life: months until half of a gap is expected to be gone | months | none |
 | $\Model{\hat\mu_x}$, $\Model{\hat\phi}$, $\hat\sigma_\varepsilon$ | OLS estimates: a hat marks an estimate | number | <span class="c-model">model</span> |
 | $\bar x_-$, $\bar x_+$ | Means of $x_1, \dots, x_{T-1}$ (this month) and of $x_2, \dots, x_T$ (next month) | log units | none |
@@ -265,14 +266,14 @@ $1 - \hat\phi^2$ is a small number that the data measure only roughly.
 How much does the series today tell you about the series $k$ months on? Its correlation, which (5.4) gives at once:
 
 $$
-\operatorname{corr}(x_{t+k}, x_t) = \phi^k. \eqtag{5.7}
+\mathit{ac}_k = \operatorname{corr}(x_{t+k}, x_t) = \phi^k. \eqtag{5.7}
 $$
 
 That is the dashed curve in the first widget's bottom panel. The solid curve is the **sample autocorrelation**. It
 puts the sample mean $\bar x = \tfrac1T\sum_t x_t$ in place of the true one:
 
 $$
-\widehat{\operatorname{corr}}_k = \frac{\sum_{t=k+1}^{T} (x_t - \bar x)(x_{t-k} - \bar x)}{\sum_{t=1}^{T} (x_t - \bar x)^2}. \eqtag{5.8}
+\widehat{\mathit{ac}}_k = \frac{\sum_{t=k+1}^{T} (x_t - \bar x)(x_{t-k} - \bar x)}{\sum_{t=1}^{T} (x_t - \bar x)^2}. \eqtag{5.8}
 $$
 
 <Derivation title="Where the autocorrelation (5.7) comes from">
@@ -281,7 +282,7 @@ $$
 <Step tex="\mathbb{E}[\Err{\varepsilon_{t+k-j}}\,\Signal{\tilde x_t}] = 0" why="each shock arrives after $t$, so it is uncorrelated with $x_t$; both have mean zero" />
 <Step tex="\operatorname{Cov}(x_{t+k}, x_t) = \phi^k\operatorname{Var}(x)" why="the mean product of two gaps is the covariance, and $\mathbb{E}[\tilde x_t^2] = \operatorname{Var}(x)$" />
 <Step tex="\operatorname{corr}(x_{t+k}, x_t) = \frac{\operatorname{Cov}(x_{t+k}, x_t)}{\sqrt{\operatorname{Var}(x_{t+k})}\,\sqrt{\operatorname{Var}(x_t)}} = \frac{\phi^k\operatorname{Var}(x)}{\operatorname{Var}(x)}" why="a correlation is the covariance over the two standard deviations, which are equal by stationarity" />
-<Step tex="= \phi^k" why="cancel $\operatorname{Var}(x)$. This is (5.7)" />
+<Step tex="\mathit{ac}_k = \phi^k" why="cancel $\operatorname{Var}(x)$, and name the autocorrelation at lag $k$ as Chapter 4 does. This is (5.7)" />
 </Derivation>
 
 <Derivation title="Why (5.8) is the sample version of (5.7)">
@@ -289,7 +290,7 @@ $$
 <Step tex="\Signal{\tilde x_t} \approx x_t - \bar x" why="the true mean is unknown; put the sample mean $\bar x$ in its place" />
 <Step tex="\mathbb{E}[\Signal{\tilde x_{t}}\,\Signal{\tilde x_{t-k}}] \approx \frac1T\sum_{t=k+1}^{T} (x_t - \bar x)(x_{t-k} - \bar x)" why="estimate the mean product by the average over the $T - k$ pairs $k$ months apart. Dividing by $T$ rather than $T - k$ is the usual choice; it shrinks the long lags a little towards zero" />
 <Step tex="\mathbb{E}[\Signal{\tilde x_t^2}] \approx \frac1T\sum_{t=1}^{T} (x_t - \bar x)^2" why="estimate the variance by the average squared deviation over all $T$ months" />
-<Step tex="\widehat{\operatorname{corr}}_k = \frac{\sum_{t=k+1}^{T} (x_t - \bar x)(x_{t-k} - \bar x)}{\sum_{t=1}^{T} (x_t - \bar x)^2}" why="divide step 3 by step 4; the $1/T$ cancels. This is (5.8)" />
+<Step tex="\widehat{\mathit{ac}}_k = \frac{\sum_{t=k+1}^{T} (x_t - \bar x)(x_{t-k} - \bar x)}{\sum_{t=1}^{T} (x_t - \bar x)^2}" why="divide step 3 by step 4; the $1/T$ cancels. This is (5.8)" />
 </Derivation>
 
 ### The half-life
