@@ -23,6 +23,34 @@ export function bartlettWeights(L: number): number[] {
   return Array.from({ length: L + 1 }, (_, j) => 1 - j / (L + 1));
 }
 
+/** Newey–West multiplier 1 + 2 Σ_{j=1}^{L} (1 − j/(L+1)) ac_j, from autocorrelations ac_0..ac_m with m ≥ L.
+ * For a regression on a constant, with ac_j the residual autocorrelations of `autocorrelations`, the Newey–West
+ * variance of the mean is the L = 0 (White) variance times this multiplier, so se_L = se_0 × sqrt(multiplier).
+ */
+export function bartlettMultiplier(ac: readonly number[], L: number): number {
+  if (!Number.isInteger(L) || L < 0 || L >= ac.length) {
+    throw new RangeError('bartlettMultiplier: L must be an integer from 0 to ac.length - 1');
+  }
+  const w = bartlettWeights(L);
+  let sum = 1;
+  for (let j = 1; j <= L; j++) sum += 2 * w[j] * ac[j];
+  return sum;
+}
+
+/** Share of the long-run variance k²σ² of overlapping k-period sums of i.i.d. shocks that the Bartlett weights
+ * with L lags keep when the true covariances (k − j)σ² are plugged in:
+ * [k + 2 Σ_{j=1}^{min(L, k−1)} (1 − j/(L+1))(k − j)] / k², which is 1 − (k² − 1)/(3k(L + 1)) when L ≥ k − 1.
+ * A large-sample figure: it ignores the end factor (1 − j/T) of a sample of T sums, and any estimation noise.
+ */
+export function bartlettShareOverlap(k: number, L: number): number {
+  if (!Number.isInteger(k) || k < 1 || !Number.isInteger(L) || L < 0) {
+    throw new RangeError('bartlettShareOverlap: k must be a positive integer and L a nonnegative integer');
+  }
+  let sum = k;
+  for (let j = 1; j <= Math.min(L, k - 1); j++) sum += 2 * (1 - j / (L + 1)) * (k - j);
+  return sum / k ** 2;
+}
+
 /** Correlation of two k-period sums of i.i.d. returns that start j periods apart: max(k - |j|, 0)/k. */
 export function overlapCorrelation(k: number, j: number): number {
   if (!Number.isInteger(k) || k < 1 || !Number.isInteger(j)) {
