@@ -1,9 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import { loadSeries } from '../data/series';
 import { arithmeticMean, sampleVariance } from './returns';
+import { normalRng } from '../math/rng';
+import { varianceRatio } from '../stats/autocorr';
 import {
-  fitAR1, forwardSums, goyalWelchAnnualPredictors, horizonSlopes,
-  impliedHorizonSlope, predictiveRegression, simulatePredictive,
+  ar1VarianceRatio, fitAR1, forwardSums, goyalWelchAnnualPredictors, horizonSlopes, horizonSlopeTerms,
+  impliedHorizonR2, impliedHorizonSlope, predictiveRegression, simulatePredictive,
 } from './predictive';
 
 describe('forward alignment', () => {
@@ -203,5 +205,61 @@ describe('AR(1) horizon model', () => {
     const deterministic = simulatePredictive({ T: 4, sigmaX: 0, sigmaR: 0 });
     expect(deterministic.x.every((value) => value === 0)).toBe(true);
     expect(deterministic.r).toEqual([0.005, 0.005, 0.005, 0.005]);
+  });
+});
+
+describe('the horizon algebra of chapter 9', () => {
+  it('splits the k-period slope into the terms b1 φ^(j−1)', () => {
+    expect(horizonSlopeTerms(2, 0.5, 3)).toEqual([2, 1, 0.5]);
+    const terms = horizonSlopeTerms(0.042, 0.92, 10);
+    expect(terms.reduce((s, v) => s + v, 0)).toBeCloseTo(impliedHorizonSlope(0.042, 0.92, 10), 14);
+    expect(() => horizonSlopeTerms(1, 0.5, 0)).toThrow(RangeError);
+  });
+
+  it('gives the AR(1) variance ratio by hand and at the limits', () => {
+    // 1 + 2[(2/3)(0.5) + (1/3)(0.25)] = 1 + 2(5/12) = 11/6.
+    expect(ar1VarianceRatio(0.5, 3)).toBeCloseTo(11 / 6, 14);
+    expect(ar1VarianceRatio(0, 10)).toBe(1);
+    expect(ar1VarianceRatio(1, 5)).toBeCloseTo(5, 14);
+    expect(ar1VarianceRatio(0.9, 1)).toBe(1);
+  });
+
+  it('gives the implied R² by hand', () => {
+    // b2/b1 = 1.5, VR(2) = 1 + 2(1/2)(0.5) = 1.5: 0.1 × 2.25 / (2 × (0.9 + 0.15)) = 0.225/2.1 = 3/28.
+    expect(impliedHorizonR2(0.1, 0.5, 2)).toBeCloseTo(3 / 28, 14);
+    expect(impliedHorizonR2(0.03, 0.9, 1)).toBeCloseTo(0.03, 14);
+    expect(() => impliedHorizonR2(1.2, 0.5, 2)).toThrow(RangeError);
+    expect(() => impliedHorizonR2(0.1, 1, 2)).toThrow(RangeError);
+  });
+
+  it('matches a long simulation with independent shocks', () => {
+    // Var(x) = 1 by default; R²_1 = 0.2²/(0.2² + 1) = 0.04/1.04.
+    const { r, x } = simulatePredictive({ T: 200000, b1: 0.2, phi: 0.9, sigmaR: 1, seed: 7 });
+    const r2One = 0.04 / 1.04;
+    const [fit] = horizonSlopes(r, x, [5], { errors: 'classical' });
+    expect(Math.abs(fit.r2 - impliedHorizonR2(r2One, 0.9, 5))).toBeLessThan(0.006);
+    expect(Math.abs(varianceRatio(x, 10) - ar1VarianceRatio(0.9, 10))).toBeLessThan(0.15);
+  });
+
+  it('inflates the variance of the slope by the variance ratio of the regressor under no predictability', () => {
+    // Fix one AR(1) path of 100 years, draw independent yearly returns many times: the variance of the 10-year
+    // slope over the classical kσ²/Sxx is the sample variance ratio of the 90 regressors, (9.8).
+    const x = simulatePredictive({ T: 100, phi: 0.92, seed: 3 }).x;
+    const k = 10;
+    const draws = 3000;
+    const slopes: number[] = [];
+    const normal = normalRng(11);
+    for (let i = 0; i < draws; i++) {
+      const r = x.map(() => normal());
+      slopes.push(predictiveRegression(r, x, k, { errors: 'classical' }).slope);
+    }
+    const regressors = x.slice(0, x.length - k);
+    const mean = regressors.reduce((s, v) => s + v, 0) / regressors.length;
+    const sxx = regressors.reduce((s, v) => s + (v - mean) ** 2, 0);
+    const ratio = sampleVariance(slopes) / (k / sxx);
+    const predicted = varianceRatio(regressors, k);
+    // 3000 draws: the sample variance has a relative error of about sqrt(2/3000) = 2.6%, so allow 8%.
+    expect(Math.abs(ratio / predicted - 1)).toBeLessThan(0.08);
+    expect(predicted).toBeGreaterThan(3);
   });
 });
