@@ -3,7 +3,7 @@ import { useMemo, useState } from 'react';
 import {
   slopeDistribution, slopesByMaturity, type SlopeDistribution,
 } from '../../lib/finance/expectationsHypothesis';
-import { horizonSlopes, impliedHorizonSlope } from '../../lib/finance/predictive';
+import { horizonSlopes, impliedHorizonR2, impliedHorizonSlope } from '../../lib/finance/predictive';
 import { Button, Segmented, Slider } from '../ui/controls';
 import { RichText } from '../ui/Tex';
 import { WidgetFrame } from '../ui/WidgetFrame';
@@ -23,7 +23,8 @@ const num = (v: number, digits = 2) => `${v < 0 ? '−' : ''}${Math.abs(v).toFix
 /**
  * Chapter 9: the predictive regression of PredictiveRegression run at every
  * horizon from 1 to 10 years. Slopes come with ±2 Newey–West standard errors and
- * the AR(1)-implied curve b1 (1 − φ^k)/(1 − φ); R² is shown on its own.
+ * the AR(1)-implied curve b1 (1 − φ^k)/(1 − φ); R² comes with the AR(1)-implied curve of `impliedHorizonR2`,
+ * from the one-year R² (estimated on data, true in the simulation).
  * Chapter 41 passes predictor="spread" for SpreadHorizonCurve, with maturity in place of the horizon.
  */
 export default function HorizonCurve({ initialSource = 'data', predictor = 'dp' }: { initialSource?: Source; predictor?: 'dp' | 'spread' }) {
@@ -36,14 +37,21 @@ function ReturnHorizonCurve({ initialSource }: { initialSource: Source }) {
   const [seed, setSeed] = useState(DEFAULT_SEED);
   const { sample, failed } = usePredictiveSample(source, seed);
 
-  const rows = useMemo(() => sample && horizonSlopes(sample.r, sample.dp, HORIZONS).map((row) => ({
-    ...row, implied: impliedHorizonSlope(sample.b1, sample.phi, row.k),
-  })), [sample]);
+  const rows = useMemo(() => {
+    if (!sample) return null;
+    const fits = horizonSlopes(sample.r, sample.dp, HORIZONS);
+    const r2One = sample.r2One ?? fits[0].r2;
+    return fits.map((row) => ({
+      ...row,
+      implied: impliedHorizonSlope(sample.b1, sample.phi, row.k),
+      impliedR2: impliedHorizonR2(r2One, sample.phi, row.k),
+    }));
+  }, [sample]);
 
   const values = rows
     ? measure === 'slope'
       ? rows.flatMap((row) => [row.slope - 2 * row.standardError, row.slope + 2 * row.standardError, row.implied, 0])
-      : [0, ...rows.map((row) => row.r2)]
+      : [0, ...rows.flatMap((row) => [row.r2, row.impliedR2])]
     : [0, 1];
   const [lo, hi] = extent(values);
   const pad = (hi - lo) * 0.06;
@@ -52,7 +60,9 @@ function ReturnHorizonCurve({ initialSource }: { initialSource: Source }) {
   const top = useTweened(hi + 3 * pad);
   const estimate = rows ? rows.map((row) => [row.k, measure === 'slope' ? row.slope : row.r2] as [number, number]) : [];
   const last = rows?.at(-1);
-  const modelName = source === 'data' ? 'AR(1)-implied slope' : 'true AR(1) slope';
+  const modelName = measure === 'slope'
+    ? (source === 'data' ? 'AR(1)-implied slope' : 'true AR(1) slope')
+    : (source === 'data' ? 'AR(1)-implied R²' : 'true AR(1) R²');
 
   const plot = rows && last ? (
     <PlotFrame
@@ -74,9 +84,10 @@ function ReturnHorizonCurve({ initialSource }: { initialSource: Source }) {
           color="var(--c-data)" weight={1.5} opacity={0.5}
         />
       ))}
-      {measure === 'slope' && (
-        <Polyline points={rows.map((row) => [row.k, row.implied])} color="var(--c-model)" weight={2.5} strokeStyle="dashed" fillOpacity={0} />
-      )}
+      <Polyline
+        points={rows.map((row) => [row.k, measure === 'slope' ? row.implied : row.impliedR2])}
+        color="var(--c-model)" weight={2.5} strokeStyle="dashed" fillOpacity={0}
+      />
       <Polyline points={estimate} color="var(--c-data)" weight={2} fillOpacity={0} />
       {estimate.map(([k, v]) => <Point key={`p${k}`} x={k} y={v} color="var(--c-data)" />)}
     </PlotFrame>
@@ -92,7 +103,7 @@ function ReturnHorizonCurve({ initialSource }: { initialSource: Source }) {
         rows && last
           ? measure === 'slope'
             ? `Estimated slope on dp at horizons 1 to 10 years for the ${name}, with bars of two Newey–West standard errors. The slope goes from ${num(rows[0].slope)} at one year to ${num(last.slope)} at ten years. A dashed ${modelName} curve goes from ${num(rows[0].implied)} to ${num(last.implied)}.`
-            : `R-squared of the predictive regression at horizons 1 to 10 years for the ${name}. It goes from ${pct(rows[0].r2, 1)} at one year to ${pct(last.r2, 1)} at ten years.`
+            : `R-squared of the predictive regression at horizons 1 to 10 years for the ${name}. It goes from ${pct(rows[0].r2, 1)} at one year to ${pct(last.r2, 1)} at ten years. A dashed ${modelName} curve goes from ${pct(rows[0].impliedR2, 1)} to ${pct(last.impliedR2, 1)}.`
           : 'Slope and R-squared against horizon. The data is loading.'
       }
       plotHeight={HEIGHT}
@@ -115,7 +126,7 @@ function ReturnHorizonCurve({ initialSource }: { initialSource: Source }) {
           <>
           <p style={{ margin: '0 0 0.5rem' }}>
             <span style={{ color: 'var(--c-data)' }}>● solid line: OLS estimate{measure === 'slope' ? ' ±2 standard errors' : ''}</span>
-            {measure === 'slope' && <> · <span style={{ color: 'var(--c-model)' }}>– – dashed line: {modelName}</span></>}
+            {' · '}<span style={{ color: 'var(--c-model)' }}>– – dashed line: {modelName}</span>
           </p>
           <dl className="readout-grid">
             <dt><RichText>{'Persistence $\\phi$ of $\\Signal{dp}$'}</RichText></dt>
@@ -128,6 +139,8 @@ function ReturnHorizonCurve({ initialSource }: { initialSource: Source }) {
             <dd style={{ color: 'var(--c-model)' }}>{num(last.implied, 3)}</dd>
             <dt><RichText>{'$R^2$ at 1 and 10 years'}</RichText></dt>
             <dd>{pct(rows[0].r2, 1)} and {pct(last.r2, 1)}</dd>
+            <dt>{source === 'data' ? 'AR(1)-implied R² at 10 years' : 'True R² at 10 years'}</dt>
+            <dd style={{ color: 'var(--c-model)' }}>{pct(last.impliedR2, 1)}</dd>
             {source === 'sim' && (
               <>
                 <dt>Seed</dt>
@@ -142,8 +155,8 @@ function ReturnHorizonCurve({ initialSource }: { initialSource: Source }) {
       }
       caption={
         source === 'data'
-          ? 'Data: goyal-welch-annual (Welch and Goyal (2008), with Amit Goyal\'s update), 1926–2025. Solid line and dots: OLS slope of the log excess return over the next $k$ years on $\\Signal{dp_t}$; bars span ±2 Newey–West standard errors with $k$ lags. Dashed line: $b_1(1-\\phi^k)/(1-\\phi)$ with the estimated one-year slope and $\\phi$.'
-          : 'Simulated (seeded): 100 years in which the AR(1) story is true, calibrated to goyal-welch-annual, 1926–2025. Dashed line: the true slope $b_1(1-\\phi^k)/(1-\\phi)$. Solid line and dots: what OLS estimates from this one draw; bars span ±2 Newey–West standard errors.'
+          ? 'Data: goyal-welch-annual (Welch and Goyal (2008), with Amit Goyal\'s update), 1926–2025. Solid line and dots: OLS slope of the log excess return over the next $k$ years on $\\Signal{dp_t}$; bars span ±2 Newey–West standard errors with $k$ lags. Dashed line: $b_1(1-\\phi^k)/(1-\\phi)$ with the estimated one-year slope and $\\phi$; in the $R^2$ view, the $R^2$ that the AR(1) model with independent shocks implies from the one-year $R^2$, (9.7).'
+          : 'Simulated (seeded): 100 years in which the AR(1) story is true, calibrated to goyal-welch-annual, 1926–2025. Dashed line: the true slope $b_1(1-\\phi^k)/(1-\\phi)$, or in the $R^2$ view the true $R^2$ of (9.7). Solid line and dots: what OLS estimates from this one draw; bars span ±2 Newey–West standard errors.'
       }
     />
   );

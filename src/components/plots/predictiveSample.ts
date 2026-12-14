@@ -6,6 +6,7 @@ import {
   fitAR1, forwardSums, goyalWelchAnnualPredictors, simulatePredictive,
 } from '../../lib/finance/predictive';
 import { ols } from '../../lib/stats/ols';
+import { ar1Variance } from '../../lib/stats/var';
 
 export type Source = 'data' | 'sim';
 /** dp (chapter 9) or the published annual cay of Lettau and Ludvigson (chapter 14). */
@@ -23,6 +24,8 @@ export interface PredictiveSample {
   phi: number;
   /** One-year slope behind the implied curve: estimated on the data, true in the simulation. */
   b1: number;
+  /** True one-year R² of the simulated world; absent on data, where the one-year regression's R² stands in. */
+  r2One?: number;
 }
 
 /** The annual data and the AR(1) fit that calibrates the simulation.
@@ -50,13 +53,19 @@ function cayPredictor(series: Series<'goyal-welch-annual'>): { dates: string[]; 
 export function simulatedSample(data: PredictiveSample, seed: number): PredictiveSample {
   const fit = ols(forwardSums(data.r, 1), [data.dp.slice(0, -1)]);
   const ar = fitAR1(data.dp);
+  const sigmaR = Math.sqrt(sampleVariance(fit.residuals));
   const sim = simulatePredictive({
     T: data.dp.length, b1: data.b1, phi: data.phi,
-    sigmaR: Math.sqrt(sampleVariance(fit.residuals)), sigmaX: ar.residualStd, corr: 0, seed,
+    sigmaR, sigmaX: ar.residualStd, corr: 0, seed,
   });
   // Centre the simulated predictor on the data's mean so both scatters share an axis; slopes are unchanged.
   const centre = arithmeticMean(data.dp);
-  return { years: data.years, dp: sim.x.map((x) => x + centre), r: sim.r, phi: data.phi, b1: data.b1 };
+  // True R² of one year: b1² Var(dp) / (b1² Var(dp) + sigmaR²), with the AR(1)'s stationary variance of dp.
+  const explained = data.b1 ** 2 * ar1Variance(data.phi, ar.residualStd);
+  return {
+    years: data.years, dp: sim.x.map((x) => x + centre), r: sim.r, phi: data.phi, b1: data.b1,
+    r2One: explained / (explained + sigmaR ** 2),
+  };
 }
 
 /** Load goyal-welch-annual once; return the chosen sample, or null while loading. */

@@ -5,22 +5,31 @@ chapter: 9
 difficulty: 2
 prerequisites: [4, 5]
 summary: "A high dividend–price ratio forecasts high stock returns over many years, so expected returns change over time."
+standard: true
 ---
 
 import PredictiveRegression from '../../components/plots/PredictiveRegression';
 import HorizonCurve from '../../components/plots/HorizonCurve';
+import HorizonBuildUp from '../../components/plots/HorizonBuildUp';
+import HorizonWindowsDiagram from '../../components/plots/HorizonWindowsDiagram';
+import PredictiveChainDiagram from '../../components/plots/PredictiveChainDiagram';
+import GeometricSumDiagram from '../../components/plots/GeometricSumDiagram';
 import Callout from '../../components/ui/Callout.astro';
-import { Quiz } from '../../components/ui/Quiz';
+import Derivation from '../../components/ui/Derivation.astro';
+import Step from '../../components/ui/Step.astro';
+import SymbolTable from '../../components/ui/SymbolTable.astro';
+import WorkedExample from '../../components/ui/WorkedExample.astro';
 
 <Callout type="note" title="What you need from Chapters 4 and 5">
 [Chapter 4](/empirical-finance-lbs/chapters/04-autocorrelation-and-newey-west/), *Autocorrelation and
 Newey–West*, and [Chapter 5](/empirical-finance-lbs/chapters/05-persistence-ar1-and-var/), *Persistence: AR(1)
 and VAR*, build the three tools this chapter uses. Here is the short version.
 
-- **An AR(1) series** is a series that remembers its last value: $x_{t+1} = \mu_x + \phi x_t + v_{t+1}$.
-  The number $\phi$ is its **persistence**. Near 1, a high value today means a high value for many years.
+- **An AR(1) series** is a series that remembers its last value: $x_{t+1} = \mu_x + \phi x_t + v_{t+1}$
+  (Chapter 5's equation 5.1). The number $\phi$ is its **persistence**. Near 1, a high value today means a high
+  value for many years, and the correlation of values $j$ years apart is $\phi^j$ (Chapter 5's equation 5.7).
 - **Overlapping observations.** A five-year return that starts in 1950 and one that starts in 1951 share four
-  years. They are not two independent facts, so their errors move together.
+  years. They are not two independent facts, so their errors move together (Chapter 4's equation 4.5).
 - **Newey–West standard errors** are standard errors that allow for this kind of shared error. They are usually
   larger than the classical ones, and that is the honest direction.
 </Callout>
@@ -51,13 +60,13 @@ up year by year. If a high ratio comes before high returns, the dots slope upwar
 readout shows a slope of 0.042 and an $R^2$ of 1.2%. Now move the horizon to 5 years and then to 10 years. Watch
 the line get steeper and the cloud get narrower around it.</p>
 
-At one year, the pattern is weak. The fitted line rises, but the dots scatter far above and below it. The slope
-is 0.042 and the Newey–West $t$-statistic is 0.94. One-year returns are mostly noise: their standard deviation is 19.3% a
-year, while their average is 6.5%.
+At one year, the pattern is weak. The fitted line rises, but the dots scatter far above and below it. The estimated
+slope is 0.042 and the Newey–West $t$-statistic is 0.94. One-year returns are mostly noise: their standard
+deviation is 19.3% a year, while their average is 6.5%.
 
-At ten years, the picture changes. The slope is 0.39, with a Newey–West $t$-statistic of 1.63, and the $R^2$
-is 11.8%. Years with a high ratio were mostly
-followed by good decades. Years with a low ratio, like the late 1990s, were mostly followed by poor ones.
+At ten years, the picture changes. The estimated slope is 0.39, with a Newey–West $t$-statistic of 1.63, and the
+$R^2$ is 11.8%. Years with a high ratio were mostly followed by good decades. Years with a low ratio, like the late
+1990s, were mostly followed by poor ones.
 
 Why should the slope grow? Think of the ratio as a slow-moving weather front. A front does not tell you much
 about one hour of rain. But it tells you a lot about the total rain of the next week, because it stays in place
@@ -69,23 +78,87 @@ much better, because it is slow and its small effect on each year adds up.</Call
 
 ## <span class="section-tag">Formalisation</span> The predictive regression and its horizon
 
-Write $\Signal{dp_t} = d_t - p_t$ for the log dividend–price ratio at the end of year $t$. Write
-$\Ret{r^e_{t+1}}$ for the log excess return during year $t+1$. The return over the next $k$ years is the sum of
-the yearly log excess returns, because log returns add up over time:
+Each result below has a number, a picture of what it does, and a **Derivation** toggle with every step of the
+algebra. Open a toggle to follow the steps, or skip it on a first reading.
+
+<SymbolTable>
+
+| Symbol | Meaning | Size or units | Colour |
+|---|---|---|---|
+| $p_t$, $d_t$ | Log of the index level at the end of year $t$, and log of the dividends paid in the 12 months to then | log units | none |
+| $\Signal{dp_t}$ | Log dividend–price ratio $d_t - p_t$, known at the end of year $t$ | log units | <span class="c-signal">signal</span> |
+| $\Ret{R_{t+1}}$, $\Rf{R^f_t}$ | Simple return of stocks during year $t+1$; Treasury bill return over the same year, known at $t$ | decimal a year | <span class="c-return">return</span>, <span class="c-rf">risk-free</span> |
+| $\Ret{r^e_{t+1}}$ | Log excess return during year $t+1$, $\log(1 + R_{t+1}) - \log(1 + R^f_t)$ | decimal a year | <span class="c-return">return</span> |
+| $k$, $j$ | A horizon in years; a year inside it, or the gap between two observations | count | none |
+| $\Ret{r^e_{t \to t+k}}$ | Log excess return over the $k$ years after $t$ | decimal | <span class="c-return">return</span> |
+| $T$ | Years of $dp_t$, 100 (1926–2025); a $k$-year regression has $T - k$ observations | count | none |
+| $a_k$, $b_k$ | Intercept and slope of the $k$-year predictive regression: true values | decimal; per unit of $dp$ | none |
+| $\Err{\varepsilon_{t+k}}$ | Its error, the part of the $k$-year return that $dp_t$ cannot see | decimal | <span class="c-error">error</span> |
+| $\Model{\hat b_k}$, $\hat a_k$ | OLS estimates of $b_k$ and $a_k$ | as above | <span class="c-model">model</span> |
+| $\mu_{dp}$, $\phi$, $\Err{v_{t+1}}$ | Intercept, persistence and shock of the AR(1) for $dp_t$; $\hat\phi$ is the estimate | log units; number | <span class="c-error">error</span> for $v$ |
+| $\sigma_\varepsilon^2$ | Variance of the one-year error $\varepsilon_{t+1}$ | decimal² | none |
+| $\mathbb{E}_t[\cdot]$ | Forecast with what is known at the end of year $t$ | — | none |
+| $R^2_k$ | Share of the variance of $r^e_{t \to t+k}$ that $dp_t$ explains; $\hat R^2_k$ on data | share | none |
+| $\mathit{ac}_j$, $\widehat{\mathit{ac}}_j$ | Correlation of $dp$ with itself $j$ years apart, and its sample version | number | none |
+| $\mathit{VR}_{dp}(k)$ | Variance ratio of $dp$: the variance of a sum of $k$ years of $dp$ over $k$ times the variance of one | number | none |
+| $\mathrm{se}(\cdot)$, $t$ | Standard error and $t$-statistic | — | none |
+
+</SymbolTable>
+
+### Adding up the years
+
+Write $\Signal{dp_t} = d_t - p_t$ for the log dividend–price ratio at the end of year $t$, and $\Ret{r^e_{t+1}}$
+for the log excess return during year $t+1$. Log returns add up over time, so the return over the next $k$ years
+is the sum of the yearly ones. Turned back from logs, it is the growth of a dollar in stocks over the growth of a
+dollar in bills:
 
 $$
-\Ret{r^e_{t \to t+k}} = \Ret{r^e_{t+1}} + \Ret{r^e_{t+2}} + \dots + \Ret{r^e_{t+k}}.
+\begin{gathered}
+\Ret{r^e_{t \to t+k}} = \sum_{j=1}^{k}\Ret{r^e_{t+j}}, \\
+e^{\Ret{r^e_{t \to t+k}}} = \frac{\prod_{j=1}^{k}\big(1 + \Ret{R_{t+j}}\big)}{\prod_{j=1}^{k}\big(1 + \Rf{R^f_{t+j-1}}\big)}.
+\end{gathered} \eqtag{9.1}
 $$
+
+The figure draws the left part: a row of $k$ yearly cells that start just after $\Signal{dp_t}$ is measured. The
+right part is the hook's comparison. After 1949, $e^{\Ret{r^e}}$ over ten years was 4.8; after 1999 it was 0.71,
+which is 29% behind the bills.
+
+<HorizonWindowsDiagram />
+
+<Derivation title="Where the k-year return (9.1) comes from">
+<Step tex="\Ret{r^e_{t+j}} = \log\big(1 + \Ret{R_{t+j}}\big) - \log\big(1 + \Rf{R^f_{t+j-1}}\big)" why="the log excess return of year $t+j$; the bill bought at the end of year $t+j-1$ earns $R^f_{t+j-1}$, known when it is bought" />
+<Step tex="\sum_{j=1}^{k}\Ret{r^e_{t+j}} = \sum_{j=1}^{k}\log\big(1 + \Ret{R_{t+j}}\big) - \sum_{j=1}^{k}\log\big(1 + \Rf{R^f_{t+j-1}}\big)" why="add step 1 over the $k$ years $j = 1, \dots, k$" />
+<Step tex="\sum_{j=1}^{k}\log\big(1 + \Ret{R_{t+j}}\big) = \log\prod_{j=1}^{k}\big(1 + \Ret{R_{t+j}}\big)" why="a sum of logs is the log of the product; the same holds for the bills" />
+<Step tex="\Ret{r^e_{t \to t+k}} = \log\frac{\prod_{j}(1 + \Ret{R_{t+j}})}{\prod_{j}(1 + \Rf{R^f_{t+j-1}})}" why="name the sum of step 2 $r^e_{t \to t+k}$, use step 3 twice, and a difference of logs is the log of the ratio" />
+<Step tex="e^{\Ret{r^e_{t \to t+k}}} = \frac{\prod_{j}(1 + \Ret{R_{t+j}})}{\prod_{j}(1 + \Rf{R^f_{t+j-1}})}" why="take $e$ to both sides: $e^{\log u} = u$. This is (9.1)" />
+<Step tex="\prod_{j=1}^{k}\big(1 + \Ret{R_{t+j}}\big) = \text{dollars at } t + k \text{ from one dollar in stocks at } t" why="each year multiplies the money by one plus that year's return, dividends reinvested; the bills grow the same way" />
+</Derivation>
+
+### The predictive regression
 
 The **predictive regression** puts the future on the left and today on the right:
 
 $$
-\Ret{r^e_{t \to t+k}} = a_k + b_k\,\Signal{dp_t} + \Err{\varepsilon_{t+k}}.
+\begin{gathered}
+\Ret{r^e_{t \to t+k}} = a_k + b_k\,\Signal{dp_t} + \Err{\varepsilon_{t+k}}, \\
+t = 1926, \dots, 2025 - k.
+\end{gathered} \eqtag{9.2}
 $$
 
 We use $a$ and $b$, not $\alpha$ and $\beta$, so that the slope never looks like a pricing error or a factor
 exposure. The error $\Err{\varepsilon_{t+k}}$ is the part of the return that $\Signal{dp_t}$ cannot see. Ordinary
-least squares (OLS) picks $a_k$ and $b_k$ to make those errors as small as possible.
+least squares (OLS) picks the estimates $\hat a_k$ and $\Model{\hat b_k}$ that make the sum of the squared
+residuals as small as possible. The scatter in the Intuition draws (9.2): each dot is one year $t$, the line is
+$\hat a_k + \Model{\hat b_k}\,\Signal{dp_t}$, and the thin red lines are the residuals.
+
+<Derivation title="Which years enter (9.2), and what OLS computes">
+<Step tex="\Signal{dp_t} \text{ for } t = 1926, \dots, 2025: \quad T = 100 \text{ values}" why="goyal-welch-annual has prices and dividends at the end of each of these years" />
+<Step tex="\Ret{r^e_{t \to t+k}} \text{ needs } \Ret{r^e_{t+1}}, \dots, \Ret{r^e_{t+k}}, \text{ so } t + k \le 2025" why="by (9.1); the last year of returns is 2025" />
+<Step tex="t = 1926, \dots, 2025 - k: \quad T - k \text{ observations}" why="steps 1 and 2: 99 at one year, 90 at ten years" />
+<Step tex="\Model{\hat b_k} = \frac{\sum_t (\Signal{dp_t} - \overline{dp})\big(\Ret{r^e_{t \to t+k}} - \bar r_k\big)}{\sum_t (\Signal{dp_t} - \overline{dp})^2}" why="Chapter 3's equation 3.4 with $x_t = dp_t$ and $y_t = r^e_{t \to t+k}$; $\overline{dp}$ and $\bar r_k$ are the means over the $T - k$ observations" />
+<Step tex="\Model{\hat b_k} = \frac{\widehat{\operatorname{Cov}}(\Ret{r^e_{t \to t+k}}, \Signal{dp_t})}{\widehat{\operatorname{Var}}(\Signal{dp_t})}" why="divide the top and the bottom of step 4 by $T - k$: the slope is a sample covariance over a sample variance" />
+<Step tex="b_k = \frac{\operatorname{Cov}(\Ret{r^e_{t \to t+k}}, \Signal{dp_t})}{\operatorname{Var}(\Signal{dp_t})}" why="the true slope that $\hat b_k$ estimates: the same ratio with population moments" />
+</Derivation>
 
 ### Why the slope grows with the horizon
 
@@ -93,68 +166,189 @@ Here is a simple model that explains the picture. It has two equations. The one-
 year's ratio, and the ratio is an AR(1):
 
 $$
-\Ret{r^e_{t+1}} = a + b_1\,\Signal{dp_t} + \Err{\varepsilon_{t+1}}, \qquad
-\Signal{dp_{t+1}} = \mu_x + \phi\,\Signal{dp_t} + v_{t+1}.
+\begin{gathered}
+\Ret{r^e_{t+1}} = a_1 + b_1\,\Signal{dp_t} + \Err{\varepsilon_{t+1}}, \\
+\Signal{dp_{t+1}} = \mu_{dp} + \phi\,\Signal{dp_t} + \Err{v_{t+1}}.
+\end{gathered} \eqtag{9.3}
 $$
 
-The shocks $\Err{\varepsilon}$ and $v$ cannot be forecast with anything known at the time. Take the expectation
-of the AR(1) given what you know at $t$. One year ahead, $\mathbb{E}_t[\Signal{dp_{t+1}}] = \mu_x +
-\phi\,\Signal{dp_t}$. Two years ahead, apply the same rule to that forecast:
+The first equation is (9.2) at $k = 1$; the second is Chapter 5's equation 5.1 for $\Signal{dp}$. The shocks
+$\Err{\varepsilon}$ and $\Err{v}$ cannot be forecast with anything known at the time:
+$\mathbb{E}_t[\Err{\varepsilon_{t+1}}] = \mathbb{E}_t[\Err{v_{t+1}}] = 0$. The figure draws the model as a chain.
+Each year the ratio hands $\phi$ times itself on to the next year, and each year's ratio sets the next year's
+expected return through $b_1$.
+
+<PredictiveChainDiagram />
+
+Follow the chain from $\Signal{dp_t}$ to the return of year $t+j$. It passes $j - 1$ links of $\phi$ and one of
+$b_1$. So the forecast of that year's return moves by $b_1\phi^{j-1}$ for each unit of today's ratio:
 
 $$
-\mathbb{E}_t[\Signal{dp_{t+2}}] = \mu_x + \phi\,\mathbb{E}_t[\Signal{dp_{t+1}}] = \mu_x(1 + \phi) +
-\phi^2\,\Signal{dp_t}.
+\mathbb{E}_t[\Ret{r^e_{t+j}}] = \text{constant}_j + \undernote{b_1\phi^{\,j-1}}{effect of today's dp}\,\Signal{dp_t}. \eqtag{9.4}
 $$
 
-Each step multiplies the effect of today's ratio by $\phi$ once more. So $j$ years ahead the coefficient on
-$\Signal{dp_t}$ is $\phi^j$. Now forecast the return in year $t+j$. It depends on the ratio one year earlier:
+<Derivation title="Where the forecast (9.4) comes from">
+<Step tex="\mathbb{E}_t[\Signal{dp_{t+1}}] = \mu_{dp} + \phi\,\Signal{dp_t}" why="forecast the AR(1) of (9.3) at $t$: $dp_t$ is known, and $\mathbb{E}_t[v_{t+1}] = 0$" />
+<Step tex="\mathbb{E}_t[\Signal{dp_{t+2}}] = \mu_{dp} + \phi\,\mathbb{E}_t[\Signal{dp_{t+1}}]" why="the AR(1) one year later, $dp_{t+2} = \mu_{dp} + \phi\,dp_{t+1} + v_{t+2}$, forecast at $t$; $\mathbb{E}_t[v_{t+2}] = \mathbb{E}_t\big[\mathbb{E}_{t+1}[v_{t+2}]\big] = 0$, because a forecast of a later forecast is today's forecast (the law of iterated expectations)" />
+<Step tex="= \mu_{dp}(1 + \phi) + \phi^2\,\Signal{dp_t}" why="put step 1 into step 2 and multiply out" />
+<Step tex="\mathbb{E}_t[\Signal{dp_{t+i}}] = \mu_{dp}(1 + \phi + \dots + \phi^{i-1}) + \phi^i\,\Signal{dp_t}" why="the pattern of steps 1 and 3, for $i = 1, 2$; the next step shows that it carries on to every $i$" />
+<Step tex="\mathbb{E}_t[\Signal{dp_{t+i+1}}] = \mu_{dp} + \phi\,\mathbb{E}_t[\Signal{dp_{t+i}}] = \mu_{dp}(1 + \phi + \dots + \phi^{i}) + \phi^{i+1}\,\Signal{dp_t}" why="as in step 2, one year further; put in step 4 and multiply out: step 4 then holds for $i + 1$ too" />
+<Step tex="\Ret{r^e_{t+j}} = a_1 + b_1\,\Signal{dp_{t+j-1}} + \Err{\varepsilon_{t+j}}" why="the return equation of (9.3), $j - 1$ years later" />
+<Step tex="\mathbb{E}_t[\Ret{r^e_{t+j}}] = a_1 + b_1\,\mathbb{E}_t[\Signal{dp_{t+j-1}}]" why="forecast at $t$: $\mathbb{E}_t[\varepsilon_{t+j}] = \mathbb{E}_t\big[\mathbb{E}_{t+j-1}[\varepsilon_{t+j}]\big] = 0$, as in step 2" />
+<Step tex="= \underbrace{a_1 + b_1\mu_{dp}(1 + \dots + \phi^{j-2})}_{\text{constant}_j} + b_1\phi^{\,j-1}\,\Signal{dp_t}" why="step 4 with $i = j - 1$ (for $j = 1$, $dp_t$ is known and the sum in $\mu_{dp}$ is empty). This is (9.4)" />
+</Derivation>
+
+Now add up the forecasts of the $k$ years. The coefficient on $\Signal{dp_t}$ is a sum of powers of $\phi$, and the
+regression slope at horizon $k$ is exactly that sum:
 
 $$
-\mathbb{E}_t[\Ret{r^e_{t+j}}] = a + b_1\,\mathbb{E}_t[\Signal{dp_{t+j-1}}] = \text{constant} +
-b_1\,\phi^{\,j-1}\,\Signal{dp_t}.
+b_k = b_1\big(1 + \phi + \dots + \phi^{k-1}\big) = b_1\,\frac{1 - \phi^k}{1 - \phi}. \eqtag{9.5}
 $$
 
-Add these forecasts for $j = 1, \dots, k$. The coefficient on $\Signal{dp_t}$ is a sum of powers of $\phi$:
+The widget builds (9.5) year by year from the data. In the "slope" view, bar $j$ is $b_1\phi^{j-1}$ of (9.4), each
+bar stands on the ones before it, and the staircase ends at $b_k$. The flat dashed line is $b_1$, what you get with
+$\phi = 0$. The rising one is $j\,b_1$, what you get with $\phi = 1$. The dot is the direct OLS estimate of (9.2).
 
-$$
-b_1(1 + \phi + \phi^2 + \dots + \phi^{k-1}) = b_1\,\frac{1 - \phi^k}{1 - \phi}.
-$$
+<HorizonBuildUp client:visible />
 
-The last step is the sum of a geometric series. The forecast error over $k$ years is uncorrelated with
-$\Signal{dp_t}$, so the regression slope is this coefficient:
+<p class="try-this"><strong>Try this:</strong> at the estimate $\hat\phi = 0.92$ and $k = 10$, the bars shrink
+from 0.042 to 0.021, and the staircase ends at 0.304. The dot, the direct estimate, sits higher, at 0.392. Move
+$\phi$ to 0.99: the staircase nearly follows the $\phi = 1$ line and ends at 0.404. At 0.50 it flattens after a
+few years and ends at 0.085.</p>
 
-$$
-b_k = b_1\,\frac{1 - \phi^k}{1 - \phi}.
-$$
+<Derivation title="Where the k-year slope (9.5) comes from">
+<Step tex="\Ret{r^e_{t \to t+k}} = \sum_{j=1}^{k}\big(a_1 + b_1\,\Signal{dp_{t+j-1}} + \Err{\varepsilon_{t+j}}\big)" why="(9.1), with each year's return from (9.3)" />
+<Step tex="\Signal{dp_{t+j-1}} = \mathbb{E}_t[\Signal{dp_{t+j-1}}] + u_{t,j}, \qquad u_{t,j} = \Signal{dp_{t+j-1}} - \mathbb{E}_t[\Signal{dp_{t+j-1}}]" why="split each future ratio into its forecast at $t$ and the forecast error $u_{t,j}$, which is built from the shocks $v$ after $t$ (Chapter 5's equation 5.4)" />
+<Step tex="\Ret{r^e_{t \to t+k}} = \text{constant} + b_1\Big(\sum_{j=1}^{k}\phi^{\,j-1}\Big)\Signal{dp_t} + \Err{\eta_{t+k}}" why="put in step 4 of the last derivation, $\mathbb{E}_t[dp_{t+j-1}] = \dots + \phi^{j-1}dp_t$, and collect the rest, $\eta_{t+k} = \sum_j (\varepsilon_{t+j} + b_1 u_{t,j})$: only shocks dated after $t$" />
+<Step tex="\operatorname{Cov}(\Err{\eta_{t+k}}, \Signal{dp_t}) = \mathbb{E}\big[(\Signal{dp_t} - \mathbb{E}[dp])\,\mathbb{E}_t[\Err{\eta_{t+k}}]\big] = 0" why="$dp_t$ is known at $t$, so it comes out of the forecast; each shock in $\eta_{t+k}$ has forecast zero at $t$, as in the last derivation" />
+<Step tex="\operatorname{Cov}(\Ret{r^e_{t \to t+k}}, \Signal{dp_t}) = b_1\Big(\sum_{j=1}^{k}\phi^{\,j-1}\Big)\operatorname{Var}(\Signal{dp_t})" why="take the covariance of step 3 with $dp_t$: a constant has none, and step 4 removes $\eta$" />
+<Step tex="b_k = \frac{\operatorname{Cov}(\Ret{r^e_{t \to t+k}}, \Signal{dp_t})}{\operatorname{Var}(\Signal{dp_t})} = b_1\big(1 + \phi + \dots + \phi^{k-1}\big)" why="the slope is the covariance over the variance (step 6 of the derivation of (9.2)); divide step 5 by $\operatorname{Var}(dp_t)$" />
+<Step tex="= b_1\,\frac{1 - \phi^k}{1 - \phi}" why="the geometric sum, derived in the next toggle, for $\phi \ne 1$. This is (9.5)" />
+<Step tex="\phi = 0: \ b_k = b_1; \qquad \phi \to 1: \ 1 + \phi + \dots + \phi^{k-1} \to k, \ b_k \to k\,b_1" why="with $\phi = 0$ only the first term is left; as $\phi \to 1$ each of the $k$ terms tends to 1" />
+</Derivation>
 
-Two cases show what it means. If $\phi = 0$, the ratio forgets itself after one year, and $b_k = b_1$ at every
-horizon. If $\phi$ is close to 1, then $b_k$ is close to $k\,b_1$: the slope grows almost in proportion to the
-horizon. On our data the estimated persistence is $\phi = 0.92$. Then $\phi^{10} = 0.45$, and the ten-year slope
-should be about 7.2 times the one-year slope. With $b_1 = 0.042$, that gives 0.30. The direct estimate is 0.39.
-The two numbers are close but not equal, because the model is a simplification and 100 years are few.
+<Derivation title="The geometric sum $1 + \phi + \dots + \phi^{k-1}$">
+<GeometricSumDiagram symbol="\phi" name="phi" />
+<Step tex="G = 1 + \phi + \phi^2 + \dots + \phi^{k-1}" why="the sum to find: the top row of bars" />
+<Step tex="\phi\,G = \phi + \phi^2 + \dots + \phi^{k-1} + \phi^k" why="multiply every term by $\phi$: each bar moves one place right, the bottom row" />
+<Step tex="G - \phi\,G = 1 - \phi^k" why="subtract step 2 from step 1: every term from $\phi$ to $\phi^{k-1}$ appears in both and cancels" />
+<Step tex="G\,(1 - \phi) = 1 - \phi^k" why="take $G$ out of the left side" />
+<Step tex="G = \frac{1 - \phi^k}{1 - \phi}" why="divide by $1 - \phi$, which is not zero when $\phi \ne 1$" />
+</Derivation>
+
+On our data the estimated persistence is $\hat\phi = 0.92$. Then $\hat\phi^{10} = 0.45$, and by (9.5) the ten-year
+slope should be about 7.2 times the one-year slope. With $\Model{\hat b_1} = 0.042$, that gives 0.30. The direct
+estimate is $\Model{\hat b_{10}} = 0.39$. The two numbers are close but not equal, because the model is a
+simplification and 100 years are few.
 
 ### Why $R^2$ grows too
 
-$R^2$ is the share of the return variance that the fitted line explains:
+$R^2$ is the share of the return variance that the fitted line explains. In the population,
 
 $$
-R^2_k = \frac{b_k^2\,\operatorname{Var}(\Signal{dp_t})}{\operatorname{Var}(\Ret{r^e_{t \to t+k}})}.
+R^2_k = \frac{b_k^2\operatorname{Var}(\Signal{dp_t})}{\operatorname{Var}(\Ret{r^e_{t \to t+k}})}. \eqtag{9.6}
 $$
 
-When $\phi$ is close to 1, the top grows like $k^2$, because $b_k$ grows like $k$. If yearly returns are close to
-independent, the bottom grows only like $k$. So $R^2$ rises roughly in step with the horizon at first. It levels
-off once $\phi^k$ gets small and $b_k$ stops growing.
+In the model (9.3), add one more assumption: the return shocks $\Err{\varepsilon}$ are independent over time and
+uncorrelated with the ratio's shocks $\Err{v}$, as in the simulated world of the playground. Then $R^2_k$ follows
+from the one-year $R^2_1$, from $b_k/b_1$ of (9.5) and from a variance ratio of $\Signal{dp}$:
+
+$$
+\begin{gathered}
+R^2_k = \frac{R^2_1\,(b_k/b_1)^2}{k\,\big[1 - R^2_1 + R^2_1\,\mathit{VR}_{dp}(k)\big]}, \\
+\mathit{VR}_{dp}(k) = 1 + 2\sum_{j=1}^{k-1}\Big(1 - \frac{j}{k}\Big)\phi^{j}.
+\end{gathered} \eqtag{9.7}
+$$
+
+Read it in two steps. The one-year $R^2_1$ is small, 1.2% on the data, so the bracket is close to 1. Then
+$R^2_k \approx R^2_1\,(b_k/b_1)^2/k$. The top grows like $k^2$ while $\phi^k$ stays near 1, because $b_k$ grows like
+$k$; the bottom grows like $k$. So $R^2$ first rises roughly in step with the horizon. But $b_k/b_1$ stops growing
+at $1/(1 - \phi)$, while the bottom keeps growing. So $R^2_k$ peaks and then falls back. With $\hat\phi = 0.92$ and
+$\hat R^2_1 = 1.2\%$, (9.7) gives 5.6% at ten years, a peak of 5.9% at 14 years, and 3.9% at 40 years.
+
+The data give $\hat R^2_{10} = 11.8\%$, twice what (9.7) implies. As with the slope, the direct regression finds
+more than the AR(1) model predicts. One reason is the extra assumption: on the data, the two shocks of (9.3) have a
+correlation of −0.86. A year of good returns is a year in which prices rose and the ratio fell. That makes long
+returns less volatile than independent shocks would, and raises $R^2_k$. The playground's "R²" view draws (9.6)
+as dots and (9.7) as the dashed line; the "overlap" view of the widget above, shown again under (9.8),
+draws $\mathit{VR}_{dp}(k)$ as the sum of its bars.
+
+<Derivation title="Where the population $R^2$ (9.6) comes from">
+<Step tex="\Ret{r^e_{t \to t+k}} = (a_k + b_k\,\Signal{dp_t}) + \Err{\varepsilon_{t+k}}" why="(9.2) with the true $a_k$ and $b_k$: a fitted part and an error" />
+<Step tex="\operatorname{Cov}(\Err{\varepsilon_{t+k}}, \Signal{dp_t}) = \operatorname{Cov}(\Ret{r^e_{t \to t+k}}, \Signal{dp_t}) - b_k\operatorname{Var}(\Signal{dp_t}) = 0" why="take the covariance of step 1 with $dp_t$ and rearrange; zero because $b_k$ is the covariance over the variance" />
+<Step tex="\operatorname{Var}(\Ret{r^e_{t \to t+k}}) = b_k^2\operatorname{Var}(\Signal{dp_t}) + \operatorname{Var}(\Err{\varepsilon_{t+k}})" why="the variance of a sum of two uncorrelated parts (step 2) is the sum of their variances; the constant $a_k$ adds none" />
+<Step tex="R^2_k = 1 - \frac{\operatorname{Var}(\Err{\varepsilon_{t+k}})}{\operatorname{Var}(\Ret{r^e_{t \to t+k}})} = \frac{b_k^2\operatorname{Var}(\Signal{dp_t})}{\operatorname{Var}(\Ret{r^e_{t \to t+k}})}" why="Chapter 3's equation 3.13 with population variances in place of sums; then step 3. This is (9.6)" />
+</Derivation>
+
+<Derivation title="Where the model's $R^2$ (9.7) comes from">
+<Step tex="\Ret{r^e_{t \to t+k}} = k\,a_1 + b_1\sum_{i=0}^{k-1}\Signal{dp_{t+i}} + \sum_{j=1}^{k}\Err{\varepsilon_{t+j}}" why="step 1 of the derivation of (9.5), with $i = j - 1$" />
+<Step tex="\operatorname{Var}(\Ret{r^e_{t \to t+k}}) = b_1^2\operatorname{Var}\Big(\sum_{i=0}^{k-1}\Signal{dp_{t+i}}\Big) + \operatorname{Var}\Big(\sum_{j=1}^{k}\Err{\varepsilon_{t+j}}\Big)" why="$dp$ moves only with its own shocks $v$, which are uncorrelated with every $\varepsilon$ (the extra assumption), so the two sums are uncorrelated" />
+<Step tex="\operatorname{Var}\Big(\sum_{j=1}^{k}\Err{\varepsilon_{t+j}}\Big) = k\,\sigma_\varepsilon^2" why="the $\varepsilon$ are independent over time, so the variance of their sum is the sum of their $k$ variances" />
+<Step tex="\operatorname{Var}\Big(\sum_{i=0}^{k-1}\Signal{dp_{t+i}}\Big) = \sum_{i=0}^{k-1}\sum_{l=0}^{k-1}\operatorname{Cov}(\Signal{dp_{t+i}}, \Signal{dp_{t+l}})" why="the variance of a sum is the sum of the covariances of all pairs of its terms" />
+<Step tex="\operatorname{Cov}(\Signal{dp_{t+i}}, \Signal{dp_{t+l}}) = \operatorname{Var}(\Signal{dp})\,\phi^{|i - l|}" why="Chapter 5's equation 5.7: the correlation $|i - l|$ years apart is $\phi^{|i-l|}$, and a stationary $dp$ has the same variance every year" />
+<Step tex="\#\{(i, l) : |i - l| = j\} = k \text{ for } j = 0, \qquad 2(k - j) \text{ for } 1 \le j \le k - 1" why="count the pairs: $k$ on the diagonal, and $k - j$ pairs $j$ apart on each side, as in Chapter 4's derivation of 4.5" />
+<Step tex="\operatorname{Var}\Big(\sum_{i}\Signal{dp_{t+i}}\Big) = \operatorname{Var}(\Signal{dp})\Big[k + 2\sum_{j=1}^{k-1}(k - j)\,\phi^j\Big] = k\operatorname{Var}(\Signal{dp})\,\mathit{VR}_{dp}(k)" why="steps 4 to 6, then take $k$ out of the bracket: $(k - j)/k = 1 - j/k$, which gives $\mathit{VR}_{dp}(k)$ of (9.7)" />
+<Step tex="\operatorname{Var}(\Ret{r^e_{t \to t+k}}) = k\big[\sigma_\varepsilon^2 + b_1^2\operatorname{Var}(\Signal{dp})\,\mathit{VR}_{dp}(k)\big]" why="put steps 3 and 7 into step 2" />
+<Step tex="\operatorname{Var}(\Ret{r^e_{t+1}}) = \sigma_\varepsilon^2 + b_1^2\operatorname{Var}(\Signal{dp}), \qquad R^2_1 = \frac{b_1^2\operatorname{Var}(\Signal{dp})}{\operatorname{Var}(\Ret{r^e_{t+1}})}" why="step 8 with $k = 1$, where $\mathit{VR}_{dp}(1) = 1$; and (9.6) with $k = 1$" />
+<Step tex="b_1^2\operatorname{Var}(\Signal{dp}) = R^2_1\operatorname{Var}(\Ret{r^e_{t+1}}), \qquad \sigma_\varepsilon^2 = (1 - R^2_1)\operatorname{Var}(\Ret{r^e_{t+1}})" why="rearrange the two parts of step 9" />
+<Step tex="\operatorname{Var}(\Ret{r^e_{t \to t+k}}) = k\operatorname{Var}(\Ret{r^e_{t+1}})\big[1 - R^2_1 + R^2_1\,\mathit{VR}_{dp}(k)\big]" why="put step 10 into step 8" />
+<Step tex="b_k^2\operatorname{Var}(\Signal{dp}) = \Big(\frac{b_k}{b_1}\Big)^2 b_1^2\operatorname{Var}(\Signal{dp}) = \Big(\frac{b_k}{b_1}\Big)^2 R^2_1\operatorname{Var}(\Ret{r^e_{t+1}})" why="multiply and divide by $b_1^2$, then step 10" />
+<Step tex="R^2_k = \frac{R^2_1\,(b_k/b_1)^2}{k\,\big[1 - R^2_1 + R^2_1\,\mathit{VR}_{dp}(k)\big]}" why="put steps 11 and 12 into (9.6): $\operatorname{Var}(r^e_{t+1})$ cancels. This is (9.7)" />
+</Derivation>
 
 ### What the $t$-statistic can and cannot tell you
 
 There is a catch. With 100 years of data and a ten-year horizon, the regression has 90 observations. But
-neighbouring observations share nine of their ten years of returns. Return data from 1927 to 2025 contain only 9
-separate, non-overlapping decades. That is the real amount of information about ten-year returns.
+neighbouring observations share nine of their ten years of returns, as the figure under (9.1) shows for five
+years. Return data from 1927 to 2025 contain only 9 separate, non-overlapping decades. That is closer to the real
+amount of information about ten-year returns.
 
-The classical OLS standard error treats the 90 observations as 90 independent facts. It is far too small. The
-Newey–West and Hansen–Hodrick estimators allow for errors that are shared across $k$ neighbouring observations.
-At ten years, the classical $t$-statistic is 3.43, the Newey–West one is 1.63 and the Hansen–Hodrick one is 1.44.
-Only the first one looks impressive, and it is the wrong one.
+The classical OLS standard error treats the 90 observations as 90 independent facts. How wrong is it? Suppose
+returns cannot be forecast at all, so that $b_k = 0$ and yearly returns are independent. Then overlap multiplies the
+true variance of the slope by the variance ratio of the predictor, computed from its sample autocorrelations:
+
+$$
+\frac{\operatorname{Var}(\Model{\hat b_k})}{\operatorname{Var}_{\text{classical}}(\Model{\hat b_k})} = 1 + 2\sum_{j=1}^{k-1}\Big(1 - \frac{j}{k}\Big)\widehat{\mathit{ac}}_j = \widehat{\mathit{VR}}_{dp}(k). \eqtag{9.8}
+$$
+
+Each term multiplies two correlations. Two observations $j$ years apart share $k - j$ of their $k$ years, so their
+errors have correlation $1 - j/k$. Their right-hand sides, $\Signal{dp_t}$ and $\Signal{dp_{t-j}}$, have correlation
+$\widehat{\mathit{ac}}_j$. When both are high, the two observations tell you almost the same thing. If $\Signal{dp}$
+did not move slowly, all the $\widehat{\mathit{ac}}_j$ would be zero and overlap would cost nothing. If it never
+changed, the ratio would be $k$: Chapter 4's equation 4.6.
+
+The widget below is the one above, opened on its "overlap" view. It draws (9.8) with the AR(1)'s autocorrelations
+$\phi^{|j|}$ in place of the sample ones, at every lag $j$ between two observations: the dashed tent is
+$1 - |j|/k$, the curve is $\phi^{|j|}$, and the bars are their products, which add up to $\mathit{VR}_{dp}(k)$.
+
+<HorizonBuildUp client:visible initialView="overlap" />
+
+<p class="try-this"><strong>Try this:</strong> at $\hat\phi = 0.92$ and $k = 10$, the bars add up
+to 7.83, against 10 for the tent alone, so the true standard error is 2.80 times the classical one and the 90
+observations are worth about 11.5 independent ones. Move $\phi$ to 0 and the penalty disappears: only the middle
+bar is left.</p>
+
+On the data, with the sample autocorrelations of the 90 values of $\Signal{dp_t}$, the ratio (9.8) is 7.50. So the
+classical standard error should be multiplied by $\sqrt{7.50} = 2.74$, and the classical $t$-statistic of 3.43
+shrinks to 1.25. The Newey–West and Hansen–Hodrick estimators estimate the shared error from the residuals instead.
+Newey–West adds the covariances of the residuals up to $k$ years apart with weights $1 - j/(k+1)$ (Chapter 4's
+equation 4.8 with $L = k$); Hansen–Hodrick adds the same covariances at full weight. They multiply the classical
+standard error by 2.11 and 2.38, so the $t$-statistic falls to 1.63 and 1.44. Only the classical one looks
+impressive, and it is the wrong one. Both corrections stay below the 2.74 of (9.8): with so few independent decades,
+the estimated covariances come out small.
+
+<Derivation title="Where the overlap penalty (9.8) comes from">
+<Step tex="\Model{\hat b_k} = b_k + \sum_t w_t\,\Err{\varepsilon_{t+k}}, \qquad w_t = \frac{\Signal{dp_t} - \overline{dp}}{S_{xx}}, \quad S_{xx} = \sum_t (\Signal{dp_t} - \overline{dp})^2" why="Chapter 3's equation 3.7, with $x_t = dp_t$; observation $t$ has the error $\varepsilon_{t+k}$" />
+<Step tex="\operatorname{Var}(\Model{\hat b_k}) = \sum_t\sum_s w_t w_s\operatorname{Cov}(\Err{\varepsilon_{t+k}}, \Err{\varepsilon_{s+k}})" why="assume no predictability: $b_k = 0$, yearly returns independent with variance $\sigma^2$ and unrelated to $dp$; then the $w_t$ can be held fixed, and a weighted sum has this variance" />
+<Step tex="\operatorname{Cov}(\Err{\varepsilon_{t+k}}, \Err{\varepsilon_{t-j+k}}) = (k - j)\,\sigma^2 = k\sigma^2\Big(1 - \frac{j}{k}\Big) \text{ for } 0 \le j < k, \quad 0 \text{ for } j \ge k" why="Chapter 4's equation 4.5: each error is a sum of $k$ yearly surprises, and two windows $j$ years apart share $k - j$ of them" />
+<Step tex="\operatorname{Var}(\Model{\hat b_k}) = k\sigma^2\Big[\sum_t w_t^2 + 2\sum_{j=1}^{k-1}\Big(1 - \frac{j}{k}\Big)\sum_t w_t w_{t-j}\Big]" why="put step 3 into step 2: the pairs with $s = t$, and the pairs $j$ apart, $s = t - j$ and $s = t + j$, which give the same sum twice" />
+<Step tex="\sum_t w_t^2 = \frac{S_{xx}}{S_{xx}^2} = \frac{1}{S_{xx}}" why="square the weights of step 1 and add up" />
+<Step tex="\sum_t w_t w_{t-j} = \frac{\sum_t (\Signal{dp_t} - \overline{dp})(\Signal{dp_{t-j}} - \overline{dp})}{S_{xx}^2} = \frac{\widehat{\mathit{ac}}_j}{S_{xx}}" why="Chapter 5's equation 5.8: the sample autocorrelation is that sum over $S_{xx}$" />
+<Step tex="\operatorname{Var}(\Model{\hat b_k}) = \frac{k\sigma^2}{S_{xx}}\Big[1 + 2\sum_{j=1}^{k-1}\Big(1 - \frac{j}{k}\Big)\widehat{\mathit{ac}}_j\Big]" why="put steps 5 and 6 into step 4" />
+<Step tex="\operatorname{Var}_{\text{classical}}(\Model{\hat b_k}) = \frac{k\sigma^2}{S_{xx}}" why="the classical formula keeps only the pairs $s = t$ (Chapter 3), with the variance of one error, $k\sigma^2$ by step 3 with $j = 0$" />
+<Step tex="\frac{\operatorname{Var}(\Model{\hat b_k})}{\operatorname{Var}_{\text{classical}}(\Model{\hat b_k})} = 1 + 2\sum_{j=1}^{k-1}\Big(1 - \frac{j}{k}\Big)\widehat{\mathit{ac}}_j = \widehat{\mathit{VR}}_{dp}(k)" why="divide step 7 by step 8: the variance ratio of (9.7), with sample autocorrelations. This is (9.8)" />
+<Step tex="\widehat{\mathit{ac}}_j = 1 \text{ for all } j: \quad 1 + 2\sum_{j=1}^{k-1}\Big(1 - \frac{j}{k}\Big) = 1 + (k - 1) = k" why="$\sum_{j=1}^{k-1} (1 - j/k) = (k - 1) - \tfrac{1}{k}\cdot\tfrac{k(k-1)}{2} = \tfrac{k-1}{2}$, with Chapter 4's sum $1 + \dots + (k - 1) = k(k-1)/2$" />
+</Derivation>
 
 Even the corrected $t$-statistics are only approximations when there are so few independent decades. Later
 chapters return to this, and to other small-sample problems of these regressions.
@@ -166,17 +360,19 @@ returns make the effective sample small. Always check which standard errors the 
 
 The next widget runs the same regression at every horizon from 1 to 10 years. In the "slope" view, the dots are
 the estimates, with bars of two Newey–West standard errors on each side. The dashed line is the slope that the
-AR(1) formula predicts.
+AR(1) formula (9.5) predicts. In the "R²" view, the dots are the estimated $R^2$ of (9.6) and the dashed line is
+(9.7).
 
 The widget opens in a simulated world. It has the same length, persistence, one-year slope and shock sizes as
-the real data. But in that world the AR(1) story is true by construction, so the dashed line is the *true*
-slope. The simulation is seeded, so you see the same sample on every visit.
+the real data. But in that world the AR(1) story is true by construction, with independent shocks, so the dashed
+lines are the *true* slope and $R^2$. The simulation is seeded, so you see the same sample on every visit.
 
 <HorizonCurve client:visible initialSource="sim" />
 
 <p class="try-this"><strong>Try this:</strong> in the simulated world, the true ten-year slope is 0.30. But this
 one sample estimates 0.63, with a Newey–West $t$-statistic of 3.02. Then choose "goyal-welch-annual", compare the
-dots with the dashed line, and switch to the $R^2$ view. On the real data, $R^2$ climbs from 1.2% to 11.8%.</p>
+dots with the dashed line, and switch to the $R^2$ view. On the real data, $R^2$ climbs from 1.2% to 11.8%, while
+the dashed line of (9.7) reaches 5.6%.</p>
 
 <p class="try-this"><strong>Try this too:</strong> press "Re-roll simulation" four times, to seed 5. Now the
 ten-year estimate is −0.49 with a $t$-statistic of −2.13, although the true slope is still 0.30. Keep re-rolling
@@ -187,26 +383,26 @@ Only the luck of the draw changes. With 100 years, a ten-year slope can come out
 sign, and both can look "significant". The real data are one draw like these.
 
 The evidence also depends on the sample. In the scatter widget above, the full sample gives a one-year
-$t$-statistic of 0.94. Cochrane (2011) studies returns from 1947 to 2009 (Table I, p. 1). On our data, the
-one-year regression with returns over those years gives a slope of 0.12, a Newey–West $t$-statistic of 2.46 and
-an $R^2$ of 10.1%. The same model looks much stronger in the shorter, post-war sample.
+$t$-statistic of 0.94. Cochrane (2011) studies returns from 1947 to 2009 (Table I, pdf p. 3). On our data, the
+one-year regression with returns over those years gives $\Model{\hat b_1} = 0.12$, a Newey–West $t$-statistic of
+2.46 and $\hat R^2_1 = 10.1\%$. The same model looks much stronger in the shorter, post-war sample.
 
 ### How to read the evidence
 
 So what does the evidence say? It says that the **expected return** on stocks, the average return you should
 plan for, is not a constant. A low dividend–price ratio means investors pay a high price for each dollar of
 dividends. If those dividends do not grow faster later, the high price must come with lower returns. Cochrane
-(2011, p. 2) reads the evidence this way. High prices compared with dividends have been followed by years of
+(2011, pdf p. 3) reads the evidence this way. High prices compared with dividends have been followed by years of
 poor returns, and low prices by years of good ones.
 
-How big is the change? The standard deviation of $\Signal{dp_t}$ is 0.50. With a one-year slope of 0.042, a
+How big is the change? The standard deviation of $\Signal{dp_t}$ is 0.50. With $\Model{\hat b_1} = 0.042$, a
 one-standard-deviation move in the ratio moves the expected one-year return by about 2.1 percentage points. The
 average excess return is 6.5% a year, so that change is large. A forecast with a small $R^2$ can still matter,
 because one-year returns contain so much noise that no forecast could explain most of it.
 
 The second limit is just as important. Everything here is **in-sample**. The slope uses all 100 years, including
 years that an investor in 1950 could not have seen. A good in-sample fit is not a trading result. Goyal & Welch
-(2008, p. 1455) find that the dividend–price ratio and many other predictors forecast poorly out of sample, and
+(2008, pdf p. 1) find that the dividend–price ratio and many other predictors forecast poorly out of sample, and
 would not have helped an investor to time the market. Later chapters test forecasts the way an investor would
 have used them.
 
@@ -214,31 +410,43 @@ have used them.
 read it as a trading signal. The in-sample fit and the overlapping horizons both make the evidence look stronger
 than it is.</Callout>
 
-## <span class="section-tag">Check yourself</span> Three questions
+## <span class="section-tag">Worked example</span> From one year to ten, by hand
 
-<Quiz
-  client:visible
-  question="The dividend–price ratio is an AR(1) with persistence $\phi = 0.5$, and the one-year slope is $b_1 = 0.1$. What is the two-year slope $b_2$?"
-  options={["0.10", "0.15", "0.20", "0.05"]}
-  answer={1}
-  explanation="$b_2 = b_1(1 + \phi) = 0.1 \times 1.5 = 0.15$. The second year adds the effect of today's ratio on next year's ratio, which is $\phi$ times smaller."
-/>
+<WorkedExample title="The ten-year slope, R² and honest t-statistic from one-year numbers, goyal-welch-annual 1926–2025">
 
-<Quiz
-  client:visible
-  question="A ten-year predictive regression on 100 years of annual data reports a classical $t$-statistic of 3.4. What should you conclude first?"
-  options={["The ratio forecasts returns with more than 99% confidence", "The overlapping ten-year returns make the classical standard error too small, so check Newey–West or Hansen–Hodrick errors", "The slope must be biased downward", "$R^2$ must be above 50%"]}
-  answer={1}
-  explanation="Neighbouring ten-year returns share nine of their years. The classical formula treats them as independent, so it understates the uncertainty. On our data the Newey–West $t$-statistic is 1.63, not 3.43."
-/>
+We start from three one-year numbers, all estimated on goyal-welch-annual, and carry six digits so that the
+rounding never shows.
 
-<Quiz
-  client:visible
-  question="Why does the $R^2$ of the predictive regression grow with the horizon?"
-  options={["Longer returns are less noisy in total", "The slowly moving ratio adds a small expected return to each future year, so the explained part grows faster than the noise", "OLS works better with fewer observations", "Dividends become more predictable over long horizons"]}
-  answer={1}
-  explanation="With $\phi$ near 1, the slope grows almost like $k$, so the explained variance grows like $k^2$. The noise of a sum of nearly independent yearly returns grows only like $k$."
-/>
+<Step tex="\Model{\hat b_1} = 0.042295, \qquad \hat\phi = 0.923883, \qquad \hat R^2_1 = 0.011724" why="the OLS slope and $R^2$ of the one-year regression (9.2) on 99 years, and the AR(1) persistence of $dp_t$ on 100 years" />
+<Step tex="\hat\phi^{10} = 0.923883^{10} = 0.453075" why="how much of today's gap in $dp$ is expected to survive ten years" />
+<Step tex="1 + \hat\phi + \dots + \hat\phi^{9} = \frac{1 - 0.453075}{1 - 0.923883} = \frac{0.546925}{0.076117} = 7.18532" why="the geometric sum of (9.5)" />
+<Step tex="b_{10} = 0.042295 \times 7.18532 = 0.303903" why="the ten-year slope that the AR(1) model implies, (9.5): rounded, 0.30. The direct estimate is $\hat b_{10} = 0.392$" />
+<Step tex="\sum_{j=1}^{9}\Big(1 - \frac{j}{10}\Big)\hat\phi^{j} = 0.9 \times 0.923883 + \dots + 0.1 \times 0.923883^{9} = 3.416360" why="nine terms, added by a computer; the first is $0.9 \times 0.923883 = 0.831495$" />
+<Step tex="\mathit{VR}_{dp}(10) = 1 + 2 \times 3.416360 = 7.83272" why="the variance ratio of (9.7)" />
+<Step tex="1 - 0.011724 + 0.011724 \times 7.83272 = 0.988276 + 0.091831 = 1.080107" why="the bracket of (9.7): close to 1, because $\hat R^2_1$ is small" />
+<Step tex="0.011724 \times 7.18532^2 = 0.011724 \times 51.6288 = 0.605296" why="the top of (9.7)" />
+<Step tex="R^2_{10} = \frac{0.605296}{10 \times 1.080107} = \frac{0.605296}{10.80107} = 0.05604" why="(9.7): the model implies 5.6%. The direct estimate is $\hat R^2_{10} = 11.8\%$" />
+
+Now the honest $t$-statistic. The classical ten-year $t$-statistic is 3.4349. Overlap needs the sample
+autocorrelations of the 90 values of $\Signal{dp_t}$ in the regression, not the AR(1)'s $\hat\phi^j$.
+
+<Step tex="\widehat{\mathit{VR}}_{dp}(10) = 1 + 2\sum_{j=1}^{9}\Big(1 - \frac{j}{10}\Big)\widehat{\mathit{ac}}_j = 7.4965" why="(9.8), added by a computer; the first term is $0.9 \times 0.8803$, the lag-one autocorrelation of those 90 values" />
+<Step tex="\sqrt{7.4965} = 2.7380, \qquad t = \frac{3.4349}{2.7380} = 1.2545" why="the true standard error is 2.74 times the classical one, so the $t$-statistic shrinks by that factor: rounded, 1.25" />
+<Step tex="\frac{90}{7.4965} = 12.006" why="the 90 overlapping observations carry about as much information as 12 independent ones" />
+
+Last, the economic size, with the standard deviation of $dp_t$, $\hat\sigma(dp) = 0.504160$.
+
+<Step tex="0.504160 \times 0.042295 = 0.021323" why="a one-standard-deviation move in $dp_t$ moves the expected one-year return by 2.1 percentage points" />
+<Step tex="0.504160 \times 0.3924 = 0.197832" why="the same move, with the direct ten-year slope $\hat b_{10} = 0.3924$: about 20 percentage points of log return over a decade" />
+
+<Callout type="key" title="What the numbers mean">
+A one-year slope of 0.042 and a persistence of 0.92 are enough to make the ten-year slope about seven times
+larger, 0.30, and the ten-year $R^2$ almost five times larger, 5.6%. The data show even more, 0.39 and 11.8%. But
+the 90 ten-year returns overlap so much that they are worth about 12 independent ones. The honest $t$-statistic is
+near 1.25, not 3.43: the long-horizon evidence is suggestive, not decisive.
+</Callout>
+
+</WorkedExample>
 
 ## <span class="section-tag">Recap & next up</span> What to remember
 
@@ -247,9 +455,10 @@ than it is.</Callout>
 - On goyal-welch-annual data from 1926 to 2025, the slope grows from 0.042 at one year to 0.39 at ten years, and
   $R^2$ grows from 1.2% to 11.8%.
 - With a persistent AR(1) predictor, $b_k = b_1(1 - \phi^k)/(1 - \phi)$: a small, slow effect adds up over the
-  horizon.
-- Overlapping returns make the effective sample small. Use Newey–West or Hansen–Hodrick errors, and still read
-  long-horizon $t$-statistics with care. In-sample fit is not a trading result.
+  horizon. $R^2$ rises with it at first, then peaks.
+- Overlapping returns make the effective sample small: the variance of the slope grows by the variance ratio of the
+  predictor, 7.5 at ten years. Use Newey–West or Hansen–Hodrick errors, and still read long-horizon $t$-statistics
+  with care. In-sample fit is not a trading result.
 - The best reading of the evidence: expected returns change over time.
 
 **Next up:** Chapter 10 asks *why* a high price must forecast low returns, with an identity of Campbell and
@@ -260,4 +469,7 @@ Shiller (1988) that links the dividend–price ratio to future returns and futur
 - Cochrane (2011)
 - Campbell (2018)
 - Campbell and Shiller (1988)
+- Fama and French (1988)
 - Goyal & Welch (2008)
+- Hansen and Hodrick (1980)
+- Newey and West (1987)

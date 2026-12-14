@@ -81,6 +81,41 @@ export function impliedHorizonSlope(b1: number, phi: number, k: number): number 
   return b1 * factor;
 }
 
+/** The k terms b1, b1 φ, …, b1 φ^(k−1): the effect of today's predictor on the expected return of each of the next
+ * k periods under the AR(1) model. They add up to impliedHorizonSlope(b1, phi, k).
+ */
+export function horizonSlopeTerms(b1: number, phi: number, k: number): number[] {
+  requireFinite([b1, phi]);
+  requireHorizon(k);
+  return Array.from({ length: k }, (_, j) => b1 * phi ** j);
+}
+
+/** Variance ratio of an AR(1), VR(k) = Var(x_{t+1} + … + x_{t+k}) / (k Var(x)) = 1 + 2 Σ_{j=1}^{k−1} (1 − j/k) φ^j.
+ * The population counterpart of `varianceRatio` in stats/autocorr, with autocorrelations φ^j.
+ */
+export function ar1VarianceRatio(phi: number, k: number): number {
+  requireFinite([phi]);
+  requireHorizon(k);
+  let sum = 1;
+  for (let j = 1; j < k; j++) sum += 2 * (1 - j / k) * phi ** j;
+  return sum;
+}
+
+/** Population R² of the k-period regression when the one-period return is a1 + b1 x_t + ε_{t+1} and x is an AR(1)
+ * with persistence phi, from the one-period R² r2One:
+ * R²_k = r2One (b_k/b1)² / (k [1 − r2One + r2One VR(k)]).
+ * Assumes the return shocks ε are independent over time and uncorrelated with the predictor's shocks, as in
+ * `simulatedSample`; with correlated shocks the denominator gains covariance terms that this formula leaves out.
+ */
+export function impliedHorizonR2(r2One: number, phi: number, k: number): number {
+  requireFinite([r2One, phi]);
+  requireHorizon(k);
+  if (r2One < 0 || r2One > 1) throw new RangeError('One-period R² must lie in [0, 1]');
+  if (Math.abs(phi) >= 1) throw new RangeError('The R² formula requires a stationary predictor, abs(phi) < 1');
+  const ratio = impliedHorizonSlope(1, phi, k);
+  return (r2One * ratio * ratio) / (k * (1 - r2One + r2One * ar1VarianceRatio(phi, k)));
+}
+
 /** Keep complete rows and their original year labels; no imputation.
  * Annual dates identify the year, despite the YYYY-01-01 encoding (docs/DATA.md).
  * Index is the year-end level; D12 is trailing dividends through that year-end.
