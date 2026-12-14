@@ -58,9 +58,19 @@ export function sampleCovariance(returns: readonly (readonly number[])[]): numbe
     : x.reduce((sum, value, t) => sum + (value - means[i]) * (y[t] - means[j]), 0) / (returns.length - 1))));
 }
 
-// With A = 1'Σ⁻¹1, B = 1'Σ⁻¹μ, C = μ'Σ⁻¹μ and D = AC - B², the variance-minimising weights
-// with w'1 = 1 and w'μ = m are w = [(C - Bm) Σ⁻¹1 + (Am - B) Σ⁻¹μ] / D (Merton, 1972).
-function frontierWeights(mu: readonly number[], Sigma: readonly (readonly number[])[]) {
+export interface FrontierConstants {
+  /** A = 1'Σ⁻¹1. */
+  A: number;
+  /** B = 1'Σ⁻¹μ. */
+  B: number;
+  /** C = μ'Σ⁻¹μ. */
+  C: number;
+  /** D = AC − B², never negative; zero only when every mean is equal. */
+  D: number;
+}
+
+/** The four numbers of the minimum-variance frontier (Merton, 1972), with Σ⁻¹1 and Σ⁻¹μ. */
+function frontierParts(mu: readonly number[], Sigma: readonly (readonly number[])[]) {
   requireMoments(mu, Sigma);
   const SigmaInv = inverse(Sigma);
   const invOnes = SigmaInv.map((row) => row.reduce((sum, value) => sum + value, 0));
@@ -68,12 +78,36 @@ function frontierWeights(mu: readonly number[], Sigma: readonly (readonly number
   const A = invOnes.reduce((sum, value) => sum + value, 0);
   const B = dot(invOnes, mu);
   const C = dot(invMu, mu);
-  const D = A * C - B * B;
+  return { invOnes, invMu, constants: { A, B, C, D: A * C - B * B } };
+}
+
+/** A = 1'Σ⁻¹1, B = 1'Σ⁻¹μ, C = μ'Σ⁻¹μ and D = AC − B², so the frontier is σ_p² = (A m² − 2B m + C)/D. */
+export function frontierConstants(mu: readonly number[], Sigma: readonly (readonly number[])[]): FrontierConstants {
+  return frontierParts(mu, Sigma).constants;
+}
+
+// The variance-minimising weights with w'1 = 1 and w'μ = m are w = [(C - Bm) Σ⁻¹1 + (Am - B) Σ⁻¹μ] / D.
+function frontierWeights(mu: readonly number[], Sigma: readonly (readonly number[])[]) {
+  const { invOnes, invMu, constants: { A, B, C, D } } = frontierParts(mu, Sigma);
   // D = 0 when every mean is equal: then only m = μ is reachable and the frontier is one point.
   if (!(D > 1e-12 * A * C)) throw new RangeError('Frontier needs assets with different means');
   return (target: number): number[] => {
     if (!Number.isFinite(target)) throw new RangeError('Target mean must be finite');
     return invOnes.map((value, i) => ((C - B * target) * value + (A * target - B) * invMu[i]) / D);
+  };
+}
+
+/**
+ * The two funds whose mixes make the whole frontier: the minimum-variance portfolio Σ⁻¹1/A, with mean B/A and
+ * variance 1/A, and the mean fund Σ⁻¹μ/B, with mean C/B and variance C/B². Both sum to one. The mean fund
+ * needs B ≠ 0.
+ */
+export function frontierFunds(mu: readonly number[], Sigma: readonly (readonly number[])[]): { minimum: FrontierPoint; meanFund: FrontierPoint } {
+  const { invOnes, invMu, constants: { A, B, C } } = frontierParts(mu, Sigma);
+  if (Math.abs(B) <= 1e-12 * A) throw new RangeError('The mean fund needs 1\'Σ⁻¹μ ≠ 0');
+  return {
+    minimum: { mean: B / A, volatility: Math.sqrt(1 / A), weights: invOnes.map((v) => v / A) },
+    meanFund: { mean: C / B, volatility: Math.sqrt(C) / Math.abs(B), weights: invMu.map((v) => v / B) },
   };
 }
 
@@ -111,6 +145,54 @@ export function tangencyWeights(muExcess: readonly number[], Sigma: readonly (re
 export function maxSharpeSquared(muExcess: readonly number[], Sigma: readonly (readonly number[])[]): number {
   requireMoments(muExcess, Sigma);
   return dot(muExcess, timesVector(inverse(Sigma), muExcess));
+}
+
+/**
+ * Dollars in each risky asset per dollar of wealth for a mean–variance investor with risk aversion γ, who maximises
+ * w'μᵉ − (γ/2) w'Σw: w = Σ⁻¹μᵉ / γ. The rest, 1 − w'1, is in the safe asset.
+ */
+export function meanVarianceWeights(muExcess: readonly number[], Sigma: readonly (readonly number[])[], gamma: number): number[] {
+  requireMoments(muExcess, Sigma);
+  if (!(gamma > 0)) throw new RangeError('Risk aversion must be positive');
+  return timesVector(inverse(Sigma), muExcess).map((value) => value / gamma);
+}
+
+/** The N × N terms w_i w_j Σ_ij of w'Σw: they add up to the portfolio variance. */
+export function varianceTerms(weights: readonly number[], Sigma: readonly (readonly number[])[]): number[][] {
+  if (Sigma.length !== weights.length || Sigma.some((row) => row.length !== weights.length)) {
+    throw new RangeError('Σ must be N × N for N weights');
+  }
+  return Sigma.map((row, i) => row.map((c, j) => weights[i] * weights[j] * c));
+}
+
+export interface MarketSplit {
+  /** OLS slope of the asset's excess return on the market's. */
+  beta: number;
+  /** OLS intercept ȳ − β̂ x̄ (the CAPM alpha), per period. */
+  alpha: number;
+  /** Sample means of the asset's and the market's excess returns. */
+  meanAsset: number;
+  meanMarket: number;
+  /** Sample variance of the asset (T − 1), and its two parts: β̂² Var(market) + Var(residual). */
+  total: number;
+  systematic: number;
+  idiosyncratic: number;
+}
+
+/**
+ * One asset's time-series regression on the market, and the split of its sample variance into the part that moves
+ * with the market and the residual part. The split is exact in sample because OLS residuals are uncorrelated with
+ * the regressor.
+ */
+export function marketSplit(asset: readonly number[], market: readonly number[]): MarketSplit {
+  if (asset.length !== market.length || asset.length < 3) throw new RangeError('Asset and market need the same periods, at least 3');
+  const fit = ols(asset, [market]);
+  const [alpha, beta] = fit.coefficients;
+  const meanMarket = arithmeticMean(market);
+  const residuals = asset.map((y, t) => y - alpha - beta * market[t]);
+  const systematic = beta * beta * sampleVariance(market);
+  const idiosyncratic = residuals.reduce((sum, e) => sum + e * e, 0) / (asset.length - 1);
+  return { beta, alpha, meanAsset: arithmeticMean(asset), meanMarket, total: sampleVariance(asset), systematic, idiosyncratic };
 }
 
 /** Time-series beta of each asset: slope of R^e_j on R^e_m with an intercept, by OLS. */

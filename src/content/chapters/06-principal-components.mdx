@@ -5,11 +5,18 @@ chapter: 6
 difficulty: 2
 prerequisites: [2]
 summary: "A few directions explain most of the co-movement of many return or yield series, and principal components find them."
+standard: true
 ---
 
 import PCAExplorer from '../../components/plots/PCAExplorer';
+import DirectionSpin from '../../components/plots/DirectionSpin';
+import { EigenMixDiagram, ShadowDiagram } from '../../components/plots/PcaDiagrams';
+import { MatrixShapes } from '../../components/plots/MatrixShapes';
 import Callout from '../../components/ui/Callout.astro';
-import { Quiz } from '../../components/ui/Quiz';
+import Derivation from '../../components/ui/Derivation.astro';
+import Step from '../../components/ui/Step.astro';
+import SymbolTable from '../../components/ui/SymbolTable.astro';
+import WorkedExample from '../../components/ui/WorkedExample.astro';
 
 <Callout type="note" title="What you need from Chapter 2">
 [Chapter 2](../02-expected-return-and-risk/) defines the **variance** of a series and its square root, the
@@ -18,7 +25,7 @@ import { Quiz } from '../../components/ui/Quiz';
 - The **covariance** of two series is the average product of their distances from their means. It is positive
   when the two tend to be above their means at the same time.
 - The **correlation** is the covariance divided by both standard deviations. It runs from −1 to 1.
-- The **covariance matrix** $\Sigma$ of $N$ series is a square table with $N$ rows and $N$ columns. Entry $(i, j)$
+- The **covariance matrix** $\mm\Sigma$ of $N$ series is a square table with $N$ rows and $N$ columns. Entry $(i, j)$
   is the covariance of series $i$ and series $j$, so the variances sit on the diagonal.
 </Callout>
 
@@ -69,150 +76,349 @@ Keeping only that direction loses as little as possible.</Callout>
 
 ## <span class="section-tag">Formalisation</span> Directions, variances and loadings
 
-Write $\Data{z_t}$ for the list of the $N$ values at month $t$: the 25 portfolio returns, or the 30 yield changes.
-A list like this is a **vector**. Write $\bar z$ for the vector of sample means and $\Sigma$ for the $N \times N$
-covariance matrix. Below, $\Sigma$ is the sample covariance matrix with divisor $T - 1$. We drop the hats to keep
-the formulas short.
+Each result below comes with a picture of what it does. The algebra behind it sits in a **Derivation** toggle just
+after it: open it to follow every step, or skip it on a first reading.
+
+<SymbolTable>
+
+| Symbol | Meaning | Size or units | Colour |
+|---|---|---|---|
+| $\Data{\vv z_t}$, $z_{i,t}$ | The $N$ values of month $t$ (25 portfolio returns or 30 yield changes), and its entry $i$ | $N \times 1$, decimal a month | <span class="c-data">data</span> |
+| $N$, $T$ | Number of series, number of months | count | none |
+| $\bar{\vv z}$, $\tilde{\vv z}_t$ | Sample mean over the $T$ months, and month $t$'s distance from it, $\vv z_t - \bar{\vv z}$ | $N \times 1$ | none |
+| $\mm\Sigma$, $\Sigma_{ij}$ | A covariance matrix of the $N$ series, and its entry $(i, j)$, $\operatorname{Cov}(z_i, z_j)$ | $N \times N$, squared units | none |
+| $\hat{\mm\Sigma}$ | The sample covariance matrix, with divisor $T - 1$: the one we compute | $N \times N$ | none |
+| $\vv w$, $w_i$ | A direction: $N$ weights with $\vv w'\vv w = 1$ | $N \times 1$ | none |
+| $\lVert\vv v\rVert$ | Length of a vector, $\sqrt{\vv v'\vv v}$ | same units as $\vv v$ | none |
+| $\ell_k$, $\vv q_k$ | Eigenvalue $k$, largest first, and its eigenvector: $\mm\Sigma\vv q_k = \ell_k\vv q_k$ | squared units; $N \times 1$ | none |
+| $\mm Q$, $\mm L$, $\mm I$ | The matrix with columns $\vv q_k$; the diagonal matrix of the $\ell_k$; the identity | $N \times N$ | none |
+| $c_k$ | How much of $\vv q_k$ a direction holds, $c_k = \vv q_k'\vv w$ | number | none |
+| $\theta$, $\theta_1$ | With two series: the angle of $\vv w = (\cos\theta, \sin\theta)'$, and the angle of $\vv q_1$ | degrees | none |
+| $\bar\ell$ | With two series: the middle of the wave $\vv w'\mm\Sigma\vv w$ in $\theta$, $\tfrac12(\ell_1 + \ell_2)$ | squared units | none |
+| $\hat\ell_k$, $\hat{\vv q}_k$, $\hat{\mm Q}$, $\hat{\mm L}$ | The same, computed from $\hat{\mm\Sigma}$: a hat marks an estimate | as above | none |
+| $\Factor{\hat f_{k,t}}$, $\Factor{\hat{\vv f}_t}$ | Principal component $k$ in month $t$, $\hat{\vv q}_k'\tilde{\vv z}_t$; all $N$ of them stacked | decimal a month; $N \times 1$ | <span class="c-factor">factor</span> |
+| $K$ | Number of components kept | count | none |
+| $\Model{\hat{\vv z}_t}$, $\Err{\hat{\vv\varepsilon}_t}$ | Month $t$ rebuilt from $K$ components, and what that leaves out, $\vv z_t - \hat{\vv z}_t$ | $N \times 1$ | <span class="c-model">model</span>, <span class="c-error">error</span> |
+| $\omega$; $\vv w_1$, $\vv w_2$ | A rotation angle; the first two eigenvectors turned by it | degrees; $N \times 1$ | none |
+
+</SymbolTable>
+
+Bold letters are vectors and matrices, as in Chapter 3; plain italic letters are numbers. Vectors are columns, and
+a prime turns a column into a row. So $\vv w'\vv z_t = w_1 z_{1,t} + \dots + w_N z_{N,t}$ is one number.
 
 ### The variance of a direction
 
-A direction is a vector $w$ of $N$ weights with length 1, which means $w'w = w_1^2 + \dots + w_N^2 = 1$. The
-position of month $t$ along that direction is the weighted sum $w'(\Data{z_t} - \bar z)$. Its variance is
+A direction is a vector $\vv w$ of $N$ weights with length 1, which means $\vv w'\vv w = w_1^2 + \dots + w_N^2 = 1$.
+The position of month $t$ along that direction is the weighted sum $\vv w'\Data{\vv z_t}$: its shadow on a line
+through the mean that points along $\vv w$. The variance of that position is
 
 $$
-\operatorname{Var}(w'\Data{z_t}) = \sum_{i=1}^{N} \sum_{j=1}^{N} w_i w_j \operatorname{Cov}(z_i, z_j) = w'\Sigma w.
+\operatorname{Var}(\vv w'\Data{\vv z_t}) = \sum_{i=1}^{N} \sum_{j=1}^{N} w_i w_j \Sigma_{ij} = \dims{\vv w'}{1 \times N}\,\dims{\mm\Sigma}{N \times N}\,\dims{\vv w}{N \times 1}. \eqtag{6.1}
 $$
 
-<details>
-<summary>Every step of the algebra</summary>
+The widget below spins a direction through the cloud of the two portfolios. The purple dots on the line are the
+shadows of the months. Their variance, $\vv w'\hat{\mm\Sigma}\vv w$, is the solid curve at the bottom, drawn for
+every angle $\theta$ of the direction.
 
-1. The weighted sum is $w'\Data{z_t} = w_1 z_{1,t} + \dots + w_N z_{N,t}$.
-2. The variance of a sum is the sum of all the covariances of its terms: $\operatorname{Var}(a + b) =
-   \operatorname{Var}(a) + 2\operatorname{Cov}(a, b) + \operatorname{Var}(b)$, and the same pattern holds for $N$ terms.
-3. A weight comes out of a covariance as a factor: $\operatorname{Cov}(w_i z_i, w_j z_j) = w_i w_j \operatorname{Cov}(z_i, z_j)$.
-4. So $\operatorname{Var}(w'\Data{z_t}) = \sum_i \sum_j w_i w_j \Sigma_{ij}$, and that double sum is what the
-   matrix product $w'\Sigma w$ means.
+<DirectionSpin client:visible />
 
-</details>
+<p class="try-this"><strong>Try this:</strong> at $\theta = 0°$ the direction is the largest growth portfolio alone,
+and the shadows have its variance, 28.3 %². At $90°$ they have the smallest value portfolio's, 82.9 %². Move the
+slider until the dashed arrow $\hat{\mm\Sigma}\vv w$ lies on top of $\vv w$, or press "Go to the top of the wave". At
+$65°$ the shadows reach the most variance any direction has, 98.0 %², and the dashed curve, the variance left
+across the line, falls to its least, 13.3 %².</p>
 
-### The eigen-decomposition
+<Derivation title="Where the variance of a direction (6.1) comes from">
+<Step tex="\vv w'\Data{\vv z_t} = w_1 z_{1,t} + \dots + w_N z_{N,t} = \sum_i w_i z_{i,t}" why="a row times a column: multiply entry by entry and add" />
+<Step tex="\operatorname{Cov}(X, Y) = \mathbb{E}\big[(X - \mathbb{E}X)(Y - \mathbb{E}Y)\big], \qquad \operatorname{Var}(X) = \operatorname{Cov}(X, X)" why="the definitions of Chapter 2: the mean product of the two distances from the means" />
+<Step tex="\sum_i a_i X_i - \mathbb{E}\Big[\sum_i a_i X_i\Big] = \sum_i a_i\big(X_i - \mathbb{E}X_i\big)" why="for fixed numbers $a_i$: the mean of a sum is the sum of the means, and a constant factor comes out of a mean (linearity of expectation)" />
+<Step tex="\operatorname{Cov}\Big(\sum_i a_i X_i,\, Y\Big) = \mathbb{E}\Big[\sum_i a_i (X_i - \mathbb{E}X_i)(Y - \mathbb{E}Y)\Big] = \sum_i a_i \operatorname{Cov}(X_i, Y)" why="put step 3 into step 2, then use linearity of expectation once more. The same holds in the second slot" />
+<Step tex="\operatorname{Var}(\vv w'\Data{\vv z_t}) = \operatorname{Cov}\Big(\sum_i w_i z_{i,t},\, \sum_j w_j z_{j,t}\Big) = \sum_i \sum_j w_i w_j \operatorname{Cov}(z_{i,t}, z_{j,t})" why="steps 1 and 2, then step 4 in the first slot and again in the second" />
+<Step tex="= \sum_i \sum_j w_i\,\Sigma_{ij}\,w_j" why="entry $(i, j)$ of $\mm\Sigma$ is $\operatorname{Cov}(z_i, z_j)$" />
+<Step tex="(\mm\Sigma\vv w)_i = \sum_j \Sigma_{ij} w_j" why="a matrix times a column: entry $i$ is row $i$ of $\mm\Sigma$ times $\vv w$" />
+<Step tex="\vv w'\mm\Sigma\vv w = \sum_i w_i\,(\mm\Sigma\vv w)_i = \sum_i \sum_j w_i\,\Sigma_{ij}\,w_j" why="the row $\vv w'$ times the column $\mm\Sigma\vv w$ of step 7. It is the double sum of step 6, so this is (6.1)" />
+<Step tex="\operatorname{Cov}(\vv a'\Data{\vv z_t},\, \vv b'\Data{\vv z_t}) = \vv a'\mm\Sigma\vv b" why="steps 5 to 8 with weights $\vv a$ in the first slot and $\vv b$ in the second; (6.6) needs this form" />
+<Step tex="\hat{\mm\Sigma} = \frac{1}{T - 1}\sum_t \tilde{\vv z}_t\tilde{\vv z}_t', \qquad \tilde{\vv z}_t = \Data{\vv z_t} - \bar{\vv z}" why="the sample covariance matrix: entry $(i, j)$ of $\tilde{\vv z}_t\tilde{\vv z}_t'$ is $\tilde z_{i,t}\tilde z_{j,t}$, so entry $(i, j)$ is the sample covariance of series $i$ and $j$" />
+<Step tex="\frac{1}{T - 1}\sum_t (\vv a'\tilde{\vv z}_t)(\tilde{\vv z}_t'\vv b) = \vv a'\Big(\frac{1}{T - 1}\sum_t \tilde{\vv z}_t\tilde{\vv z}_t'\Big)\vv b = \vv a'\hat{\mm\Sigma}\vv b" why="the sample version: $\vv a'\tilde{\vv z}_t$ is month $t$'s distance of $\vv a'\vv z_t$ from its mean $\vv a'\bar{\vv z}$, a number equals its transpose ($\vv b'\tilde{\vv z}_t = \tilde{\vv z}_t'\vv b$), and the fixed $\vv a$, $\vv b$ come out of the sum" />
+<Step tex="\frac{1}{T - 1}\sum_t (\vv w'\tilde{\vv z}_t)^2 = \vv w'\hat{\mm\Sigma}\vv w" why="step 11 with $\vv a = \vv b = \vv w$: the sample variance of the shadows in the widget is $\vv w'\hat{\mm\Sigma}\vv w$" />
+</Derivation>
 
-A fact of linear algebra, which we use without proof, is that every covariance matrix can be written as
+### The best direction is an eigenvector
+
+Which direction carries the most variance? The widget gives a hint. At the top of the wave, the arrow
+$\hat{\mm\Sigma}\vv w$ points the same way as $\vv w$. Everywhere else it points somewhere else. Call the best
+direction $\vv q_1$ and its variance $\ell_1$:
 
 $$
-\Sigma = Q L Q' = \ell_1 q_1 q_1' + \ell_2 q_2 q_2' + \dots + \ell_N q_N q_N'.
+\mm\Sigma\vv q_1 = \ell_1\vv q_1, \qquad \ell_1 = \vv q_1'\mm\Sigma\vv q_1 = \max_{\vv w'\vv w = 1}\ \vv w'\mm\Sigma\vv w. \eqtag{6.2}
 $$
 
-The columns $q_1, \dots, q_N$ of $Q$ have length 1 and are at right angles to each other: $q_j'q_k = 1$ if $j = k$
-and 0 otherwise. They are the **eigenvectors** of $\Sigma$. $L$ is a diagonal matrix with the **eigenvalues**
-$\ell_1 \ge \ell_2 \ge \dots \ge \ell_N \ge 0$ on its diagonal. We write $\ell$, not $\lambda$, because $\lambda$
-is a risk premium in this course.
+A vector that a matrix only stretches, without turning it, is an **eigenvector** of the matrix, and the stretch is
+its **eigenvalue**. So the direction with the most variance is an eigenvector of $\mm\Sigma$, and the most variance is
+its eigenvalue. In the widget, the angle between $\vv w$ and $\hat{\mm\Sigma}\vv w$ reads 0° at $65°$. We write $\ell$,
+not $\lambda$, because $\lambda$ is a risk premium in this course.
 
-### The best direction is $q_1$
+<Derivation title="Why the best direction (6.2) is an eigenvector">
+<Step tex="\ell_1 = \vv q_1'\mm\Sigma\vv q_1 \ \ge\ \vv w'\mm\Sigma\vv w \quad \text{for every } \vv w \text{ with } \vv w'\vv w = 1" why="the directions form a closed and bounded set (a sphere), and $\vv w'\mm\Sigma\vv w$ changes smoothly with $\vv w$, so it reaches a largest value somewhere (the extreme value theorem). Call such a direction $\vv q_1$" />
+<Step tex="\lVert\vv q_1 + s\,\vv d\rVert^2 = \vv q_1'\vv q_1 + 2s\,\vv q_1'\vv d + s^2\,\vv d'\vv d = 1 + s^2\,\vv d'\vv d" why="take any vector $\vv d$ at a right angle to $\vv q_1$ ($\vv q_1'\vv d = 0$) and a small number $s$; multiply out" />
+<Step tex="\vv w(s) = \frac{\vv q_1 + s\,\vv d}{\sqrt{1 + s^2\,\vv d'\vv d}}" why="divide by the length of step 2: $\vv w(s)$ is a direction, tipped slightly away from $\vv q_1$ towards $\vv d$" />
+<Step tex="\vv w(s)'\mm\Sigma\vv w(s) = \frac{\ell_1 + 2s\,\vv d'\mm\Sigma\vv q_1 + s^2\,\vv d'\mm\Sigma\vv d}{1 + s^2\,\vv d'\vv d}" why="multiply out; $\vv q_1'\mm\Sigma\vv d = \vv d'\mm\Sigma\vv q_1$, because it is a number (equal to its transpose) and $\mm\Sigma' = \mm\Sigma$" />
+<Step tex="\vv w(s)'\mm\Sigma\vv w(s) - \ell_1 = \frac{2s\,\vv d'\mm\Sigma\vv q_1 + s^2\,\big(\vv d'\mm\Sigma\vv d - \ell_1\,\vv d'\vv d\big)}{1 + s^2\,\vv d'\vv d}" why="subtract $\ell_1$, written as $\ell_1(1 + s^2\,\vv d'\vv d)/(1 + s^2\,\vv d'\vv d)$" />
+<Step tex="\vv d'\mm\Sigma\vv q_1 = 0 \quad \text{for every } \vv d \text{ with } \vv q_1'\vv d = 0" why="if it were not zero, take $s$ small with the same sign: near $s = 0$ the term in $s$ beats the term in $s^2$, so step 5 is positive and $\vv w(s)$ beats $\vv q_1$, which step 1 rules out" />
+<Step tex="\vv r = \mm\Sigma\vv q_1 - \ell_1\vv q_1, \qquad \vv q_1'\vv r = \ell_1 - \ell_1\,\vv q_1'\vv q_1 = 0" why="name the part of $\mm\Sigma\vv q_1$ that does not point along $\vv q_1$; it is at a right angle to $\vv q_1$, using step 1 and $\vv q_1'\vv q_1 = 1$" />
+<Step tex="\vv r'\vv r = \vv r'\mm\Sigma\vv q_1 - \ell_1\,\vv r'\vv q_1 = 0 - 0" why="step 6 with $\vv d = \vv r$, which step 7 allows, and $\vv r'\vv q_1 = 0$" />
+<Step tex="\mm\Sigma\vv q_1 = \ell_1\vv q_1" why="a vector of length zero is the zero vector, so $\vv r = \vv 0$. This is (6.2)" />
+</Derivation>
 
-Any direction $w$ can be written as a mix of the eigenvectors, $w = c_1 q_1 + \dots + c_N q_N$, with $c_k = q_k'w$.
-Because the $q_k$ are at right angles and have length 1, the length of $w$ is $c_1^2 + \dots + c_N^2 = 1$. Put
-this $w$ into the variance and use the decomposition:
+### All the directions: the eigen-decomposition
+
+Now repeat the search among the directions at a right angle to $\vv q_1$. The best of them is $\vv q_2$, with
+variance $\ell_2 \le \ell_1$. Then search at a right angle to both, and so on, $N$ times. The $N$ directions found
+this way rebuild the whole matrix:
 
 $$
-w'\Sigma w = \sum_{k=1}^{N} \ell_k (q_k'w)^2 = \sum_{k=1}^{N} \ell_k c_k^2 \le \ell_1 \sum_{k=1}^{N} c_k^2 = \ell_1.
+\dims{\mm\Sigma}{N \times N} = \dims{\mm Q}{N \times N}\,\dims{\mm L}{N \times N}\,\mm Q' = \ell_1\vv q_1\vv q_1' + \ell_2\vv q_2\vv q_2' + \dots + \ell_N\vv q_N\vv q_N', \qquad \mm Q'\mm Q = \mm I. \eqtag{6.3}
 $$
 
-The inequality holds because every $\ell_k$ is at most $\ell_1$. It is an equality when $c_1 = 1$ and all other
-$c_k = 0$, that is, when $w = q_1$. So the direction with the most variance is $q_1$, and its variance is $\ell_1$.
-Repeat the argument for directions at a right angle to $q_1$. Then $c_1 = 0$, and the best is $q_2$ with variance
-$\ell_2$, and so on.
+The columns $\vv q_1, \dots, \vv q_N$ of $\mm Q$ have length 1 and are at right angles to each other:
+$\vv q_j'\vv q_k = 1$ if $j = k$ and 0 otherwise. $\mm L$ is a diagonal matrix with the eigenvalues
+$\ell_1 \ge \ell_2 \ge \dots \ge \ell_N \ge 0$ on its diagonal. Each term $\ell_k\vv q_k\vv q_k'$ is a full
+$N \times N$ layer built from one direction.
+
+<MatrixShapes
+  title="The shapes in (6.3)"
+  ariaLabel="Boxes drawn to scale. The N by N covariance matrix equals the N by N matrix Q of eigenvectors, times the N by N diagonal matrix L of eigenvalues, times Q transposed."
+  caption="Every box is $N \times N$. $\mm L$ has numbers only on its diagonal, so it stretches each eigenvector by its own eigenvalue."
+  terms={[
+    { tex: "\\mm\\Sigma", rows: 4, cols: 4, dims: "N \\times N" },
+    { op: "=" },
+    { tex: "\\mm Q", rows: 4, cols: 4, dims: "N \\times N" },
+    { tex: "\\mm L", rows: 4, cols: 4, dims: "N \\times N", entries: [["\\ell_1", "", ""], ["", "\\ddots", ""], ["", "", "\\ell_N"]] },
+    { tex: "\\mm Q'", rows: 4, cols: 4, dims: "N \\times N" },
+  ]}
+/>
+
+<MatrixShapes
+  title="The same matrix as a sum of layers"
+  ariaLabel="The N by N covariance matrix equals ell 1 times the column q 1 times the row q 1 transposed, plus more such layers, up to ell N times q N times q N transposed. Each column times row is a full N by N layer."
+  caption="A column $\vv q_k$ times a row $\vv q_k'$ is a full $N \times N$ matrix. The first layers have the largest $\ell_k$, so they carry most of $\mm\Sigma$."
+  terms={[
+    { tex: "\\mm\\Sigma", rows: 4, cols: 4, dims: "N \\times N" },
+    { op: "= \\ell_1" },
+    { tex: "\\vv q_1", rows: 4, cols: 1, dims: "N \\times 1" },
+    { tex: "\\vv q_1'", rows: 1, cols: 4, dims: "1 \\times N" },
+    { op: "+ \\cdots + \\ell_N" },
+    { tex: "\\vv q_N", rows: 4, cols: 1, dims: "N \\times 1" },
+    { tex: "\\vv q_N'", rows: 1, cols: 4, dims: "1 \\times N" },
+  ]}
+/>
+
+<Derivation title="Where the eigen-decomposition (6.3) comes from">
+<Step tex="\ell_2 = \vv q_2'\mm\Sigma\vv q_2 = \max\big\{\vv w'\mm\Sigma\vv w :\ \vv w'\vv w = 1,\ \vv q_1'\vv w = 0\big\}" why="the best direction at a right angle to $\vv q_1$; it exists for the same reason as $\vv q_1$ (step 1 of the last derivation)" />
+<Step tex="\ell_2 \le \ell_1" why="the best over fewer directions cannot beat the best over all of them" />
+<Step tex="\vv d'\mm\Sigma\vv q_2 = 0 \quad \text{for every } \vv d \text{ with } \vv q_1'\vv d = \vv q_2'\vv d = 0" why="steps 2 to 6 of the last derivation with $\vv q_2$ for $\vv q_1$: the tipped direction $\vv w(s)$ stays at a right angle to $\vv q_1$, because $\vv q_2$ and $\vv d$ are" />
+<Step tex="\vv q_1'\mm\Sigma\vv q_2 = (\mm\Sigma\vv q_1)'\vv q_2 = \ell_1\,\vv q_1'\vv q_2 = 0" why="$\mm\Sigma$ is symmetric, so $\vv q_1'\mm\Sigma = (\mm\Sigma\vv q_1)'$; then (6.2), and $\vv q_2$ is at a right angle to $\vv q_1$" />
+<Step tex="\vv r = \mm\Sigma\vv q_2 - \ell_2\vv q_2, \qquad \vv q_1'\vv r = 0, \qquad \vv q_2'\vv r = 0" why="the first zero is step 4 minus $\ell_2\,\vv q_1'\vv q_2 = 0$; the second is $\ell_2 - \ell_2\,\vv q_2'\vv q_2$, by step 1" />
+<Step tex="\vv r'\vv r = \vv r'\mm\Sigma\vv q_2 - \ell_2\,\vv r'\vv q_2 = 0 \ \Rightarrow\ \mm\Sigma\vv q_2 = \ell_2\vv q_2" why="step 3 with $\vv d = \vv r$, which step 5 allows; a vector of length zero is zero" />
+<Step tex="\mm\Sigma\vv q_k = \ell_k\vv q_k, \quad k = 1, \dots, N, \qquad \ell_1 \ge \ell_2 \ge \dots \ge \ell_N" why="repeat: $\vv q_k$ is the best direction at a right angle to $\vv q_1, \dots, \vv q_{k-1}$, and steps 3 to 6 go through with all of them. After $N$ rounds no direction is left: $N$ vectors at right angles fill $N$ dimensions" />
+<Step tex="\ell_k = \vv q_k'\mm\Sigma\vv q_k = \operatorname{Var}(\vv q_k'\Data{\vv z_t}) \ge 0" why="(6.1): every eigenvalue is a variance, so it is never negative" />
+<Step tex="\mm Q'\mm Q = \mm I" why="entry $(j, k)$ of $\mm Q'\mm Q$ is $\vv q_j'\vv q_k$: 1 on the diagonal, 0 off it" />
+<Step tex="\mm\Sigma\mm Q = \mm Q\mm L" why="column $k$ of $\mm\Sigma\mm Q$ is $\mm\Sigma\vv q_k$; column $k$ of $\mm Q\mm L$ is $\ell_k\vv q_k$, because the diagonal $\mm L$ scales each column of $\mm Q$. They are equal by step 7" />
+<Step tex="\mm Q\mm Q' = \mm I" why="step 9 says that $\mm Q'$ is the inverse of the square matrix $\mm Q$, and a square matrix times its inverse is $\mm I$ in either order" />
+<Step tex="\mm\Sigma = \mm\Sigma\mm Q\mm Q' = \mm Q\mm L\mm Q'" why="multiply step 10 on the right by $\mm Q'$ and use step 11" />
+<Step tex="(\mm Q\mm L\mm Q')_{ij} = \sum_k Q_{ik}\,\ell_k\,Q_{jk} = \sum_k \ell_k\,q_{k,i}\,q_{k,j}" why="entry $(i, j)$ of the product; $Q_{ik} = q_{k,i}$, entry $i$ of column $k$" />
+<Step tex="\mm Q\mm L\mm Q' = \sum_k \ell_k\,\vv q_k\vv q_k'" why="entry $(i, j)$ of the column times the row, $\vv q_k\vv q_k'$, is $q_{k,i}\,q_{k,j}$; so step 13 is the entry of this sum. This is (6.3)" />
+</Derivation>
+
+### Any direction is a mix of the eigenvectors
+
+The eigenvectors give every direction a new set of coordinates. Write $c_k = \vv q_k'\vv w$ for the shadow of
+$\vv w$ on $\vv q_k$. Then
+
+$$
+\vv w = \sum_{k=1}^{N} c_k\,\vv q_k, \qquad \sum_{k=1}^{N} c_k^2 = 1, \qquad \vv w'\mm\Sigma\vv w = \sum_{k=1}^{N} \ell_k\,c_k^2 \ \le\ \ell_1. \eqtag{6.4}
+$$
+
+The variance of any direction is a weighted average of the eigenvalues, with weights $c_k^2$ that add up to one.
+An average is never above its largest term, so no direction beats $\vv q_1$. The figure shows the weights for one
+direction of the two portfolios, and the widget's readout "Mix of axes" gives them for every angle.
+
+<EigenMixDiagram />
+
+<Derivation title="Where the weighted average (6.4) comes from">
+<Step tex="\vv w = \mm Q\mm Q'\vv w = \mm Q\,\begin{pmatrix} \vv q_1'\vv w \\ \vdots \\ \vv q_N'\vv w \end{pmatrix} = \sum_k c_k\,\vv q_k" why="$\mm Q\mm Q' = \mm I$ (step 11 of the last derivation); row $k$ of $\mm Q'$ is $\vv q_k'$; a matrix times a column adds up the matrix's columns, weighted by the entries" />
+<Step tex="\vv w'\vv w = \sum_j \sum_k c_j c_k\,\vv q_j'\vv q_k = \sum_k c_k^2 = 1" why="multiply out step 1 by itself; $\vv q_j'\vv q_k$ is 1 for $j = k$ and 0 otherwise; $\vv w$ has length 1" />
+<Step tex="\mm\Sigma\vv w = \sum_k c_k\,\mm\Sigma\vv q_k = \sum_k c_k\,\ell_k\,\vv q_k" why="a matrix times a sum is the sum of the products; each $\mm\Sigma\vv q_k = \ell_k\vv q_k$ (step 7 of the last derivation)" />
+<Step tex="\vv w'\mm\Sigma\vv w = \sum_j \sum_k c_j\,c_k\,\ell_k\,\vv q_j'\vv q_k = \sum_k \ell_k\,c_k^2" why="step 1 for the row $\vv w'$ and step 3 for the column; only the terms with $j = k$ survive" />
+<Step tex="\sum_k \ell_k\,c_k^2 \le \sum_k \ell_1\,c_k^2 = \ell_1\sum_k c_k^2 = \ell_1" why="each $\ell_k \le \ell_1$ and each $c_k^2 \ge 0$; then step 2. This is (6.4)" />
+<Step tex="\vv w'\mm\Sigma\vv w = \ell_1 \iff c_1^2 = 1 \iff \vv w = \pm\vv q_1 \quad (\text{when } \ell_2 < \ell_1)" why="the inequality of step 5 is tight only if no weight sits on a smaller eigenvalue; then $c_1 = \pm 1$ and the other $c_k$ are 0" />
+</Derivation>
+
+### With two series, the variance is a wave
+
+With two series, a direction is an angle: $\vv w = (\cos\theta, \sin\theta)'$. Then (6.4) has two terms, with
+$c_1 = \cos(\theta - \theta_1)$ and $c_2 = \sin(\theta - \theta_1)$, where $\theta_1$ is the angle of $\vv q_1$. As
+the direction turns, its variance rises and falls like a wave that repeats every 180°:
+
+$$
+\vv w'\mm\Sigma\vv w = \overnote{\bar\ell}{middle} + \overnote{\tfrac12(\ell_1 - \ell_2)}{height}\cos 2(\theta - \theta_1), \qquad \tfrac12(\ell_1 - \ell_2) = \sqrt{\tfrac14(\Sigma_{11} - \Sigma_{22})^2 + \Sigma_{12}^2}. \eqtag{6.5}
+$$
+
+The middle is $\bar\ell = \tfrac12(\ell_1 + \ell_2) = \tfrac12(\Sigma_{11} + \Sigma_{22})$, the average variance. So
+$\ell_1$ and $\ell_2$ are the middle plus and minus the height, and the angle of the top solves
+$\cos 2\theta_1 = (\Sigma_{11} - \Sigma_{22})/(\ell_1 - \ell_2)$ and $\sin 2\theta_1 = 2\Sigma_{12}/(\ell_1 - \ell_2)$.
+This is the solid curve of the widget: the three numbers of $\hat{\mm\Sigma}$ fix its middle, its height and where
+it peaks. The worked example below computes all of it by hand.
+
+<Derivation title="Where the wave (6.5) comes from">
+<Step tex="\vv w'\mm\Sigma\vv w = \Sigma_{11}\cos^2\theta + 2\,\Sigma_{12}\sin\theta\cos\theta + \Sigma_{22}\sin^2\theta" why="(6.1) written out with $w_1 = \cos\theta$, $w_2 = \sin\theta$ and $\Sigma_{21} = \Sigma_{12}$" />
+<Step tex="\cos^2\theta = \tfrac12(1 + \cos 2\theta), \quad \sin^2\theta = \tfrac12(1 - \cos 2\theta), \quad 2\sin\theta\cos\theta = \sin 2\theta" why="double-angle formulas: $\cos 2\theta = \cos^2\theta - \sin^2\theta$ and $\cos^2\theta + \sin^2\theta = 1$; add and subtract the two, then halve" />
+<Step tex="\vv w'\mm\Sigma\vv w = \tfrac12(\Sigma_{11} + \Sigma_{22}) + \tfrac12(\Sigma_{11} - \Sigma_{22})\cos 2\theta + \Sigma_{12}\sin 2\theta" why="put step 2 into step 1 and collect the constant terms and the terms in $\cos 2\theta$" />
+<Step tex="c_1 = \vv q_1'\vv w = \cos\theta_1\cos\theta + \sin\theta_1\sin\theta = \cos(\theta - \theta_1)" why="the shadow of $\vv w$ on $\vv q_1 = (\cos\theta_1, \sin\theta_1)'$; then $\cos a\cos b + \sin a\sin b = \cos(a - b)$" />
+<Step tex="c_2 = \vv q_2'\vv w = -\sin\theta_1\cos\theta + \cos\theta_1\sin\theta = \sin(\theta - \theta_1)" why="the shadow on $\vv q_2 = (-\sin\theta_1, \cos\theta_1)'$, the direction at $\theta_1 + 90°$; then $\sin a\cos b - \cos a\sin b = \sin(a - b)$" />
+<Step tex="\vv w'\mm\Sigma\vv w = \ell_1\cos^2(\theta - \theta_1) + \ell_2\sin^2(\theta - \theta_1)" why="(6.4) with $N = 2$ and the shadows of steps 4 and 5" />
+<Step tex="= \tfrac12(\ell_1 + \ell_2) + \tfrac12(\ell_1 - \ell_2)\cos 2(\theta - \theta_1)" why="step 2 with $\theta - \theta_1$ for $\theta$, then collect. With $\bar\ell = \tfrac12(\ell_1 + \ell_2)$ this is the left part of (6.5)" />
+<Step tex="= \tfrac12(\ell_1 + \ell_2) + \tfrac12(\ell_1 - \ell_2)\cos 2\theta_1\cos 2\theta + \tfrac12(\ell_1 - \ell_2)\sin 2\theta_1\sin 2\theta" why="$\cos(a - b) = \cos a\cos b + \sin a\sin b$" />
+<Step tex="\tfrac12(\ell_1 + \ell_2) = \tfrac12(\Sigma_{11} + \Sigma_{22}), \qquad \tfrac12(\ell_1 - \ell_2)\cos 2\theta_1 = \tfrac12(\Sigma_{11} - \Sigma_{22})" why="steps 3 and 8 are the same curve, so they agree at every angle. At $\theta = 0°$ and $90°$ each is its constant plus or minus its factor of $\cos 2\theta$: adding and subtracting matches the constants and these factors" />
+<Step tex="\tfrac12(\ell_1 - \ell_2)\sin 2\theta_1 = \Sigma_{12}" why="at $\theta = 45°$, $\cos 2\theta = 0$ and $\sin 2\theta = 1$: with the constants matched by step 9, the factors of $\sin 2\theta$ match too" />
+<Step tex="\tfrac14(\ell_1 - \ell_2)^2 = \tfrac14(\Sigma_{11} - \Sigma_{22})^2 + \Sigma_{12}^2" why="square the second equation of step 9 and the equation of step 10, and add; $\cos^2 2\theta_1 + \sin^2 2\theta_1 = 1$" />
+<Step tex="\tfrac12(\ell_1 - \ell_2) = \sqrt{\tfrac14(\Sigma_{11} - \Sigma_{22})^2 + \Sigma_{12}^2}" why="$\ell_1 \ge \ell_2$, so take the positive square root. This is the right part of (6.5)" />
+<Step tex="\cos 2\theta_1 = \frac{\Sigma_{11} - \Sigma_{22}}{\ell_1 - \ell_2}, \qquad \sin 2\theta_1 = \frac{2\,\Sigma_{12}}{\ell_1 - \ell_2}" why="divide the second equation of step 9 and step 10 by $\tfrac12(\ell_1 - \ell_2)$. If $\ell_1 = \ell_2$, the cloud is round and every direction carries the same variance" />
+<Step tex="\max_\theta = \ell_1 \ \text{at}\ \theta = \theta_1, \qquad \min_\theta = \ell_2 \ \text{at}\ \theta = \theta_1 + 90°" why="in step 7 a cosine runs from $-1$ to 1: it is 1 when $2(\theta - \theta_1) = 0°$ and $-1$ when $2(\theta - \theta_1) = 180°$" />
+</Derivation>
 
 ### Components, loadings and the share of variance
 
-Component $k$ at month $t$ is the position along $q_k$:
+On data, we take the eigen-decomposition (6.3) of the sample covariance matrix, $\hat{\mm\Sigma} = \hat{\mm Q}\hat{\mm L}\hat{\mm Q}'$,
+and every result gets a hat. Component $k$ at month $t$ is the position along $\hat{\vv q}_k$:
 
 $$
-\Factor{f_{k,t}} = q_k'(\Data{z_t} - \bar z), \qquad \operatorname{Var}(\Factor{f_{k,t}}) = \ell_k.
+\Factor{\hat f_{k,t}} = \hat{\vv q}_k'\tilde{\vv z}_t, \qquad \dims{\Factor{\hat{\vv f}_t}}{N \times 1} = \hat{\mm Q}'\tilde{\vv z}_t, \qquad \widehat{\operatorname{Cov}}(\Factor{\hat{\vv f}_t}) = \hat{\mm L}. \eqtag{6.6}
 $$
 
-The entries of $q_k$ are the **loadings**: they say how much each series moves when component $k$ moves by one.
-Two components are uncorrelated, because $\operatorname{Cov}(\Factor{f_{j,t}}, \Factor{f_{k,t}}) = q_j'\Sigma q_k =
-\ell_k\, q_j'q_k = 0$ for $j \ne k$.
+Each component has sample variance $\hat\ell_k$, and two different components are uncorrelated: their covariance
+matrix has zeros off the diagonal. Switch the widget to "coordinates". It redraws each month as its position along
+$\vv w$ and across it. At $65°$ the tilted oval lies flat, and the correlation of the two positions reads 0.00.
 
-The total variance is the sum of the $N$ variances on the diagonal of $\Sigma$. Entry $(i, i)$ of the decomposition
-is $\Sigma_{ii} = \sum_k \ell_k q_{k,i}^2$. Add over $i$, and use $\sum_i q_{k,i}^2 = 1$:
+The entries of $\hat{\vv q}_k$ are the **loadings**. Step 1 of the derivation of (6.8) below shows that
+$\tilde{\vv z}_t = \sum_k \hat{\vv q}_k\Factor{\hat f_{k,t}}$, so when component $k$ moves by one, series $i$ moves by
+$\hat q_{k,i}$.
+
+<Derivation title="Why the components (6.6) have variances $\hat\ell_k$ and are uncorrelated">
+<Step tex="\frac1T\sum_t \Factor{\hat f_{k,t}} = \hat{\vv q}_k'\,\frac1T\sum_t (\Data{\vv z_t} - \bar{\vv z}) = \hat{\vv q}_k'(\bar{\vv z} - \bar{\vv z}) = 0" why="the weights are the same in every month, so they come out of the sum; the mean of the $\vv z_t$ is $\bar{\vv z}$" />
+<Step tex="\widehat{\operatorname{Cov}}(\Factor{\hat f_{j,t}}, \Factor{\hat f_{k,t}}) = \frac{1}{T - 1}\sum_t \Factor{\hat f_{j,t}}\Factor{\hat f_{k,t}} = \hat{\vv q}_j'\hat{\mm\Sigma}\hat{\vv q}_k" why="the sample covariance of two series with mean zero (step 1), then step 11 of the derivation of (6.1) with $\vv a = \hat{\vv q}_j$, $\vv b = \hat{\vv q}_k$" />
+<Step tex="= \hat{\vv q}_j'\big(\hat\ell_k\hat{\vv q}_k\big) = \hat\ell_k\,\hat{\vv q}_j'\hat{\vv q}_k" why="(6.2) and (6.3) hold for any covariance matrix, so also for $\hat{\mm\Sigma}$: $\hat{\mm\Sigma}\hat{\vv q}_k = \hat\ell_k\hat{\vv q}_k$" />
+<Step tex="= \begin{cases} \hat\ell_k & j = k \\ 0 & j \ne k \end{cases}" why="the eigenvectors have length 1 and are at right angles to each other" />
+<Step tex="\widehat{\operatorname{Cov}}(\Factor{\hat{\vv f}_t}) = \frac{1}{T - 1}\sum_t \hat{\mm Q}'\tilde{\vv z}_t\tilde{\vv z}_t'\hat{\mm Q} = \hat{\mm Q}'\hat{\mm\Sigma}\hat{\mm Q} = \hat{\mm Q}'\hat{\mm Q}\hat{\mm L}\hat{\mm Q}'\hat{\mm Q} = \hat{\mm L}" why="the same in matrix form: $\hat{\mm Q}$ comes out of the sum, then the sample covariance matrix, (6.3) and $\hat{\mm Q}'\hat{\mm Q} = \mm I$ twice. This is (6.6)" />
+</Derivation>
+
+The total variance is the sum of the $N$ variances on the diagonal of $\mm\Sigma$. It equals the sum of the
+eigenvalues, so each component's share is its eigenvalue over that sum:
 
 $$
-\sum_{i=1}^{N} \Sigma_{ii} = \sum_{k=1}^{N} \ell_k \sum_{i=1}^{N} q_{k,i}^2 = \sum_{k=1}^{N} \ell_k,
-\qquad \text{share of component } k = \frac{\ell_k}{\sum_{j} \ell_j}.
+\sum_{i=1}^{N} \Sigma_{ii} = \sum_{k=1}^{N} \ell_k, \qquad \text{share of component } k = \frac{\ell_k}{\sum_j \ell_j}. \eqtag{6.7}
 $$
 
-On the 25 portfolios from 1926 to 2026, the shares of the first three components are 83.8%, 4.4% and 3.1%.
+In the two-portfolio widget, the solid and the dashed curve always add up to the total, 111.2 %², which is
+$\hat\ell_1 + \hat\ell_2$. The bars of the scree plot in the Playground are the shares. On the 25 portfolios from
+1926 to 2026, the shares $\hat\ell_k/\sum_j\hat\ell_j$ of the first three components are 83.8%, 4.4% and 3.1%.
 Together they carry 91.2%.
+
+<Derivation title="Why the total variance (6.7) is the sum of the eigenvalues">
+<Step tex="\Sigma_{ii} = \sum_k \ell_k\,q_{k,i}^2" why="entry $(i, i)$ of the sum of layers in (6.3): entry $(i, i)$ of $\vv q_k\vv q_k'$ is $q_{k,i}^2$" />
+<Step tex="\sum_i \Sigma_{ii} = \sum_i \sum_k \ell_k\,q_{k,i}^2 = \sum_k \ell_k \sum_i q_{k,i}^2" why="add over $i$ and swap the order of the two sums, which are finite" />
+<Step tex="\sum_i q_{k,i}^2 = \vv q_k'\vv q_k = 1 \ \Rightarrow\ \sum_i \Sigma_{ii} = \sum_k \ell_k" why="each eigenvector has length 1" />
+<Step tex="\frac{\ell_k}{\sum_j \ell_j} \ge 0, \qquad \sum_k \frac{\ell_k}{\sum_j \ell_j} = 1" why="divide each component's variance, $\ell_k$ by (6.6), by the total of step 3. The shares are never negative (step 8 of the derivation of (6.3)) and add up to one. This is (6.7)" />
+</Derivation>
 
 ### The first $K$ components lose the least
 
 Keep the first $K$ components and rebuild each month from them:
-$\hat z_t = \bar z + q_1 \Factor{f_{1,t}} + \dots + q_K \Factor{f_{K,t}}$. All $N$ components rebuild
-$\Data{z_t} - \bar z$ exactly, so the part you lose is $\Err{z_t - \hat z_t} = \sum_{k > K} q_k \Factor{f_{k,t}}$.
-Its squared length is $\sum_{k > K} \Factor{f_{k,t}^2}$, because the $q_k$ are at right angles. Add over the $T$
-months. Each $\sum_t \Factor{f_{k,t}^2}$ is $(T - 1)\ell_k$, because $\Factor{f_{k,t}}$ has mean zero and variance
-$\ell_k$:
+$\Model{\hat{\vv z}_t} = \bar{\vv z} + \hat{\vv q}_1\Factor{\hat f_{1,t}} + \dots + \hat{\vv q}_K\Factor{\hat f_{K,t}}$.
+What is left out, added up over all months, is exactly the variance of the components you dropped:
 
 $$
-\sum_{t=1}^{T} \lVert \Err{z_t - \hat z_t} \rVert^2 = (T - 1) \sum_{k > K} \ell_k.
+\sum_{t=1}^{T} \lVert\Err{\hat{\vv\varepsilon}_t}\rVert^2 = \sum_{t=1}^{T} \lVert\Data{\vv z_t} - \Model{\hat{\vv z}_t}\rVert^2 = (T - 1)\sum_{k > K}\hat\ell_k. \eqtag{6.8}
 $$
 
-No other choice of $K$ directions does better. With three components, the 25 portfolios lose 8.8% of their total
-variance, and the 30 yield changes lose 1.1%.
+No other choice of $K$ directions does better. With two series and $K = 1$, the left side is the thin lines of the
+cloud in the Intuition, squared and added up, and the dashed curve of the spin widget shows it for every direction:
+it is lowest, at $\hat\ell_2$, exactly where the solid curve is highest. With three components, the 25 portfolios
+lose 8.8% of their total variance, and the 30 yield changes lose 1.1%.
 
-<details>
-<summary>Why no other $K$ directions do better</summary>
+<Derivation title="Where the error of the first $K$ components (6.8) comes from">
+<Step tex="\tilde{\vv z}_t = \hat{\mm Q}\hat{\mm Q}'\tilde{\vv z}_t = \hat{\mm Q}\,\Factor{\hat{\vv f}_t} = \sum_{k=1}^{N}\hat{\vv q}_k\Factor{\hat f_{k,t}}" why="$\hat{\mm Q}\hat{\mm Q}' = \mm I$ (step 11 of the derivation of (6.3)) and $\hat{\mm Q}'\tilde{\vv z}_t = \hat{\vv f}_t$ by (6.6): all $N$ components rebuild the month exactly" />
+<Step tex="\Err{\hat{\vv\varepsilon}_t} = \Data{\vv z_t} - \Model{\hat{\vv z}_t} = \tilde{\vv z}_t - \sum_{k \le K}\hat{\vv q}_k\Factor{\hat f_{k,t}} = \sum_{k > K}\hat{\vv q}_k\Factor{\hat f_{k,t}}" why="subtract the rebuild, written as $\bar{\vv z}$ plus the first $K$ terms, then use step 1" />
+<Step tex="\lVert\Err{\hat{\vv\varepsilon}_t}\rVert^2 = \sum_{j > K}\sum_{k > K}\Factor{\hat f_{j,t}}\Factor{\hat f_{k,t}}\,\hat{\vv q}_j'\hat{\vv q}_k = \sum_{k > K}\Factor{\hat f_{k,t}^2}" why="the squared length is $\Err{\hat{\vv\varepsilon}_t}'\Err{\hat{\vv\varepsilon}_t}$; multiply out, and only $j = k$ survives" />
+<Step tex="\sum_t \Factor{\hat f_{k,t}^2} = (T - 1)\,\hat\ell_k" why="by (6.6), $\hat f_{k,t}$ has mean zero and sample variance $\hat\ell_k = \tfrac{1}{T - 1}\sum_t \hat f_{k,t}^2$" />
+<Step tex="\sum_t \lVert\Err{\hat{\vv\varepsilon}_t}\rVert^2 = \sum_{k > K}\sum_t \Factor{\hat f_{k,t}^2} = (T - 1)\sum_{k > K}\hat\ell_k" why="add step 3 over the months, swap the two sums, and use step 4. This is (6.8)" />
+<Step tex="\frac{(T - 1)\sum_{k > K}\hat\ell_k}{\sum_t \lVert\tilde{\vv z}_t\rVert^2} = \frac{\sum_{k > K}\hat\ell_k}{\sum_k \hat\ell_k}" why="the share lost: $K = 0$ in step 5 gives $\sum_t \lVert\tilde{\vv z}_t\rVert^2 = (T - 1)\sum_k \hat\ell_k$. With $K = 3$ it is the 8.8% and 1.1% above" />
+</Derivation>
 
-1. Take any $K$ directions $w_1, \dots, w_K$ of length 1 at right angles to each other. Write $e_t = \Data{z_t} - \bar z$.
-   The closest point to $e_t$ in their span is $\sum_k w_k (w_k'e_t)$.
-2. By Pythagoras, the squared distance is $\lVert e_t \rVert^2 - \sum_k (w_k'e_t)^2$.
-3. Add over $t$. Since $\sum_t (w_k'e_t)^2 = (T - 1)\,w_k'\Sigma w_k$, the total error is
-   $(T - 1)\big(\sum_j \ell_j - \sum_k w_k'\Sigma w_k\big)$. So the best directions make $\sum_k w_k'\Sigma w_k$ as large
-   as possible.
-4. By the decomposition, $\sum_k w_k'\Sigma w_k = \sum_j \ell_j h_j$ with $h_j = \sum_k (q_j'w_k)^2$.
-5. $h_j$ is the squared length of the shadow of $q_j$ on the span of the $w_k$, so $0 \le h_j \le 1$.
-   And $\sum_j h_j = \sum_k \sum_j (q_j'w_k)^2 = \sum_k w_k'w_k = K$.
-6. With weights between 0 and 1 that add up to $K$, the sum $\sum_j \ell_j h_j$ is largest when the weight 1 sits on
-   the $K$ largest $\ell_j$. That gives $\ell_1 + \dots + \ell_K$, which the first $K$ components reach.
-
-</details>
+<Derivation title="Why no other $K$ directions do better than (6.8)">
+<ShadowDiagram />
+<Step tex="\vv z_0 + a_1\vv w_1 + \dots + a_K\vv w_K" why="any flat set of dimension $K$ (a line for $K = 1$, a plane for $K = 2$): a point $\vv z_0$ and $K$ directions at right angles to each other ($\vv w_j'\vv w_k$ is 1 or 0); the numbers $a_k$ say how far to go along each" />
+<Step tex="\Big\lVert\vv v - \sum_k a_k\vv w_k\Big\rVert^2 = \vv v'\vv v - 2\sum_k a_k\,\vv w_k'\vv v + \sum_k a_k^2" why="squared distance from any vector $\vv v$ to a point $\sum_k a_k\vv w_k$; multiply out and use $\vv w_j'\vv w_k$" />
+<Step tex="= \vv v'\vv v - \sum_k (\vv w_k'\vv v)^2 + \sum_k \big(a_k - \vv w_k'\vv v\big)^2" why="complete the square in each $a_k$: $a_k^2 - 2a_k b = (a_k - b)^2 - b^2$ with $b = \vv w_k'\vv v$" />
+<Step tex="\min_{a_1, \dots, a_K} = \vv v'\vv v - \sum_k (\vv w_k'\vv v)^2" why="the last sum is never negative and is zero at $a_k = \vv w_k'\vv v$, the shadows: Pythagoras, as in the figure" />
+<Step tex="\Data{\vv z_t} - \vv z_0 = \tilde{\vv z}_t + (\bar{\vv z} - \vv z_0)" why="add and subtract $\bar{\vv z}$; the part in brackets is the same in every month" />
+<Step tex="\sum_t \lVert\tilde{\vv z}_t + (\bar{\vv z} - \vv z_0)\rVert^2 = \sum_t \lVert\tilde{\vv z}_t\rVert^2 + T\,\lVert\bar{\vv z} - \vv z_0\rVert^2" why="multiply out; the cross term is $2(\bar{\vv z} - \vv z_0)'\sum_t \tilde{\vv z}_t = 0$, because the distances from the mean add up to zero" />
+<Step tex="\sum_t \big(\vv w_k'\tilde{\vv z}_t + \vv w_k'(\bar{\vv z} - \vv z_0)\big)^2 = \sum_t (\vv w_k'\tilde{\vv z}_t)^2 + T\,\big(\vv w_k'(\bar{\vv z} - \vv z_0)\big)^2" why="the same: the cross term carries $\vv w_k'\sum_t \tilde{\vv z}_t = 0$" />
+<Step tex="\text{error} = \Big[\sum_t \lVert\tilde{\vv z}_t\rVert^2 - \sum_k\sum_t (\vv w_k'\tilde{\vv z}_t)^2\Big] + T\Big[\lVert\bar{\vv z} - \vv z_0\rVert^2 - \sum_k \big(\vv w_k'(\bar{\vv z} - \vv z_0)\big)^2\Big]" why="add step 4 over the months, with $\vv v = \vv z_t - \vv z_0$, and use steps 5 to 7" />
+<Step tex="\lVert\bar{\vv z} - \vv z_0\rVert^2 - \sum_k \big(\vv w_k'(\bar{\vv z} - \vv z_0)\big)^2 \ge 0, \quad = 0 \ \text{at}\ \vv z_0 = \bar{\vv z}" why="it is step 4 with $\vv v = \bar{\vv z} - \vv z_0$, a squared distance. So the best flat set passes through the mean, as the rebuild of (6.8) does" />
+<Step tex="\sum_t \lVert\tilde{\vv z}_t\rVert^2 = (T - 1)\sum_j \hat\ell_j, \qquad \sum_t (\vv w_k'\tilde{\vv z}_t)^2 = (T - 1)\,\vv w_k'\hat{\mm\Sigma}\vv w_k" why="the first is step 6 of the last derivation; the second is step 12 of the derivation of (6.1)" />
+<Step tex="\text{error} \ \ge\ (T - 1)\Big(\sum_j \hat\ell_j - \sum_k \vv w_k'\hat{\mm\Sigma}\vv w_k\Big)" why="steps 8 to 10. The best directions make $\sum_k \vv w_k'\hat{\mm\Sigma}\vv w_k$ as large as possible" />
+<Step tex="\sum_k \vv w_k'\hat{\mm\Sigma}\vv w_k = \sum_k\sum_j \hat\ell_j\,(\hat{\vv q}_j'\vv w_k)^2 = \sum_j \hat\ell_j\,h_j, \qquad h_j = \sum_k (\hat{\vv q}_j'\vv w_k)^2" why="(6.4) for each $\vv w_k$, with $c_j = \hat{\vv q}_j'\vv w_k$; then swap the sums and name the weight $h_j$ of each eigenvalue" />
+<Step tex="0 \le h_j \le 1" why="$h_j$ is the squared length of the shadow of $\hat{\vv q}_j$ on the flat set of the $\vv w_k$ (step 4 with $\vv v = \hat{\vv q}_j$: $\vv v'\vv v - h_j \ge 0$), and $\hat{\vv q}_j$ has length 1" />
+<Step tex="\sum_j h_j = \sum_k \sum_j (\hat{\vv q}_j'\vv w_k)^2 = \sum_k 1 = K" why="swap the sums; for each $\vv w_k$ the squared weights add up to 1, step 2 of the derivation of (6.4)" />
+<Step tex="\sum_j \hat\ell_j h_j - \sum_{j \le K}\hat\ell_j = \sum_{j \le K}\hat\ell_j\,(h_j - 1) + \sum_{j > K}\hat\ell_j\,h_j" why="split the sum at $K$" />
+<Step tex="\le \hat\ell_K\sum_{j \le K}(h_j - 1) + \hat\ell_K\sum_{j > K}h_j = \hat\ell_K\Big(\sum_j h_j - K\Big) = 0" why="for $j \le K$: $h_j - 1 \le 0$ and $\hat\ell_j \ge \hat\ell_K$; for $j > K$: $h_j \ge 0$ and $\hat\ell_j \le \hat\ell_K$. Then step 14" />
+<Step tex="\text{error} \ \ge\ (T - 1)\Big(\sum_j \hat\ell_j - \sum_{j \le K}\hat\ell_j\Big) = (T - 1)\sum_{j > K}\hat\ell_j" why="steps 11, 12 and 16. The first $K$ components reach this value by (6.8), so no other choice does better" />
+</Derivation>
 
 ### Sign and rotation: what PCA does not pin down
 
-If $q_k$ is an eigenvector, so is $-q_k$. Flip it, and the component flips too: $\Factor{f_{k,t}}$ becomes
-$-\Factor{f_{k,t}}$. The product $q_k \Factor{f_{k,t}}$, the variance $\ell_k$ and the rebuilt $\hat z_t$ all stay
-the same. So the sign of a component means nothing by itself. Our library picks the sign that makes the largest
-loading positive, but another program may pick the other one.
+If $\hat{\vv q}_k$ is an eigenvector, so is $-\hat{\vv q}_k$. Flip it, and the component flips too:
+$\Factor{\hat f_{k,t}}$ becomes $-\Factor{\hat f_{k,t}}$. The product $\hat{\vv q}_k\Factor{\hat f_{k,t}}$, the variance
+$\hat\ell_k$ and the rebuilt $\Model{\hat{\vv z}_t}$ all stay the same. So the sign of a component means nothing by
+itself. Our library picks the sign that makes the largest loading positive, but another program may pick the
+other one.
 
-Rotation goes further. Mix the first two directions by an angle $\omega$:
-
-$$
-w_1 = \cos\omega\, q_1 + \sin\omega\, q_2, \qquad w_2 = -\sin\omega\, q_1 + \cos\omega\, q_2.
-$$
-
-Multiply out, and the cross terms cancel because $\cos\omega \sin\omega - \sin\omega \cos\omega = 0$, while
-$\cos^2\omega + \sin^2\omega = 1$:
+Rotation goes further. Turn the first two directions by an angle $\omega$ inside their plane:
+$\vv w_1 = \cos\omega\,\vv q_1 + \sin\omega\,\vv q_2$ and $\vv w_2 = -\sin\omega\,\vv q_1 + \cos\omega\,\vv q_2$. Then
 
 $$
-w_1 w_1' + w_2 w_2' = q_1 q_1' + q_2 q_2'.
+\vv w_1\vv w_1' + \vv w_2\vv w_2' = \vv q_1\vv q_1' + \vv q_2\vv q_2', \qquad \vv w_1'\mm\Sigma\vv w_1 = \ell_1\cos^2\omega + \ell_2\sin^2\omega. \eqtag{6.9}
 $$
 
-The rebuilt $\hat z_t$ with two components uses only this sum, so the two rotated directions fit the data exactly
-as well. Only how the variance splits between them changes: $w_1'\Sigma w_1 = \cos^2\omega\,\ell_1 +
-\sin^2\omega\,\ell_2$. At $\omega = 45°$, each carries half of $\ell_1 + \ell_2$, which is why the widget showed
-50%. PCA picks the one rotation that puts as much variance as possible first. It is a convention, not a law of
-nature.
+The rebuild with two components uses only the sum on the left, so the two turned directions fit the data exactly as
+well. Only the split of the variance between them changes. At $\omega = 45°$, each carries half of $\ell_1 + \ell_2$,
+which is why the first widget showed 50%. Its rotation slider is $\omega$; in the spin widget, a direction at angle
+$\theta$ is $\vv q_1$ turned by $\omega = \theta - \hat\theta_1$, and the wave (6.5) is (6.9) for every $\omega$. PCA
+picks the one rotation that puts as much variance as possible first. It is a convention, not a law of nature.
+
+<Derivation title="Why a rotation (6.9) keeps the fit and moves the variance">
+<Step tex="\vv w_1\vv w_1' = \cos^2\omega\,\vv q_1\vv q_1' + \cos\omega\sin\omega\,\big(\vv q_1\vv q_2' + \vv q_2\vv q_1'\big) + \sin^2\omega\,\vv q_2\vv q_2'" why="multiply the column $\cos\omega\,\vv q_1 + \sin\omega\,\vv q_2$ by its own row" />
+<Step tex="\vv w_2\vv w_2' = \sin^2\omega\,\vv q_1\vv q_1' - \sin\omega\cos\omega\,\big(\vv q_1\vv q_2' + \vv q_2\vv q_1'\big) + \cos^2\omega\,\vv q_2\vv q_2'" why="the same for $-\sin\omega\,\vv q_1 + \cos\omega\,\vv q_2$" />
+<Step tex="\vv w_1\vv w_1' + \vv w_2\vv w_2' = \vv q_1\vv q_1' + \vv q_2\vv q_2'" why="add: the cross terms cancel, and $\cos^2\omega + \sin^2\omega = 1$" />
+<Step tex="\vv w_1'\vv w_1 = \cos^2\omega + \sin^2\omega = 1, \qquad \vv w_1'\vv w_2 = -\cos\omega\sin\omega + \sin\omega\cos\omega = 0" why="multiply out with $\vv q_j'\vv q_k$; likewise $\vv w_2'\vv w_2 = 1$. The turned vectors are still directions at a right angle" />
+<Step tex="\vv w_1(\vv w_1'\tilde{\vv z}_t) + \vv w_2(\vv w_2'\tilde{\vv z}_t) = (\vv w_1\vv w_1' + \vv w_2\vv w_2')\,\tilde{\vv z}_t = \sum_{k \le 2}\vv q_k(\vv q_k'\tilde{\vv z}_t)" why="the rebuild from two turned directions; by step 3 it equals the rebuild of (6.8) with $K = 2$, month by month" />
+<Step tex="\vv w_1'\mm\Sigma\vv w_1 = \ell_1\cos^2\omega + \ell_2\sin^2\omega" why="(6.4) with $c_1 = \cos\omega$, $c_2 = \sin\omega$ and the other $c_k = 0$. This is (6.9)" />
+<Step tex="\vv w_2'\mm\Sigma\vv w_2 = \ell_1\sin^2\omega + \ell_2\cos^2\omega, \qquad \vv w_1'\mm\Sigma\vv w_1 + \vv w_2'\mm\Sigma\vv w_2 = \ell_1 + \ell_2" why="the same with $c_1 = -\sin\omega$, $c_2 = \cos\omega$: the pair together keeps $\ell_1 + \ell_2$" />
+<Step tex="\omega = 45°: \quad \vv w_1'\mm\Sigma\vv w_1 = \vv w_2'\mm\Sigma\vv w_2 = \tfrac12(\ell_1 + \ell_2)" why="$\cos^2 45° = \sin^2 45° = \tfrac12$" />
+</Derivation>
 
 <Callout type="warning">A name like "size factor" or "slope" belongs to one rotation of the components, not to the
 data. The fit of the first $K$ components together is fixed. How you split it among them is a choice.</Callout>
 
 ## <span class="section-tag">Playground</span> Scree plots and loadings
 
-Switch the widget to "scree". The bars are the shares $\ell_k / \sum_j \ell_j$, and the dashed line adds them up. A
-**scree plot** is named after the loose stones at the foot of a cliff: a few tall bars, then a long flat tail.
-Then switch to "loadings", which draws $q_1$, $q_2$ and $q_3$ across the 25 portfolios.
+The widget below opens on the **scree plot** of the 25 portfolios. The bars are the shares $\hat\ell_k/\sum_j\hat\ell_j$
+of (6.7), and the dashed line adds them up: one minus the share lost in (6.8). A scree plot is named after the loose
+stones at the foot of a cliff: a few tall bars, then a long flat tail. Then switch to "loadings", which draws
+$\hat{\vv q}_1$, $\hat{\vv q}_2$ and $\hat{\vv q}_3$ across the 25 portfolios.
+
+<PCAExplorer client:visible initialView="scree" />
 
 For the portfolios, every loading of component 1 is positive, from 0.13 to 0.28. All 25 portfolios move the same
 way, so component 1 behaves like the whole market. Component 2 is highest for the smallest growth portfolio and
@@ -250,44 +456,61 @@ Most importantly, a component that explains much of the **variance** of returns 
 **average**. PCA looks only at how returns move, never at what they pay on average. Whether a component earns a
 risk premium is a separate question, and Chapter 7 starts to answer it with the CAPM.
 
-## <span class="section-tag">Check yourself</span> Three questions
+## <span class="section-tag">Worked example</span> The two-portfolio cloud, by hand
 
-<Quiz
-  client:visible
-  question="A covariance matrix of three series has eigenvalues 6, 3 and 1. What share of the total variance does the first component carry?"
-  options={["30%", "60%", "90%", "It depends on the loadings"]}
-  answer={1}
-  explanation="The share is $\ell_1 / (\ell_1 + \ell_2 + \ell_3) = 6/10 = 60\%$. The total variance is the sum of the eigenvalues, whatever the loadings are."
-/>
+<WorkedExample title="The principal axes of the largest growth and smallest value portfolios, from three sums">
 
-<Quiz
-  client:visible
-  question="Two programs run PCA on the same yield data. One reports first-component loadings that are all positive. The other reports the same numbers with a minus sign. What is true?"
-  options={["One program has a bug", "They found the same component; a component is defined only up to its sign", "The second program found the slope component", "The yields must be measured in different units"]}
-  answer={1}
-  explanation="If $q_1$ is an eigenvector, so is $-q_1$. The variance, the share and the rebuilt data are the same. Only the sign of the component's value flips."
-/>
+We take the 1,202 months from July 1926 to August 2026 and work in percent. Call the largest growth portfolio
+series 1 and the smallest value portfolio series 2. Every number of the Intuition's widget comes out of three sums
+over these months. A computer adds up the 1,202 terms of each sum; everything after that is arithmetic you can
+check.
 
-<Quiz
-  client:visible
-  question="Two series have the same variance and zero correlation, so their cloud is round. What are its principal axes?"
-  options={["The 45° line and the line at a right angle to it", "The two original series", "Any pair of directions at a right angle: each carries 50%", "There are no principal axes"]}
-  answer={2}
-  explanation="With equal eigenvalues, $w'\Sigma w = \ell$ for every direction $w$. Every rotation carries the same variance, so PCA cannot pick one. That is rotation indeterminacy at its most extreme."
-/>
+<Step tex="\bar z_1 = \frac{1156.831}{1202} = 0.9624, \qquad \bar z_2 = \frac{1946.493}{1202} = 1.6194" why="the two means: the sums of the 1,202 monthly returns of each portfolio, over 1,202" />
+<Step tex="\tilde z_{1,1} = 3.4622 - 0.9624 = 2.4998, \qquad \tilde z_{2,1} = 1.9583 - 1.6194 = 0.3389" why="one month to see what goes into the sums: July 1926, when the two portfolios returned 3.46% and 1.96%" />
+<Step tex="\tilde z_{1,1}^2 = 6.2490, \qquad \tilde z_{2,1}^2 = 0.1149, \qquad \tilde z_{1,1}\tilde z_{2,1} = 0.8472" why="that month's terms in the three sums: both portfolios were above their means, so the cross product is positive" />
+<Step tex="\sum_t \tilde z_{1,t}^2 = 34008.750, \qquad \sum_t \tilde z_{2,t}^2 = 99569.630, \qquad \sum_t \tilde z_{1,t}\tilde z_{2,t} = 38886.435" why="the same three terms added up over all 1,202 months, in squared percent" />
+<Step tex="\hat\Sigma_{11} = \frac{34008.750}{1201} = 28.317, \qquad \hat\Sigma_{22} = \frac{99569.630}{1201} = 82.906" why="divide by $T - 1 = 1201$: the two variances, on the diagonal of $\hat{\mm\Sigma}$, in %² a month" />
+<Step tex="\hat\Sigma_{12} = \frac{38886.435}{1201} = 32.378" why="the same for the covariance, off the diagonal" />
+<Step tex="\frac{\hat\Sigma_{12}}{\sqrt{\hat\Sigma_{11}\hat\Sigma_{22}}} = \frac{32.378}{\sqrt{2347.649}} = \frac{32.378}{48.4525} = 0.668" why="the correlation of the Intuition: 0.67" />
+<Step tex="\hat{\bar\ell} = \tfrac12(28.317 + 82.906) = \tfrac12 \times 111.223 = 55.6115" why="the middle of the wave (6.5): half the total variance" />
+<Step tex="\tfrac12(\hat\Sigma_{11} - \hat\Sigma_{22}) = \tfrac12(28.317 - 82.906) = \tfrac12 \times (-54.589) = -27.2945" why="the first number under the square root of (6.5)" />
+<Step tex="\tfrac12(\hat\ell_1 - \hat\ell_2) = \sqrt{27.2945^2 + 32.378^2} = \sqrt{744.9897 + 1048.3349} = \sqrt{1793.3246} = 42.3477" why="the height of the wave, the right part of (6.5)" />
+<Step tex="\hat\ell_1 = 55.6115 + 42.3477 = 97.9592, \qquad \hat\ell_2 = 55.6115 - 42.3477 = 13.2638" why="the middle plus and minus the height: the top and the bottom of the wave, the 98.0 and 13.3 of the spin widget" />
+<Step tex="\hat\ell_1 + \hat\ell_2 = 111.223 = \hat\Sigma_{11} + \hat\Sigma_{22}" why="a check of (6.7): the eigenvalues add up to the total variance" />
+<Step tex="\frac{\hat\ell_1}{\hat\ell_1 + \hat\ell_2} = \frac{97.9592}{111.223} = 0.8807" why="(6.7): axis 1 carries 88.1% of the pair's variance" />
+<Step tex="\cos 2\hat\theta_1 = \frac{-27.2945}{42.3477} = -0.6445, \qquad \sin 2\hat\theta_1 = \frac{32.378}{42.3477} = 0.7646" why="step 13 of the derivation of (6.5), with $\hat\ell_1 - \hat\ell_2 = 2 \times 42.3477$: the cosine is negative and the sine positive, so $2\hat\theta_1$ lies between $90°$ and $180°$" />
+<Step tex="2\hat\theta_1 = 180° - \arctan\frac{32.378}{27.2945} = 180° - \arctan 1.18625 = 180° - 49.869° = 130.131°" why="in that quarter the angle is $180°$ minus the angle whose tangent is $|\sin/\cos|$; a calculator gives the arctangent" />
+<Step tex="\hat\theta_1 = 65.0655°, \qquad \hat{\vv q}_1 = (\cos 65.0655°,\ \sin 65.0655°)' = (0.4216,\ 0.9068)'" why="halve: axis 1 points about 65° above the horizontal, the arrow of the Intuition" />
+<Step tex="(\hat{\mm\Sigma}\hat{\vv q}_1)_1 = 28.317 \times 0.4216 + 32.378 \times 0.9068 = 41.2988" why="a check of (6.2): row 1 of $\hat{\mm\Sigma}$ times $\hat{\vv q}_1$" />
+<Step tex="(\hat{\mm\Sigma}\hat{\vv q}_1)_2 = 32.378 \times 0.4216 + 82.906 \times 0.9068 = 88.8297" why="row 2 of $\hat{\mm\Sigma}$ times $\hat{\vv q}_1$" />
+<Step tex="\hat\ell_1\hat{\vv q}_1 = \begin{pmatrix} 97.9592 \times 0.4216 \\ 97.9592 \times 0.9068 \end{pmatrix} = \begin{pmatrix} 41.2996 \\ 88.8294 \end{pmatrix}" why="the same up to the rounding of $\hat{\vv q}_1$ to four digits: $\hat{\mm\Sigma}$ only stretches $\hat{\vv q}_1$, by $\hat\ell_1$" />
+<Step tex="\cos^2 30° = 0.75, \qquad \sin^2 30° = 0.25" why="$\cos 30° = \sqrt3/2$ and $\sin 30° = 1/2$" />
+<Step tex="0.75 \times 97.9592 + 0.25 \times 13.2638 = 73.4694 + 3.31595 = 76.78535" why="(6.9) with $\omega = 30°$: the variance of axis 1 turned by $30°$" />
+<Step tex="\frac{76.78535}{111.223} = 0.6904, \qquad \frac{\tfrac12 \times 111.223}{111.223} = 0.5" why="the shares at $\omega = 30°$ and $\omega = 45°$: the 69.0% and 50% of the Intuition" />
+<Step tex="\frac{\hat\ell_2}{\hat\ell_1 + \hat\ell_2} = \frac{13.2638}{111.223} = 0.1193" why="(6.8) with $K = 1$, as a share: keeping only axis 1 loses 11.9% of the variance, the least any direction can lose" />
+
+<Callout type="key" title="What the numbers mean">
+Three sums fix the whole picture. The two portfolios have variances of 28.3 and 82.9 %² a month and a covariance of
+32.4. Turned to its principal axes, the same cloud has variances 98.0 and 13.3, and its two coordinates are
+uncorrelated. The long axis points 65° above the horizontal, closer to the smallest value portfolio, because that
+portfolio moves more. One number per month, the position along that axis, keeps 88.1% of the variance of the pair.
+</Callout>
+
+</WorkedExample>
 
 ## <span class="section-tag">Recap & next up</span> What to remember
 
-- PCA writes the covariance matrix as $\Sigma = Q L Q'$. Component $k$ is $\Factor{f_{k,t}} = q_k'(\Data{z_t} - \bar z)$, with
-  variance $\ell_k$ and share $\ell_k / \sum_j \ell_j$.
+- The variance of a direction $\vv w$ is $\vv w'\mm\Sigma\vv w$. The direction with the most variance is the first
+  eigenvector $\vv q_1$, and the most variance is its eigenvalue $\ell_1$.
+- PCA writes the covariance matrix as $\mm\Sigma = \mm Q\mm L\mm Q'$. Component $k$ is
+  $\Factor{\hat f_{k,t}} = \hat{\vv q}_k'(\Data{\vv z_t} - \bar{\vv z})$, with variance $\hat\ell_k$ and share
+  $\hat\ell_k/\sum_j\hat\ell_j$; different components are uncorrelated.
 - The first $K$ components lose the least when you rebuild the data from $K$ directions: the error is
-  $(T - 1)\sum_{k > K} \ell_k$.
+  $(T - 1)\sum_{k > K}\hat\ell_k$.
 - One component carries 83.8% of the variance of the 25 size–value portfolios from 1926 to 2026. Three carry 98.9%
   of monthly yield changes from 1985 to 2026: level, slope and curvature.
 - A component is fixed only up to its sign, and a group of components only up to a rotation. Names like "slope"
-  belong to one rotation.
-- PCA describes how returns move. It does not say which movements earn a premium, and its minor components change
-  with the sample.
+  belong to one rotation. PCA describes how returns move, not which movements earn a premium.
 
 **Next up:** Chapter 7 asks which of these movements investors are paid to bear, starting with mean–variance
 portfolios and the CAPM.

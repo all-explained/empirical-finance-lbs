@@ -5,8 +5,8 @@ import type { Series } from '../data/series';
 import { sampleCovariance } from '../finance/portfolio';
 import { normalRng } from '../math/rng';
 import {
-  directionVariance, ff25Returns, gswYieldChanges, gswYieldLevels, gswYields, pca, projectOnDirection, reconstruct,
-  reconstructionError, rotatePair, scores,
+  applyCovariance, directionCovariance, directionVariance, eigenWeights, ff25Returns, gswYieldChanges, gswYieldLevels, gswYields,
+  pca, projectOnDirection, reconstruct, reconstructionError, rotatePair, scores, twoSeriesPCA, unitDirection,
 } from './pca';
 
 // Hand example: mean zero, sample covariance [[10/3, 8/3], [8/3, 10/3]] with divisor T - 1 = 3.
@@ -119,6 +119,70 @@ describe('pca', () => {
     const fitted = reconstruct(HAND, fit, 1);
     HAND.forEach((z, t) => projectOnDirection(z, fit.mean, fit.loadings[0]).forEach((v, i) => expect(v).toBeCloseTo(fitted[t][i], 12)));
     expect(() => rotatePair([1], [0, 1], 0)).toThrow(RangeError);
+  });
+
+  test('directionCovariance, applyCovariance and eigenWeights on the hand example', () => {
+    const fit = pca(HAND);
+    const S = fit.covariance; // [[10/3, 8/3], [8/3, 10/3]]
+    // a = (1, 0), b = (0, 1): a'Σb is the off-diagonal entry; with a = b it is the variance.
+    expect(directionCovariance(S, [1, 0], [0, 1])).toBeCloseTo(8 / 3, 12);
+    expect(directionCovariance(S, [1, 2], [1, 2])).toBeCloseTo(directionVariance(S, [1, 2]), 12);
+    // Σ(3, -1) = (10 - 8/3, 8 - 10/3) = (22/3, 14/3), and (1, 2)'(22/3, 14/3) = 22/3 + 28/3 = 50/3.
+    expect(directionCovariance(S, [1, 2], [3, -1])).toBeCloseTo(50 / 3, 12);
+    // Σ(1, 1)/√2 = 6 (1, 1)/√2: an eigenvector keeps its direction. Σ(1, 0) = (10/3, 8/3) does not.
+    applyCovariance(S, fit.loadings[0]).forEach((v, i) => expect(v).toBeCloseTo(6 * fit.loadings[0][i], 12));
+    expect(applyCovariance(S, [1, 0])).toEqual([S[0][0], S[1][0]]);
+    // w = (1, 0) mixes the two eigenvectors half and half: c_1² = c_2² = 1/2, and ℓ_1 c_1² + ℓ_2 c_2² = 10/3.
+    const c = eigenWeights(fit.loadings, [1, 0]);
+    expect(c[0] ** 2).toBeCloseTo(0.5, 12);
+    expect(c[1] ** 2).toBeCloseTo(0.5, 12);
+    expect(fit.values[0] * c[0] ** 2 + fit.values[1] * c[1] ** 2).toBeCloseTo(10 / 3, 12);
+    expect(unitDirection(Math.PI / 3)[0]).toBeCloseTo(0.5, 15);
+    expect(unitDirection(Math.PI / 3)[1]).toBeCloseTo(Math.sqrt(3) / 2, 15);
+    expect(() => directionCovariance(S, [1], [1, 0])).toThrow(RangeError);
+    expect(() => applyCovariance(S, [1])).toThrow(RangeError);
+    expect(() => eigenWeights(fit.loadings, [1])).toThrow(RangeError);
+  });
+
+  test('twoSeriesPCA: hand-worked matrices', () => {
+    // [[10/3, 8/3], [8/3, 10/3]]: m = 10/3, d = 0, A = 8/3, so ℓ = 6 and 2/3 at 45°.
+    const hand = twoSeriesPCA([[10 / 3, 8 / 3], [8 / 3, 10 / 3]]);
+    expect(hand.values[0]).toBeCloseTo(6, 12);
+    expect(hand.values[1]).toBeCloseTo(2 / 3, 12);
+    expect(hand.angle).toBeCloseTo(Math.PI / 4, 12);
+    // [[3, √3], [√3, 1]]: m = 2, d = 1, A = √(1 + 3) = 2, so ℓ = 4 and 0; tan 2θ = √3 gives θ = 30°.
+    const tilted = twoSeriesPCA([[3, Math.sqrt(3)], [Math.sqrt(3), 1]]);
+    expect([tilted.middle, tilted.half, tilted.amplitude]).toEqual([2, 1, 2]);
+    expect(tilted.values[0]).toBeCloseTo(4, 12);
+    expect(tilted.values[1]).toBeCloseTo(0, 12);
+    expect(tilted.angle).toBeCloseTo(Math.PI / 6, 12);
+    // A negative covariance tilts the long axis past 90°: [[1, -1], [-1, 1]] has ℓ = 2 and 0 at 135°.
+    const falling = twoSeriesPCA([[1, -1], [-1, 1]]);
+    expect(falling.values).toEqual([2, 0]);
+    expect(falling.angle).toBeCloseTo((3 * Math.PI) / 4, 12);
+    // Diagonal: the axes are the series themselves. The larger variance second puts q_1 at 90°.
+    expect(twoSeriesPCA([[4, 0], [0, 1]]).angle).toBe(0);
+    expect(twoSeriesPCA([[1, 0], [0, 4]]).angle).toBeCloseTo(Math.PI / 2, 12);
+    // Round cloud: every direction carries the same variance, and the angle is set to zero.
+    expect(twoSeriesPCA([[2, 0], [0, 2]])).toEqual({ middle: 2, half: 0, amplitude: 0, values: [2, 2], angle: 0 });
+    expect(() => twoSeriesPCA([[1]])).toThrow(RangeError);
+  });
+
+  test('twoSeriesPCA agrees with pca and with the wave in θ on a seeded pair', () => {
+    const X = seededPanel().map((row) => [row[0], row[3]]);
+    const fit = pca(X);
+    const closed = twoSeriesPCA(fit.covariance);
+    expect(closed.values[0]).toBeCloseTo(fit.values[0], 10);
+    expect(closed.values[1]).toBeCloseTo(fit.values[1], 10);
+    const q1 = unitDirection(closed.angle);
+    expect(Math.abs(q1[0] * fit.loadings[0][0] + q1[1] * fit.loadings[0][1])).toBeCloseTo(1, 10);
+    for (let deg = 0; deg < 180; deg += 7) {
+      const theta = (deg * Math.PI) / 180;
+      const wave = closed.middle + closed.amplitude * Math.cos(2 * (theta - closed.angle));
+      const mix = closed.values[0] * Math.cos(theta - closed.angle) ** 2 + closed.values[1] * Math.sin(theta - closed.angle) ** 2;
+      expect(directionVariance(fit.covariance, unitDirection(theta))).toBeCloseTo(wave, 10);
+      expect(mix).toBeCloseTo(wave, 10);
+    }
   });
 
   test('rejects bad K and constant panels', () => {

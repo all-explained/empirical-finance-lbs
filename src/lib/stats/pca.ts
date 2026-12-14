@@ -57,6 +57,60 @@ export function projectOnDirection(z: readonly number[], mean: readonly number[]
   return mean.map((m, i) => m + s * w[i]);
 }
 
+/** Covariance of the two combinations a'x and b'x: a'Σb. With a = b it is the variance w'Σw of directionVariance. */
+export function directionCovariance(covariance: readonly (readonly number[])[], a: readonly number[], b: readonly number[]): number {
+  if (a.length !== covariance.length || b.length !== covariance.length) throw new RangeError('Direction and covariance sizes differ');
+  return a.reduce((sum, ai, i) => sum + ai * covariance[i].reduce((s, c, j) => s + c * b[j], 0), 0);
+}
+
+/** Σw: where the covariance matrix sends the direction w. For an eigenvector q_k it is ℓ_k q_k, the same direction. */
+export function applyCovariance(covariance: readonly (readonly number[])[], w: readonly number[]): number[] {
+  if (w.length !== covariance.length) throw new RangeError('Direction and covariance sizes differ');
+  return covariance.map((row) => row.reduce((s, c, j) => s + c * w[j], 0));
+}
+
+/** The unit direction at angle θ (radians) in the plane of two series, (cos θ, sin θ). */
+export function unitDirection(theta: number): [number, number] {
+  return [Math.cos(theta), Math.sin(theta)];
+}
+
+/** c_k = q_k'w for every loading vector q_k: the mix of eigenvectors that makes w, so w'Σw = Σ_k ℓ_k c_k². */
+export function eigenWeights(loadings: readonly (readonly number[])[], w: readonly number[]): number[] {
+  return loadings.map((q) => {
+    if (q.length !== w.length) throw new RangeError('Direction and loading sizes differ');
+    return q.reduce((s, qi, i) => s + qi * w[i], 0);
+  });
+}
+
+export interface TwoSeriesPCA {
+  /** m = (a + c)/2, the middle of the wave. */
+  middle: number;
+  /** d = (a − c)/2. */
+  half: number;
+  /** A = √(d² + b²), the height of the wave. */
+  amplitude: number;
+  /** ℓ_1 = m + A and ℓ_2 = m − A. */
+  values: [number, number];
+  /** θ_1 in [0, π): the angle of q_1 = (cos θ_1, sin θ_1). Zero when the cloud is round (A = 0). */
+  angle: number;
+}
+
+/**
+ * Principal components of a 2 × 2 covariance matrix [[a, b], [b, c]] in closed form. The variance along
+ * (cos θ, sin θ) is m + d cos 2θ + b sin 2θ = m + A cos 2(θ − θ_1): a wave in θ that repeats every 180°, with its top
+ * ℓ_1 = m + A at θ_1, where cos 2θ_1 = d/A and sin 2θ_1 = b/A, and its bottom ℓ_2 = m − A at θ_1 + 90°.
+ */
+export function twoSeriesPCA(covariance: readonly (readonly number[])[]): TwoSeriesPCA {
+  if (covariance.length !== 2 || covariance.some((row) => row.length !== 2)) throw new RangeError('Need a 2 × 2 covariance matrix');
+  const [[a, b], [, c]] = covariance;
+  const middle = (a + c) / 2;
+  const half = (a - c) / 2;
+  const amplitude = Math.hypot(half, b);
+  let angle = amplitude > 0 ? Math.atan2(b, half) / 2 : 0;
+  if (angle < 0) angle += Math.PI;
+  return { middle, half, amplitude, values: [middle + amplitude, middle - amplitude], angle };
+}
+
 function checkK(fit: PCA, K: number): void {
   if (!Number.isInteger(K) || K < 0 || K > fit.values.length) throw new RangeError('K must be an integer from 0 to N');
 }
