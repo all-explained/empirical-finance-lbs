@@ -5,12 +5,19 @@ chapter: 8
 difficulty: 2
 prerequisites: [1, 7]
 summary: "One equation, P = E[MX], prices every asset, and the market's Sharpe ratio tells you how much the discount factor M must vary."
+standard: true
 ---
 
 import SDFExplorer from '../../components/plots/SDFExplorer';
+import SavingChoice from '../../components/plots/SavingChoice';
+import PowerSdfCurve from '../../components/plots/PowerSdfCurve';
 import HJBound from '../../components/plots/HJBound';
+import { MatrixShapes } from '../../components/plots/MatrixShapes';
 import Callout from '../../components/ui/Callout.astro';
-import { Quiz } from '../../components/ui/Quiz';
+import Derivation from '../../components/ui/Derivation.astro';
+import Step from '../../components/ui/Step.astro';
+import SymbolTable from '../../components/ui/SymbolTable.astro';
+import WorkedExample from '../../components/ui/WorkedExample.astro';
 
 <Callout type="note" title="What you need from Chapters 1 and 7">
 [Chapter 1](/empirical-finance-lbs/chapters/01-returns/) defines the simple return $\Ret{R}$, the gross return
@@ -31,7 +38,7 @@ $1 + \Ret{R}$ and the excess return $\Ret{R^e} = \Ret{R} - \Rf{R^f}$. [Chapter 7
 From July 1926 to August 2026, the US stock market paid 8.3% a year more than Treasury bills, on
 average. The data is the market excess return in ff3-monthly, 1,202 months. That reward came with risk: the
 volatility of the excess return was 18.4% a year. Divide the first number by the second and you get the market's
-**Sharpe ratio**, 0.45.
+**Sharpe ratio**, $\widehat{SR} = 0.45$ (the hat marks an estimate from data).
 
 So here is the question. That reward was paid to the people who held the stocks. Why did they need it? A price is
 a deal between a buyer today and a payoff later. Somewhere inside that deal sits a rule that says how much a
@@ -79,170 +86,398 @@ has a high expected return.</Callout>
 
 ## <span class="section-tag">Formalisation</span> From a saver's choice to $P = \mathbb{E}[\SDF{M}X]$
 
-### The Euler equation
+Each result below comes with a picture of what it does. The algebra behind it sits in a **Derivation** toggle just
+after it: open it to follow every step, or skip it on a first reading.
 
-Take an investor who lives for two dates, $t$ and $t+1$. Their utility is
+<SymbolTable>
+
+| Symbol | Meaning | Size or units | Colour |
+|---|---|---|---|
+| $C_t$, $C_{t+1}$ | Consumption today and next period; $C_{t+1}(s)$ in state $s$ | goods | none |
+| $u(C)$, $u'(C)$ | Utility of consuming $C$, and marginal utility: the utility of one more unit | utils; utils per good | none |
+| $\delta$ | Time-discount factor: how much next period's utility counts today | number just below 1 | none |
+| $\mathbb{E}_t[\cdot]$ | Expectation given what is known at $t$ | — | none |
+| $\xi$; $U(\xi)$ | Units of the asset bought today (negative: sold short); utility (8.1) at that choice | count; utils | none |
+| $e_t$, $e_{t+1}$ | Income today and next period | goods | none |
+| $P_t$, $X_{t+1}$ | Price of the asset today, and its payoff next period; $X(s)$ in state $s$ | goods | none |
+| $s$, $\Prob{\pi(s)}$ | A state of the world next period, and its probability; $S$ states in all | count; number | <span class="c-prob">probability</span> |
+| $\SDF{M_{t+1}}$, $\SDF{M(s)}$ | Stochastic discount factor: value today of a good in state $s$, per unit of probability | number | <span class="c-sdf">SDF</span> |
+| $q(s)$; $\vv{q}$, $\vv{X}$ | State price $\pi(s)M(s)$; the state prices and the payoffs stacked over the states | number; $S \times 1$ | none |
+| $\gamma$ | Relative risk aversion of power utility | number | none |
+| $\Ret{R_{t+1}}$, $\Ret{R^e}$ | Simple return and excess return $\Ret{R} - \Rf{R^f}$ | decimal a period | <span class="c-return">return</span> |
+| $\Rf{R^f}$ | Risk-free rate | decimal a period | <span class="c-rf">risk-free rate</span> |
+| $\sigma(\cdot)$, $\operatorname{corr}(\cdot,\cdot)$ | Standard deviation and correlation | units of the variable; number | none |
+| $SR$, $\Model{\widehat{SR}}$ | Sharpe ratio $\mathbb{E}[R^e]/\sigma(R^e)$, and its estimate from data | number a year | <span class="c-model">model</span> for the estimate |
+| $\beta_{i,M}$, $\lambda_M$ | Beta of asset $i$ on $\SDF{M}$, and the price of that risk | number; decimal a period | none |
+| $\Delta c$; $\mu_c$, $\sigma_c$ | Log consumption growth $\log(C_{t+1}/C_t)$; its mean and standard deviation | decimal a year | none |
+
+</SymbolTable>
+
+### The saver's choice
+
+Take an investor who lives for two dates, $t$ and $t+1$. $u$ is a utility function: it rises with consumption
+$C$, but each extra unit adds less. $\delta$, a number just below 1, says how impatient the investor is. Their
+utility is
 
 $$
-u(C_t) + \delta\,\mathbb{E}_t[u(C_{t+1})].
+U(\xi) = u(C_t) + \delta\,\mathbb{E}_t[u(C_{t+1})]. \eqtag{8.1}
 $$
-
-Here $u$ is a utility function: it rises with consumption $C$, but each extra unit adds less. $\delta$ is the
-**time-discount factor**, a number just below 1 that says how impatient the investor is. $\mathbb{E}_t$ is the
-expectation given what the investor knows at $t$.
 
 The investor has an income $e_t$ today and $e_{t+1}$ next period. They can buy $\xi$ units of an asset at price
-$P_t$, and each unit pays $X_{t+1}$ at $t+1$. So
+$P_t$, and each unit pays $X_{t+1}$ at $t+1$. What they spend on the asset comes out of today's consumption, and
+what it pays is added to next period's:
 
 $$
-\begin{aligned}
-C_t &= e_t - P_t\,\xi, \\
-C_{t+1} &= e_{t+1} + X_{t+1}\,\xi.
-\end{aligned}
+C_t = e_t - P_t\,\xi, \qquad C_{t+1} = e_{t+1} + X_{t+1}\,\xi. \eqtag{8.2}
 $$
 
-The investor picks $\xi$ to make utility as large as possible. At the best $\xi$, the derivative of utility with
-respect to $\xi$ is zero. Use the chain rule. Today's part gives $u'(C_t) \times (-P_t)$. Next period's part
-gives $\delta\,\mathbb{E}_t[u'(C_{t+1}) \times X_{t+1}]$, because the derivative of an expectation is the
-expectation of the derivative. Set the sum to zero:
+Next period's values depend on the state $s$, so we write $X(s)$ and $C_{t+1}(s)$ when we need the state.
+
+### The Euler equation
+
+The investor picks the $\xi$ that makes (8.1) as large as possible. At that $\xi$ the slope of $U$ is zero, which
+gives the **consumption Euler equation**:
 
 $$
--P_t\,u'(C_t) + \delta\,\mathbb{E}_t[u'(C_{t+1})\,X_{t+1}] = 0.
+P_t\,u'(C_t) = \mathbb{E}_t\big[\delta\,u'(C_{t+1})\,X_{t+1}\big]. \eqtag{8.3}
 $$
 
-Move the first term to the right side, and move the constant $\delta$ inside the expectation:
+Read it as a balance. On the left is the cost of one more unit: you give up $P_t$ of consumption today, and each
+unit of it is worth $u'(C_t)$. On the right is the benefit: $X_{t+1}$ more consumption next period, each unit worth
+$\delta\,u'(C_{t+1})$, on average.
+
+The widget below follows one saver. They earn 1.5 today and 0.5 next period, whatever happens, and the only way to
+save is the stock of the first widget, at its price 0.96. Its "consumption" view draws the budget (8.2), its
+"utility" view draws (8.1) as a curve in $\xi$, and its "Euler" view draws the two sides of (8.3).
+
+<SavingChoice client:visible />
+
+<p class="try-this"><strong>Try this:</strong> the saver starts by buying nothing. In the "Euler" view, one more
+unit costs 0.126 but brings 33.3: buy more. Move the slider right. The cost rises, because today's consumption
+falls, and the benefit falls. Press "Go to the best ξ": they meet at $\xi = 0.514$, where the "utility" view sits
+at the top of its curve.</p>
+
+<Derivation title="Where the Euler equation (8.3) comes from">
+<Step tex="U(\xi) = u(e_t - P_t\xi) + \delta\sum_s \Prob{\pi(s)}\,u\big(e_{t+1}(s) + X(s)\,\xi\big)" why="put the budget (8.2) into (8.1); with a list of states, an expectation is the probability-weighted sum" />
+<Step tex="\frac{d}{d\xi}\,u(e_t - P_t\xi) = u'(C_t)\cdot(-P_t)" why="chain rule: the derivative of $u(g(\xi))$ is $u'(g(\xi))\,g'(\xi)$, and here $g'(\xi) = -P_t$" />
+<Step tex="\frac{d}{d\xi}\,u\big(e_{t+1}(s) + X(s)\,\xi\big) = u'\big(C_{t+1}(s)\big)\,X(s)" why="the chain rule again, with inner derivative $X(s)$" />
+<Step tex="U'(\xi) = -P_t\,u'(C_t) + \delta\sum_s \Prob{\pi(s)}\,u'\big(C_{t+1}(s)\big)\,X(s)" why="the derivative of a sum is the sum of the derivatives; $\delta$ and $\pi(s)$ are constants" />
+<Step tex="U''(\xi) = P_t^2\,u''(C_t) + \delta\sum_s \Prob{\pi(s)}\,u''\big(C_{t+1}(s)\big)\,X(s)^2 < 0" why="differentiate step 4 once more. Each extra unit adds less utility, so $u'' < 0$ and every term is negative: $U$ has one top, where its slope is zero" />
+<Step tex="-P_t\,u'(C_t) + \delta\sum_s \Prob{\pi(s)}\,u'\big(C_{t+1}(s)\big)\,X(s) = 0" why="at the best $\xi$ the slope of step 4 is zero" />
+<Step tex="P_t\,u'(C_t) = \delta\sum_s \Prob{\pi(s)}\,u'\big(C_{t+1}(s)\big)\,X(s)" why="add $P_t\,u'(C_t)$ to both sides" />
+<Step tex="P_t\,u'(C_t) = \mathbb{E}_t\big[\delta\,u'(C_{t+1})\,X_{t+1}\big]" why="the probability-weighted sum is the expectation, and the constant $\delta$ can go inside it. This is (8.3)" />
+</Derivation>
+
+### The price is $\mathbb{E}[\SDF{M}X]$
+
+Divide both sides of (8.3) by $u'(C_t)$. That number is known at $t$, so it moves inside $\mathbb{E}_t$, and the
+Euler equation becomes a pricing formula:
 
 $$
-P_t\,u'(C_t) = \mathbb{E}_t[\delta\,u'(C_{t+1})\,X_{t+1}].
+P_t = \mathbb{E}_t\!\left[\SDF{M_{t+1}}\,X_{t+1}\right], \eqtag{8.4}
 $$
 
-This is the **consumption Euler equation**. Read it as a balance. On the left is the cost of one more unit: you
-give up $P_t$ of consumption today, and each unit of it is worth $u'(C_t)$. On the right is the benefit: $X_{t+1}$
-more consumption next period, each unit worth $\delta\,u'(C_{t+1})$, on average.
-
-Now divide both sides by $u'(C_t)$. It is known at $t$, so it can move inside $\mathbb{E}_t$:
-
 $$
-\begin{aligned}
-P_t &= \mathbb{E}_t\!\left[\SDF{M_{t+1}}\,X_{t+1}\right], \\
-\SDF{M_{t+1}} &= \delta\,\frac{u'(C_{t+1})}{u'(C_t)}.
-\end{aligned}
+\SDF{M_{t+1}} = \delta\,\frac{u'(C_{t+1})}{u'(C_t)}. \eqtag{8.5}
 $$
 
-This is $P = \mathbb{E}[\SDF{M}X]$ from the widget, with dates on it. $\SDF{M_{t+1}}$ is high when consumption next
-period is low, because $u'$ is then high. That is the "bad times" of the widget.
+This is $P = \mathbb{E}[\SDF{M}X]$ from the first widget, with dates on it. $\SDF{M_{t+1}}$ is high when consumption
+next period is low, because $u'$ is then high. That is the "bad times" of the widget. The saver's widget shows
+both: its "consumption" view writes $\SDF{M}$ above each state, 1.63 in bad times and 0.47 in good times at the
+best $\xi$, and its readout prices the stock with that $\SDF{M}$. Only at the best $\xi$ does the price come out at
+0.960.
+
+<Derivation title="From (8.3) to the price (8.4) and the SDF (8.5)">
+<Step tex="P_t\,u'(C_t) = \mathbb{E}_t\big[\delta\,u'(C_{t+1})\,X_{t+1}\big]" why="the Euler equation (8.3)" />
+<Step tex="P_t = \frac{1}{u'(C_t)}\,\mathbb{E}_t\big[\delta\,u'(C_{t+1})\,X_{t+1}\big]" why="divide both sides by $u'(C_t)$, which is positive: more consumption is always wanted" />
+<Step tex="P_t = \mathbb{E}_t\!\left[\frac{\delta\,u'(C_{t+1})}{u'(C_t)}\,X_{t+1}\right]" why="$u'(C_t)$ is known at $t$, so it is a constant inside $\mathbb{E}_t$, and $c\sum_s \pi(s)z(s) = \sum_s \pi(s)\,c\,z(s)$" />
+<Step tex="\SDF{M_{t+1}} = \delta\,\frac{u'(C_{t+1})}{u'(C_t)}" why="name the ratio. This is (8.5)" />
+<Step tex="P_t = \mathbb{E}_t\!\left[\SDF{M_{t+1}}\,X_{t+1}\right]" why="put step 4 into step 3. This is (8.4)" />
+<Step tex="\SDF{M_{t+1}} > 0" why="$\delta > 0$, and $u' > 0$ at both dates: the SDF is positive in every state" />
+</Derivation>
+
+With $S$ states, (8.4) is a sum over states. Each state gets a **state price** $q(s) = \Prob{\pi(s)}\SDF{M(s)}$,
+the price today of one good delivered in state $s$ and nothing in the others. Stack the state prices and the
+payoffs into two columns with one row per state, $\vv{q}$ and $\vv{X}$. The price is then the row $\vv{q}'$ times the
+column $\vv{X}$:
+
+$$
+P_t = \sum_{s=1}^{S} q(s)\,X(s) = \dims{\vv{q}'}{1 \times S}\,\dims{\vv{X}}{S \times 1}. \eqtag{8.6}
+$$
+
+<MatrixShapes
+  title="The stock's price as state prices times payoffs, (8.6)"
+  ariaLabel="A row of two state prices, 0.55 for bad times and 0.40 for good times, times a column of two payoffs, 0.80 and 1.30, gives one number, the price 0.96."
+  caption="Bad times first. Each state price is the probability times the SDF: $0.5 \times 1.10 = 0.55$ and $0.5 \times 0.80 = 0.40$. Then $0.55 \times 0.80 + 0.40 \times 1.30 = 0.44 + 0.52 = 0.96$."
+  terms={[
+    { tex: "\\vv{q}'", rows: 1, cols: 2, dims: "1 \\times 2", entries: [["0.55", "0.40"]] },
+    { tex: "\\vv{X}", rows: 2, cols: 1, dims: "2 \\times 1", entries: [["0.80"], ["1.30"]] },
+    { op: "=" },
+    { tex: "P_t", rows: 1, cols: 1, dims: "1 \\times 1", entries: [["0.96"]] },
+  ]}
+/>
+
+<Derivation title="State prices (8.6)">
+<Step tex="P_t = \mathbb{E}_t[\SDF{M}X] = \sum_s \Prob{\pi(s)}\,\SDF{M(s)}\,X(s)" why="(8.4), with the expectation written as a probability-weighted sum over the states" />
+<Step tex="= \sum_s q(s)\,X(s), \qquad q(s) = \Prob{\pi(s)}\,\SDF{M(s)}" why="name the weight on each state's payoff" />
+<Step tex="= \vv{q}'\vv{X}" why="a row times a column is the sum of the products of their entries" />
+<Step tex="X(s) = 1,\; X(\text{others}) = 0 \;\Rightarrow\; P_t = q(s)" why="put this payoff into step 2: $q(s)$ is the price of one good in state $s$ only (Campbell 2014, pdf pp. 7–8, names it so)" />
+<Step tex="\vv{q} = (0.5 \times 1.10,\; 0.5 \times 0.80)' = (0.55,\; 0.40)'" why="the first widget's SDF and probabilities, bad times first" />
+<Step tex="\vv{q}'\vv{X} = 0.55 \times 0.80 + 0.40 \times 1.30 = 0.44 + 0.52 = 0.96" why="the stock's payoffs: its price in the widget" />
+</Derivation>
 
 ### Power utility
 
-A common choice is **power utility**, $u(C) = C^{1-\gamma}/(1-\gamma)$. Its derivative is $u'(C) = C^{-\gamma}$.
-Put this into the ratio:
+A common choice is **power utility**, $u(C) = C^{1-\gamma}/(1-\gamma)$. The number $\gamma$ is **relative risk
+aversion**: the larger it is, the faster marginal utility rises when consumption falls, and the more a fall in
+consumption hurts. Put its marginal utility into (8.5):
 
 $$
-\SDF{M_{t+1}} = \delta\,\frac{C_{t+1}^{-\gamma}}{C_t^{-\gamma}} = \delta \left(\frac{C_{t+1}}{C_t}\right)^{-\gamma}.
+\SDF{M_{t+1}} = \delta \left(\frac{C_{t+1}}{C_t}\right)^{-\gamma}. \eqtag{8.7}
 $$
 
-The number $\gamma$ is **relative risk aversion**: the larger it is, the more a fall in consumption hurts. For
-example, take $\delta = 0.99$ and $\gamma = 5$. If consumption grows by 2%, then $\SDF{M} = 0.99 \times
-1.02^{-5} = 0.90$. If it falls by 2%, then $\SDF{M} = 0.99 \times 0.98^{-5} = 1.10$. A bad year raises $\SDF{M}$.
+Take $\delta = 0.99$ and $\gamma = 5$. If consumption grows by 2%, then $\SDF{M} = 0.99 \times 1.02^{-5} = 0.90$.
+If it falls by 2%, then $\SDF{M} = 0.99 \times 0.98^{-5} = 1.10$. A bad year raises $\SDF{M}$. The widget draws
+(8.7) as a curve in consumption growth.
+
+<PowerSdfCurve client:visible />
+
+<p class="try-this"><strong>Try this:</strong> set $\gamma = 0$. The curve is flat at 0.99: a risk-neutral investor
+values a good the same in every state. Raise $\gamma$ to 20. The two dots move apart, to 1.48 and 0.67.</p>
+
+<Derivation title="Power utility and its SDF (8.7)">
+<Step tex="u(C) = \frac{C^{1-\gamma}}{1-\gamma}" why="power utility, for $\gamma \ne 1$; at $\gamma = 1$ it is $\log C$, whose derivative $1/C = C^{-1}$ fits the same formula below" />
+<Step tex="u'(C) = \frac{(1-\gamma)\,C^{-\gamma}}{1-\gamma} = C^{-\gamma}" why="power rule: the derivative of $C^a$ is $a\,C^{a-1}$, with $a = 1 - \gamma$" />
+<Step tex="u''(C) = -\gamma\,C^{-\gamma-1}" why="the power rule again" />
+<Step tex="-\frac{C\,u''(C)}{u'(C)} = \frac{\gamma\,C^{-\gamma}}{C^{-\gamma}} = \gamma" why="relative risk aversion is defined as $-C\,u''/u'$: how fast marginal utility falls, per percent of consumption. For power utility it is the constant $\gamma$" />
+<Step tex="\SDF{M_{t+1}} = \delta\,\frac{C_{t+1}^{-\gamma}}{C_t^{-\gamma}}" why="put step 2 into (8.5)" />
+<Step tex="= \delta\left(\frac{C_{t+1}}{C_t}\right)^{-\gamma}" why="$a^{-\gamma}/b^{-\gamma} = (a/b)^{-\gamma}$. This is (8.7)" />
+<Step tex="0.99 \times 1.02^{-5} = \frac{0.99}{1.10408} = 0.89667" why="2% growth: $1.02^5 = 1.10408$; rounded, 0.90" />
+<Step tex="0.99 \times 0.98^{-5} = \frac{0.99}{0.90392} = 1.09523" why="a 2% fall: $0.98^5 = 0.90392$; rounded, 1.10" />
+</Derivation>
 
 ### Returns and the risk-free rate
 
-Divide $P_t = \mathbb{E}_t[\SDF{M_{t+1}}X_{t+1}]$ by $P_t$. Again $P_t$ is known at $t$, and $X_{t+1}/P_t$ is the
-gross return $1 + \Ret{R_{t+1}}$:
+Divide (8.4) by $P_t$. The payoff per dollar of price, $X_{t+1}/P_t$, is the gross return $1 + \Ret{R_{t+1}}$, so
+every return has a price of one:
 
 $$
-1 = \mathbb{E}_t\!\left[\SDF{M_{t+1}}\,(1 + \Ret{R_{t+1}})\right].
+1 = \mathbb{E}_t\!\left[\SDF{M_{t+1}}\,(1 + \Ret{R_{t+1}})\right]. \eqtag{8.8}
 $$
 
-Take the unconditional expectation of both sides. The average of a conditional expectation is the plain
-expectation (the law of iterated expectations), so $1 = \mathbb{E}[\SDF{M}(1 + \Ret{R})]$ holds too. From here on
-we drop the dates. We also treat $\Rf{R^f}$ as a constant. That is a simplification: the real risk-free rate moves,
-and the conditional version above allows for it.
-
-The risk-free asset pays the same $1 + \Rf{R^f}$ in every state. So it comes out of the expectation:
+The same holds without the subscript $t$, as an average over all dates (the derivation shows why). From here on we
+drop the dates. We also treat $\Rf{R^f}$ as a constant. That is a simplification: the real risk-free rate moves,
+and the conditional version (8.8) allows for it. The risk-free asset pays $1 + \Rf{R^f}$ in every state, so it comes
+out of the expectation:
 
 $$
-\begin{aligned}
-1 &= \mathbb{E}[\SDF{M}]\,(1 + \Rf{R^f}), \\
-1 + \Rf{R^f} &= \frac{1}{\mathbb{E}[\SDF{M}]}.
-\end{aligned}
+1 + \Rf{R^f} = \frac{1}{\mathbb{E}[\SDF{M}]}. \eqtag{8.9}
 $$
 
-In the widget, $\mathbb{E}[\SDF{M}] = 0.95$, so $\Rf{R^f} = 1/0.95 - 1 = 5.3\%$.
+In the first widget, $\mathbb{E}[\SDF{M}] = 0.95$, so $\Rf{R^f} = 1/0.95 - 1 = 5.3\%$. In state prices, (8.8)
+says that the stock's two gross returns cost 1, and (8.9) says that a sure good, $\vv{1}$, costs the sum of the
+state prices:
+
+<MatrixShapes
+  title="A return costs one (8.8), and a sure good costs E[M] (8.9)"
+  ariaLabel="Left: the state prices 0.55 and 0.40 times the stock's gross returns, 0.80 over 0.96 and 1.30 over 0.96, give 1. Right: the same state prices times a column of ones give 0.95, the mean of the SDF."
+  caption="Left: $(0.55 \times 0.80 + 0.40 \times 1.30)/0.96 = 0.96/0.96 = 1$. Right: $0.55 + 0.40 = 0.95 = \mathbb{E}[\SDF{M}]$, so $1 + \Rf{R^f} = 1/0.95$."
+  terms={[
+    { tex: "\\vv{q}'", rows: 1, cols: 2, dims: "1 \\times 2", entries: [["0.55", "0.40"]] },
+    { tex: "1 + \\Ret{\\vv{R}}", rows: 2, cols: 1, dims: "2 \\times 1", color: "var(--c-return)", entries: [["0.80/0.96"], ["1.30/0.96"]] },
+    { op: "= 1, \\qquad" },
+    { tex: "\\vv{q}'", rows: 1, cols: 2, dims: "1 \\times 2", entries: [["0.55", "0.40"]] },
+    { tex: "\\vv{1}", rows: 2, cols: 1, dims: "2 \\times 1", entries: [["1"], ["1"]] },
+    { op: "= 0.95" },
+  ]}
+/>
+
+<Derivation title="Every return costs one (8.8)">
+<Step tex="P_t = \mathbb{E}_t[\SDF{M_{t+1}}\,X_{t+1}]" why="the pricing formula (8.4)" />
+<Step tex="1 = \frac{1}{P_t}\,\mathbb{E}_t[\SDF{M_{t+1}}\,X_{t+1}] = \mathbb{E}_t\!\left[\SDF{M_{t+1}}\,\frac{X_{t+1}}{P_t}\right]" why="divide by $P_t > 0$; $P_t$ is known at $t$, so it moves inside $\mathbb{E}_t$" />
+<Step tex="\frac{X_{t+1}}{P_t} = 1 + \Ret{R_{t+1}}" why="what each unit of price pays back: the gross return of Chapter 1's equation 1.1, with $X_{t+1} = P_{t+1} + D_{t+1}$ for a stock" />
+<Step tex="1 = \mathbb{E}_t\!\left[\SDF{M_{t+1}}\,(1 + \Ret{R_{t+1}})\right]" why="put step 3 into step 2. This is (8.8)" />
+<Step tex="1 = \mathbb{E}\!\left[\SDF{M}\,(1 + \Ret{R})\right]" why="average both sides over what may be known at $t$: the average of 1 is 1, and the average of $\mathbb{E}_t[Z]$ is $\mathbb{E}[Z]$, the law of iterated expectations (next toggle)" />
+</Derivation>
+
+<Derivation title="The law of iterated expectations">
+<Step tex="\mathbb{E}_t[Z] = \sum_s \Prob{\pi(s \mid I)}\,Z(I, s)" why="write $I$ for what is known at $t$; the conditional expectation weights each state by its probability given $I$" />
+<Step tex="\mathbb{E}\big[\mathbb{E}_t[Z]\big] = \sum_I \Prob{\pi(I)} \sum_s \Prob{\pi(s \mid I)}\,Z(I, s)" why="average step 1 over the possible $I$, each with its probability" />
+<Step tex="= \sum_I \sum_s \Prob{\pi(I, s)}\,Z(I, s)" why="$\pi(I)\,\pi(s \mid I) = \pi(I, s)$, the probability of both: the definition of a conditional probability" />
+<Step tex="= \mathbb{E}[Z]" why="each outcome $(I, s)$ is weighted by its probability: that is the plain expectation" />
+</Derivation>
+
+<Derivation title="The risk-free rate (8.9)">
+<Step tex="1 = \mathbb{E}\big[\SDF{M}\,(1 + \Rf{R^f})\big]" why="(8.8), averaged over dates as in the toggle above, for the risk-free asset" />
+<Step tex="1 = (1 + \Rf{R^f})\,\mathbb{E}[\SDF{M}]" why="$1 + R^f$ is the same in every state: a constant comes out of an expectation" />
+<Step tex="1 + \Rf{R^f} = \frac{1}{\mathbb{E}[\SDF{M}]}" why="divide both sides by $\mathbb{E}[M] > 0$. This is (8.9)" />
+<Step tex="\mathbb{E}[\SDF{M}] = 0.5 \times 1.10 + 0.5 \times 0.80 = 0.95 = \vv{q}'\vv{1}" why="the first widget's SDF; the same number is the sum of the state prices" />
+<Step tex="1 + \Rf{R^f} = \frac{1}{0.95} = 1.052632" why="so $R^f = 5.3\%$, the widget's rate" />
+</Derivation>
+
+### The price is the discounted payoff, plus a covariance
+
+Split $\mathbb{E}[\SDF{M}X]$ into a product of means plus a covariance, and use (8.9) for the mean of $\SDF{M}$:
+
+$$
+P = \undernote{\frac{\mathbb{E}[X]}{1 + \Rf{R^f}}}{risk-free value} + \undernote{\operatorname{Cov}(\SDF{M}, X)}{timing}. \eqtag{8.10}
+$$
+
+The first term is what the payoff would be worth if it were riskless: the dashed line of the first widget, in its
+"price" view. The second term moves the price up or down by when the asset pays. For the stock it is $-0.0375$, so
+the price falls from 0.9975 to 0.96. For the insurance it is $+0.0375$; for the bond it is zero.
+
+<Derivation title="The covariance rule, E[YZ] = E[Y] E[Z] + Cov(Y, Z)">
+<Step tex="\operatorname{Cov}(Y, Z) = \mathbb{E}\big[(Y - \mathbb{E}Y)(Z - \mathbb{E}Z)\big]" why="definition: the average product of the two deviations from the means" />
+<Step tex="= \mathbb{E}\big[YZ - Y\,\mathbb{E}Z - Z\,\mathbb{E}Y + \mathbb{E}Y\,\mathbb{E}Z\big]" why="multiply out the brackets" />
+<Step tex="= \mathbb{E}[YZ] - \mathbb{E}Y\,\mathbb{E}Z - \mathbb{E}Z\,\mathbb{E}Y + \mathbb{E}Y\,\mathbb{E}Z" why="linearity of expectation: the mean of a sum is the sum of the means, and $\mathbb{E}Y$, $\mathbb{E}Z$ are constants" />
+<Step tex="= \mathbb{E}[YZ] - \mathbb{E}[Y]\,\mathbb{E}[Z]" why="the last three terms are one number taken with signs $-$, $-$, $+$" />
+<Step tex="\mathbb{E}[YZ] = \mathbb{E}[Y]\,\mathbb{E}[Z] + \operatorname{Cov}(Y, Z)" why="add $\mathbb{E}[Y]\,\mathbb{E}[Z]$ to both sides" />
+</Derivation>
+
+<Derivation title="Where the split (8.10) comes from">
+<Step tex="P = \mathbb{E}[\SDF{M}X]" why="(8.4), averaged over dates" />
+<Step tex="= \mathbb{E}[\SDF{M}]\,\mathbb{E}[X] + \operatorname{Cov}(\SDF{M}, X)" why="the covariance rule, with $Y = M$ and $Z = X$" />
+<Step tex="= \frac{\mathbb{E}[X]}{1 + \Rf{R^f}} + \operatorname{Cov}(\SDF{M}, X)" why="$\mathbb{E}[M] = 1/(1 + R^f)$ by (8.9). This is (8.10)" />
+<Step tex="\mathbb{E}[\SDF{M}]\,\mathbb{E}[X] = 0.95 \times 1.05 = 0.9975" why="the stock: $\mathbb{E}[X] = 0.5 \times 0.80 + 0.5 \times 1.30 = 1.05$" />
+<Step tex="\operatorname{Cov}(\SDF{M}, X) = 0.5 \times 0.15 \times (-0.25) + 0.5 \times (-0.15) \times 0.25 = -0.0375" why="the deviations from the means are $M - 0.95 = \pm 0.15$ and $X - 1.05 = \mp 0.25$" />
+<Step tex="P = 0.9975 - 0.0375 = 0.96" why="the stock's price in the widget" />
+</Derivation>
 
 ### Risk premia are covariances
 
-Write the pricing equation for a risky asset and for the risk-free asset, and subtract the second from the
-first. The excess return $\Ret{R^e} = \Ret{R} - \Rf{R^f}$ costs nothing to hold:
+An excess return $\Ret{R^e} = \Ret{R} - \Rf{R^f}$ is a position that costs nothing: borrow one dollar at $\Rf{R^f}$
+and put it in the asset. So its price is zero, and its mean is minus a covariance:
 
 $$
-\begin{aligned}
-0 &= \mathbb{E}[\SDF{M}(1 + \Ret{R})] - \mathbb{E}[\SDF{M}(1 + \Rf{R^f})] \\
-&= \mathbb{E}[\SDF{M}\,\Ret{R^e}].
-\end{aligned}
+0 = \mathbb{E}[\SDF{M}\,\Ret{R^e}], \eqtag{8.11}
 $$
 
-By the definition of covariance, $\mathbb{E}[XY] = \mathbb{E}[X]\,\mathbb{E}[Y] + \operatorname{Cov}(X, Y)$.
-Apply it here:
-
 $$
-0 = \mathbb{E}[\SDF{M}]\,\mathbb{E}[\Ret{R^e}] + \operatorname{Cov}(\SDF{M}, \Ret{R^e}).
-$$
-
-Solve for the mean excess return, and then use $1/\mathbb{E}[\SDF{M}] = 1 + \Rf{R^f}$:
-
-$$
-\begin{aligned}
-\mathbb{E}[\Ret{R^e}] &= -\frac{\operatorname{Cov}(\SDF{M}, \Ret{R^e})}{\mathbb{E}[\SDF{M}]} \\
-&= -(1 + \Rf{R^f})\operatorname{Cov}(\SDF{M}, \Ret{R^e}).
-\end{aligned}
+\mathbb{E}[\Ret{R^e}] = -(1 + \Rf{R^f})\operatorname{Cov}(\SDF{M}, \Ret{R^e}). \eqtag{8.12}
 $$
 
 This is the key result of the chapter. An asset earns a positive premium when its return is low in the states where
-$\SDF{M}$ is high: a negative covariance. The stock in the widget is such an asset. The insurance has a positive
-covariance, so its premium is negative. Its own volatility does not enter at all. Only its covariance with
-$\SDF{M}$ is priced.
+$\SDF{M}$ is high: a negative covariance. Its own volatility does not enter at all. Only its covariance with
+$\SDF{M}$ is priced. The widget below draws the covariance. Each state is a rectangle, from the origin to the
+distance of $\SDF{M}$ from its mean, across, and the distance of $\Ret{R^e}$ from its mean, up. Weighted by the
+probabilities, the signed areas add up to $\operatorname{Cov}(\SDF{M}, \Ret{R^e})$.
+
+<SDFExplorer client:visible view="covariance" />
+
+<p class="try-this"><strong>Try this:</strong> with the stock, both rectangles are negative, $-0.0195$ each, and the
+premium is 4.1%. Click "insurance": both flip to $+0.0181$ and the premium to −3.8%. Click "bond": the rectangles
+vanish, and so does the premium. The readout also checks (8.11): $\mathbb{E}[\SDF{M}\Ret{R^e}]$ stays at 0.</p>
+
+<Derivation title="Where (8.11) and the premium (8.12) come from">
+<Step tex="1 = \mathbb{E}[\SDF{M}(1 + \Ret{R})], \qquad 1 = \mathbb{E}[\SDF{M}(1 + \Rf{R^f})]" why="(8.8) for a risky asset and for the risk-free asset" />
+<Step tex="0 = \mathbb{E}[\SDF{M}(1 + \Ret{R})] - \mathbb{E}[\SDF{M}(1 + \Rf{R^f})]" why="subtract the second equation from the first" />
+<Step tex="= \mathbb{E}[\SDF{M}(\Ret{R} - \Rf{R^f})] = \mathbb{E}[\SDF{M}\,\Ret{R^e}]" why="linearity: the difference of two means is the mean of the difference, and the 1s cancel. This is (8.11)" />
+<Step tex="0 = \mathbb{E}[\SDF{M}]\,\mathbb{E}[\Ret{R^e}] + \operatorname{Cov}(\SDF{M}, \Ret{R^e})" why="the covariance rule, with $Y = M$ and $Z = R^e$" />
+<Step tex="\mathbb{E}[\Ret{R^e}] = -\frac{\operatorname{Cov}(\SDF{M}, \Ret{R^e})}{\mathbb{E}[\SDF{M}]}" why="subtract the covariance from both sides and divide by $\mathbb{E}[M] > 0$" />
+<Step tex="= -(1 + \Rf{R^f})\operatorname{Cov}(\SDF{M}, \Ret{R^e})" why="$1/\mathbb{E}[M] = 1 + R^f$ by (8.9). This is (8.12)" />
+<Step tex="1 + \Ret{R} = \left(\tfrac{0.80}{0.96},\; \tfrac{1.30}{0.96}\right) = \left(\tfrac{5}{6},\; \tfrac{65}{48}\right)" why="the stock's gross returns, bad times first" />
+<Step tex="\Ret{R^e} - \mathbb{E}[\Ret{R^e}] = \mp\tfrac12\left(\tfrac{65}{48} - \tfrac{5}{6}\right) = \mp\tfrac{25}{96} = \mp 0.260417" why="$R^e$ is the gross return minus the constant $1 + R^f$, so it has the same deviations; with two equal chances, each is half the gap" />
+<Step tex="\operatorname{Cov}(\SDF{M}, \Ret{R^e}) = 0.5 \times 0.15 \times \left(-\tfrac{25}{96}\right) + 0.5 \times (-0.15) \times \tfrac{25}{96} = -\tfrac{3.75}{96} = -0.0390625" why="$M - \mathbb{E}[M] = \pm 0.15$: the widget's two negative rectangles" />
+<Step tex="-(1 + \Rf{R^f})\operatorname{Cov} = 1.052632 \times 0.0390625 = 0.041118" why="the premium (8.12), 4.1%: the same number as the mean of $R^e$ that the widget computes directly" />
+</Derivation>
+
+Campbell (2014, pdf p. 9) and Ludvigson (2013, pdf pp. 7–8) write the same chain, conditional on $t$.
 
 ### The Hansen–Jagannathan bound
 
-A covariance is a correlation times two standard deviations:
-$\operatorname{Cov}(\SDF{M}, \Ret{R^e}) = \operatorname{corr}(\SDF{M}, \Ret{R^e})\,\sigma(\SDF{M})\,\sigma(\Ret{R^e})$.
-Put this into the premium, divide both sides by $\sigma(\Ret{R^e})$, and use $1 + \Rf{R^f} = 1/\mathbb{E}[\SDF{M}]$:
+A covariance is a correlation times two standard deviations. Put that into (8.12), and use the fact that a
+correlation is never larger than 1 in absolute value. Then
 
 $$
-\frac{\mathbb{E}[\Ret{R^e}]}{\sigma(\Ret{R^e})} = -\operatorname{corr}(\SDF{M}, \Ret{R^e})\,
-\frac{\sigma(\SDF{M})}{\mathbb{E}[\SDF{M}]}.
-$$
-
-The left side is the Sharpe ratio. A correlation is never larger than 1 in absolute value. So take absolute values
-on both sides:
-
-$$
-\frac{\sigma(\SDF{M})}{\mathbb{E}[\SDF{M}]} \;\ge\; \frac{|\mathbb{E}[\Ret{R^e}]|}{\sigma(\Ret{R^e})} = |SR|.
+\frac{\sigma(\SDF{M})}{\mathbb{E}[\SDF{M}]} \;\ge\; \frac{|\mathbb{E}[\Ret{R^e}]|}{\sigma(\Ret{R^e})} = |SR|. \eqtag{8.13}
 $$
 
 This is the **Hansen–Jagannathan bound**. Any SDF that prices an asset must be volatile enough: its standard
 deviation, as a share of its mean, is at least the asset's Sharpe ratio. A high Sharpe ratio in the data demands
-a volatile SDF.
+a volatile SDF. The "covariance" view above shows both sides. With only two states the excess return moves in
+lockstep with $\SDF{M}$, so the bound holds with equality: the stock's Sharpe ratio and $\sigma(\SDF{M})/\mathbb{E}[\SDF{M}]$
+are both 0.158. The playground below draws (8.13) as a region.
+
+<Derivation title="A correlation lies between −1 and 1">
+<Step tex="y = \frac{Y - \mathbb{E}Y}{\sigma(Y)}, \qquad z = \frac{Z - \mathbb{E}Z}{\sigma(Z)}" why="standardise: each has mean 0 and variance 1" />
+<Step tex="\mathbb{E}[yz] = \frac{\operatorname{Cov}(Y, Z)}{\sigma(Y)\,\sigma(Z)} = \operatorname{corr}(Y, Z)" why="the mean of the product of the deviations, divided by the two standard deviations: the definition of a correlation" />
+<Step tex="0 \le \mathbb{E}[(y + z)^2] = \mathbb{E}[y^2] + 2\,\mathbb{E}[yz] + \mathbb{E}[z^2] = 2 + 2\operatorname{corr}(Y, Z)" why="a square is never negative; $\mathbb{E}[y^2] = \mathbb{E}[z^2] = 1$" />
+<Step tex="0 \le \mathbb{E}[(y - z)^2] = 2 - 2\operatorname{corr}(Y, Z)" why="the same with a minus sign" />
+<Step tex="-1 \le \operatorname{corr}(Y, Z) \le 1" why="step 3 gives the lower end and step 4 the upper end. An end is reached only when $y = -z$ or $y = z$: one variable is an exact straight-line function of the other" />
+</Derivation>
+
+<Derivation title="Where the bound (8.13) comes from">
+<Step tex="\mathbb{E}[\Ret{R^e}] = -\frac{\operatorname{Cov}(\SDF{M}, \Ret{R^e})}{\mathbb{E}[\SDF{M}]}" why="step 5 of the derivation of (8.12)" />
+<Step tex="= -\frac{\operatorname{corr}(\SDF{M}, \Ret{R^e})\,\sigma(\SDF{M})\,\sigma(\Ret{R^e})}{\mathbb{E}[\SDF{M}]}" why="$\operatorname{Cov} = \operatorname{corr} \times \sigma \times \sigma$, the definition of the correlation rearranged" />
+<Step tex="\frac{\mathbb{E}[\Ret{R^e}]}{\sigma(\Ret{R^e})} = -\operatorname{corr}(\SDF{M}, \Ret{R^e})\,\frac{\sigma(\SDF{M})}{\mathbb{E}[\SDF{M}]}" why="divide both sides by $\sigma(R^e) > 0$" />
+<Step tex="\frac{|\mathbb{E}[\Ret{R^e}]|}{\sigma(\Ret{R^e})} = |\operatorname{corr}(\SDF{M}, \Ret{R^e})|\,\frac{\sigma(\SDF{M})}{\mathbb{E}[\SDF{M}]}" why="take absolute values; $\sigma(M)$ and $\mathbb{E}[M]$ are positive" />
+<Step tex="\frac{|\mathbb{E}[\Ret{R^e}]|}{\sigma(\Ret{R^e})} \le \frac{\sigma(\SDF{M})}{\mathbb{E}[\SDF{M}]}" why="$|\operatorname{corr}| \le 1$, from the toggle above. This is (8.13), as in Campbell (2014, pdf p. 10)" />
+<Step tex="\frac{\mathbb{E}[\Ret{R^e}]}{\sigma(\Ret{R^e})} = \frac{0.0390625/0.95}{25/96} = \frac{3.75}{23.75} = 0.157895 = \frac{0.15}{0.95}" why="the widget's stock, with the mean and the deviations from the derivation of (8.12). With two states $R^e$ is a straight-line function of $M$, so $\operatorname{corr} = -1$ and the bound is met exactly" />
+</Derivation>
 
 ### The beta form
 
-Start again from $\mathbb{E}[\Ret{R^e_i}] = -\operatorname{Cov}(\SDF{M}, \Ret{R^e_i})/\mathbb{E}[\SDF{M}]$ for an
-asset $i$. Multiply and divide by $\operatorname{Var}(\SDF{M})$:
+Multiply and divide the premium (8.12) by $\operatorname{Var}(\SDF{M})$. It splits into a part that belongs to the
+asset and a part that is the same for every asset:
 
 $$
-\begin{aligned}
-\mathbb{E}[\Ret{R^e_i}]
-&= \frac{\operatorname{Cov}(\Ret{R^e_i}, \SDF{M})}{\operatorname{Var}(\SDF{M})}
-\times \left(-\frac{\operatorname{Var}(\SDF{M})}{\mathbb{E}[\SDF{M}]}\right) \\
-&= \beta_{i,M}\,\lambda_M.
-\end{aligned}
+\mathbb{E}[\Ret{R^e_i}] = \undernote{\frac{\operatorname{Cov}(\Ret{R^e_i}, \SDF{M})}{\operatorname{Var}(\SDF{M})}}{beta} \times \undernote{\left(-\frac{\operatorname{Var}(\SDF{M})}{\mathbb{E}[\SDF{M}]}\right)}{price of risk}. \eqtag{8.14}
 $$
 
-The first factor, $\beta_{i,M}$, is the slope of a regression of the asset's excess return on $\SDF{M}$. It is
-specific to the asset. The second factor, $\lambda_M$, is the same for every asset, and it is negative. For the
-stock in the widget, $\beta_{i,M} = -1.74$ and $\lambda_M = -0.024$, and their product is the 4.1% premium. Every
-factor model in this course has this shape: expected return equals a beta times a price of risk.
+$\beta_{i,M}$ is the slope of a regression of the asset's excess return on $\SDF{M}$. $\lambda_M$ is negative. For
+the stock in the widget, $\beta_{i,M} = -1.74$ and $\lambda_M = -0.024$, and their product is the 4.1% premium. In
+the "beta line" view every payoff sits on one straight line through the origin, with slope $\lambda_M$. Every factor
+model in this course has this shape: expected return equals a beta times a price of risk.
+
+<SDFExplorer client:visible view="beta" />
+
+<p class="try-this"><strong>Try this:</strong> drag the stock's payoff in good times up. The dot slides out along the
+line. Now drag the SDF in bad times up: the line itself turns steeper, and every premium grows.</p>
+
+<Derivation title="Where the beta form (8.14) comes from">
+<Step tex="\mathbb{E}[\Ret{R^e_i}] = -\frac{\operatorname{Cov}(\SDF{M}, \Ret{R^e_i})}{\mathbb{E}[\SDF{M}]}" why="step 5 of the derivation of (8.12), for asset $i$" />
+<Step tex="= \frac{\operatorname{Cov}(\Ret{R^e_i}, \SDF{M})}{\operatorname{Var}(\SDF{M})} \times \left(-\frac{\operatorname{Var}(\SDF{M})}{\mathbb{E}[\SDF{M}]}\right)" why="multiply and divide by $\operatorname{Var}(M) > 0$; a covariance does not depend on the order of its two arguments" />
+<Step tex="\beta_{i,M} = \frac{\operatorname{Cov}(\Ret{R^e_i}, \SDF{M})}{\operatorname{Var}(\SDF{M})}" why="the slope of a regression of $R^e_i$ on $M$: Chapter 3's equation 3.4, $S_{xy}/S_{xx}$, with population moments" />
+<Step tex="\lambda_M = -\frac{\operatorname{Var}(\SDF{M})}{\mathbb{E}[\SDF{M}]} < 0" why="the second factor: it has no $i$ in it, so it is the same for every asset" />
+<Step tex="\beta_{i,M} = \frac{-0.0390625}{0.0225} = -1.736111" why="the stock: $\operatorname{Var}(M) = 0.15^2 = 0.0225$, and the covariance from (8.12)" />
+<Step tex="\lambda_M = -\frac{0.0225}{0.95} = -0.023684" why="the widget's SDF" />
+<Step tex="\beta_{i,M}\,\lambda_M = 1.736111 \times 0.023684 = 0.041118" why="two negatives make a positive: the 4.1% premium again" />
+</Derivation>
+
+### How volatile is a power-utility SDF?
+
+Suppose log consumption growth $\Delta c = \log(C_{t+1}/C_t)$ is normal, with mean $\mu_c$ and standard
+deviation $\sigma_c$. Then the power-utility SDF (8.7) has
+
+$$
+\frac{\sigma(\SDF{M})}{\mathbb{E}[\SDF{M}]} = \sqrt{e^{\gamma^2\sigma_c^2} - 1} \approx \gamma\,\sigma_c, \qquad 1 + \Rf{R^f} = \frac{e^{\gamma\mu_c - \gamma^2\sigma_c^2/2}}{\delta}. \eqtag{8.15}
+$$
+
+The left side is what the bound (8.13) needs to be large. It grows with risk aversion times the volatility of
+consumption. The dashed curve in the playground traces (8.15) as $\gamma$ rises: the SDF climbs and moves left,
+because the risk-free rate rises with $\gamma\mu_c$.
+
+<Derivation title="The mean of a lognormal variable, E[e^Z] = e^(μ + σ²/2)">
+<Step tex="\mathbb{E}[e^Z] = \int_{-\infty}^{\infty} e^z\,\frac{1}{\sqrt{2\pi\sigma^2}}\,e^{-(z-\mu)^2/(2\sigma^2)}\,dz" why="$Z$ is normal with mean $\mu$ and variance $\sigma^2$; the mean of a function of $Z$ integrates it against the normal density (here $\pi$ is 3.14159…, not a probability)" />
+<Step tex="z - \frac{(z-\mu)^2}{2\sigma^2} = -\frac{(z-\mu)^2 - 2\sigma^2 z}{2\sigma^2}" why="put the two exponents over one denominator" />
+<Step tex="(z-\mu)^2 - 2\sigma^2 z = (z - \mu - \sigma^2)^2 - 2\mu\sigma^2 - \sigma^4" why="complete the square: $(z - \mu - \sigma^2)^2 = (z-\mu)^2 - 2\sigma^2 z + 2\mu\sigma^2 + \sigma^4$" />
+<Step tex="z - \frac{(z-\mu)^2}{2\sigma^2} = -\frac{(z - \mu - \sigma^2)^2}{2\sigma^2} + \mu + \frac{\sigma^2}{2}" why="put step 3 into step 2: $(2\mu\sigma^2 + \sigma^4)/(2\sigma^2) = \mu + \sigma^2/2$" />
+<Step tex="\mathbb{E}[e^Z] = e^{\mu + \sigma^2/2}\int_{-\infty}^{\infty} \frac{1}{\sqrt{2\pi\sigma^2}}\,e^{-(z - \mu - \sigma^2)^2/(2\sigma^2)}\,dz" why="put step 4 into step 1 and take the constant factor out of the integral" />
+<Step tex="= e^{\mu + \sigma^2/2}" why="the integral is that of a normal density with mean $\mu + \sigma^2$, which is 1" />
+</Derivation>
+
+<Derivation title="Where (8.15) comes from">
+<Step tex="\SDF{M} = \delta\,(e^{\Delta c})^{-\gamma} = \delta\,e^{-\gamma\,\Delta c}" why="(8.7) with $C_{t+1}/C_t = e^{\Delta c}$, because $\Delta c$ is its log" />
+<Step tex="\log\SDF{M} = \log\delta - \gamma\,\Delta c" why="take logs; with $\Delta c$ normal, $\log M$ is normal with mean $\log\delta - \gamma\mu_c$ and variance $\gamma^2\sigma_c^2$" />
+<Step tex="\mathbb{E}[\SDF{M}] = e^{\log\delta - \gamma\mu_c + \gamma^2\sigma_c^2/2} = \delta\,e^{-\gamma\mu_c + \gamma^2\sigma_c^2/2}" why="the lognormal mean (toggle above) with $Z = \log M$" />
+<Step tex="\mathbb{E}[\SDF{M}^2] = \mathbb{E}[e^{2\log\SDF{M}}] = \delta^2 e^{-2\gamma\mu_c + 2\gamma^2\sigma_c^2}" why="the same fact with $Z = 2\log M$: mean $2\log\delta - 2\gamma\mu_c$, variance $4\gamma^2\sigma_c^2$" />
+<Step tex="\mathbb{E}[\SDF{M}]^2 = \delta^2 e^{-2\gamma\mu_c + \gamma^2\sigma_c^2}" why="square step 3" />
+<Step tex="\sigma^2(\SDF{M}) = \mathbb{E}[\SDF{M}^2] - \mathbb{E}[\SDF{M}]^2 = \mathbb{E}[\SDF{M}]^2\big(e^{\gamma^2\sigma_c^2} - 1\big)" why="the covariance rule with $Y = Z = M$; step 4 divided by step 5 is $e^{\gamma^2\sigma_c^2}$" />
+<Step tex="\frac{\sigma(\SDF{M})}{\mathbb{E}[\SDF{M}]} = \sqrt{e^{\gamma^2\sigma_c^2} - 1}" why="divide by $\mathbb{E}[M]^2$ and take square roots: the first part of (8.15)" />
+<Step tex="\approx \sqrt{\gamma^2\sigma_c^2} = \gamma\,\sigma_c" why="$e^x - 1 \approx x$ when $x$ is small: the tangent of $e^x$ at 0" />
+<Step tex="1 + \Rf{R^f} = \frac{1}{\mathbb{E}[\SDF{M}]} = \frac{e^{\gamma\mu_c - \gamma^2\sigma_c^2/2}}{\delta}" why="(8.9) with step 3: the second part of (8.15)" />
+</Derivation>
 
 <Callout type="key">$P = \mathbb{E}[\SDF{M}X]$ gives three results in a few lines. $1 + \Rf{R^f} =
 1/\mathbb{E}[\SDF{M}]$. Risk premia are minus covariances with $\SDF{M}$. And no asset's Sharpe ratio can exceed
@@ -251,8 +486,8 @@ $\sigma(\SDF{M})/\mathbb{E}[\SDF{M}]$.</Callout>
 ## <span class="section-tag">Playground</span> How volatile must the SDF be?
 
 The bound turns the market's Sharpe ratio into a region. Plot every candidate SDF by its mean $\mathbb{E}[\SDF{M}]$
-across and its volatility $\sigma(\SDF{M})$ up. An SDF that can price the market must sit above a straight line
-through the origin with slope 0.45. The widget shades that region.
+across and its volatility $\sigma(\SDF{M})$ up. By (8.13), an SDF that can price the market must sit above a
+straight line through the origin with slope 0.45. The widget shades that region.
 
 It also shows one model. The dot is a power-utility SDF, $\SDF{M} = \delta(C_{t+1}/C_t)^{-\gamma}$, with
 $\delta = 0.99$. Its consumption growth is simulated, with a fixed seed: 2,000 equally likely years with a mean of
@@ -286,45 +521,49 @@ raises the line. So the market alone gives a lower limit on how volatile the SDF
 Third, the bound is a necessary condition, not a sufficient one. An SDF above the line is volatile enough. It
 still has to have the right correlation with returns. A model inside the region can still misprice the market.
 
-Even so, the lower limit is large. A risk-free rate of 3.2% a year, the ff3-monthly average, gives
-$\mathbb{E}[\SDF{M}] = 1/1.032 = 0.97$. Then $\sigma(\SDF{M}) \ge 0.97 \times 0.45 = 0.44$. The value of a dollar
-across states must vary by about 44% a year.
-
 <Callout type="warning">The Hansen–Jagannathan bound is a test that any model of the SDF must pass, not a proof that
 a model is right. It rests on an estimated Sharpe ratio, so report the standard error with it.</Callout>
 
-## <span class="section-tag">Check yourself</span> Three questions
+## <span class="section-tag">Worked example</span> From the market's Sharpe ratio to a risk aversion
 
-<Quiz
-  client:visible
-  question="Two states are equally likely. The SDF is 1.2 in the bad state and 0.8 in the good state. A payoff pays 2 in the bad state and 0 in the good state. What is its price?"
-  options={["1.0", "1.2", "0.8", "2.0"]}
-  answer={1}
-  explanation="$P = \mathbb{E}[\SDF{M}X] = 0.5 \times 1.2 \times 2 + 0.5 \times 0.8 \times 0 = 1.2$. Its expected payoff is only 1.0, but it pays in the state where a dollar is worth more."
-/>
+<WorkedExample title="How volatile must the SDF be, and what γ does power utility need?">
 
-<Quiz
-  client:visible
-  question="An asset's return is high exactly when consumption is low. What does the SDF model say about its expected excess return?"
-  options={["It is positive, because the asset is risky", "It is negative, because the return covaries positively with $\SDF{M}$", "It is zero, because only volatility is priced", "It equals the Sharpe ratio of the market"]}
-  answer={1}
-  explanation="$\SDF{M}$ is high when consumption is low, so $\operatorname{Cov}(\SDF{M}, \Ret{R^e}) > 0$. Then $\mathbb{E}[\Ret{R^e}] = -(1 + \Rf{R^f})\operatorname{Cov}(\SDF{M}, \Ret{R^e})$ is negative: the asset works like insurance."
-/>
+We start from the 1,202 monthly excess returns of the market in ff3-monthly, July 1926 to August 2026, and carry
+six or more digits so that each line is exact arithmetic of the numbers before it.
 
-<Quiz
-  client:visible
-  question="The market's Sharpe ratio is 0.45 a year and $\mathbb{E}[\SDF{M}] = 0.97$. What is the smallest $\sigma(\SDF{M})$ that can price the market?"
-  options={["0.45", "0.44", "0.97", "0.22"]}
-  answer={1}
-  explanation="The bound says $\sigma(\SDF{M}) \ge \mathbb{E}[\SDF{M}] \times |SR| = 0.97 \times 0.45 = 0.44$. A smaller volatility cannot produce a Sharpe ratio this high, whatever the correlation."
-/>
+<Step tex="\bar R^e = \frac{1}{1202}\sum_t \Ret{R^e_t} = \frac{8.3614}{1202} = 0.00695624" why="the mean monthly excess return; a computer adds up the 1,202 months" />
+<Step tex="\hat\sigma(\Ret{R^e}) = 0.05301571" why="the monthly standard deviation: the square root of the average squared deviation from the mean, with $T - 1 = 1{,}201$ in the denominator" />
+<Step tex="\frac{0.00695624}{0.05301571} = 0.1312109" why="the monthly Sharpe ratio" />
+<Step tex="\Model{\widehat{SR}} = 0.1312109 \times \sqrt{12} = 0.1312109 \times 3.464102 = 0.454528" why="annualise: the mean grows with 12 and the standard deviation with $\sqrt{12}$, so their ratio with $\sqrt{12}$. Rounded, 0.45" />
+<Step tex="\bar R^f = \frac{3.2480}{1202} = 0.00270216, \qquad 12 \times 0.00270216 = 0.0324259" why="the mean monthly T-bill rate, and a year of it: 3.2%" />
+<Step tex="\mathbb{E}[\SDF{M}] = \frac{1}{1.0324259} = 0.9685925" why="(8.9) with the mean risk-free rate" />
+<Step tex="\sigma(\SDF{M}) \ge 0.9685925 \times 0.454528 = 0.440252" why="the bound (8.13), multiplied by $\mathbb{E}[M]$: rounded, 0.44" />
+
+Now ask how large $\gamma$ must be for power utility, with log consumption growth of mean $\mu_c = 0.02$ and
+volatility $\sigma_c = 0.02$ a year, the simulation's assumption.
+
+<Step tex="\sqrt{e^{\gamma^2\sigma_c^2} - 1} \ge 0.454528 \;\Leftrightarrow\; \gamma^2\sigma_c^2 \ge \log(1 + 0.454528^2)" why="(8.15) against the bound; square both sides, add 1 and take logs, all of which keep the order" />
+<Step tex="\log(1 + 0.206596) = \log 1.206596 = 0.187803" why="$0.454528^2 = 0.206596$" />
+<Step tex="\gamma \ge \frac{\sqrt{0.187803}}{0.02} = \frac{0.433362}{0.02} = 21.67" why="take square roots and divide by $\sigma_c$: the smallest whole $\gamma$ is 22, as in the simulation with seed 1" />
+<Step tex="22 \times 0.02 - \tfrac12 \times 22^2 \times 0.02^2 = 0.44 - 0.0968 = 0.3432" why="the exponent of $1 + R^f$ in (8.15) at $\gamma = 22$" />
+<Step tex="1 + \Rf{R^f} = \frac{e^{0.3432}}{0.99} = \frac{1.409451}{0.99} = 1.423688" why="(8.15): a risk-free rate of 42.4% a year. The simulation's 2,000 draws give 41.5%; the gap is sampling noise" />
+
+<Callout type="key" title="What the numbers mean">
+To explain a Sharpe ratio of 0.45, the SDF needs a standard deviation of at least 0.44 around a mean of 0.97: the
+value of a dollar next year must swing by about 45% of its mean from state to state. Power utility with consumption as calm as
+2% a year gets there only at a risk aversion of 22, and then it predicts a risk-free rate of about 42% a year,
+against 3.2% in the data.
+</Callout>
+
+</WorkedExample>
 
 ## <span class="section-tag">Recap & next up</span> What to remember
 
 - A saver's choice gives the Euler equation $P_t\,u'(C_t) = \mathbb{E}_t[\delta\,u'(C_{t+1})X_{t+1}]$, so every
   price is $P = \mathbb{E}[\SDF{M}X]$ with $\SDF{M} = \delta\,u'(C_{t+1})/u'(C_t)$. With power utility,
   $\SDF{M} = \delta(C_{t+1}/C_t)^{-\gamma}$.
-- The risk-free rate is $1 + \Rf{R^f} = 1/\mathbb{E}[\SDF{M}]$.
+- The risk-free rate is $1 + \Rf{R^f} = 1/\mathbb{E}[\SDF{M}]$, and a price is the payoff's risk-free value plus
+  $\operatorname{Cov}(\SDF{M}, X)$.
 - Risk premia are covariances: $\mathbb{E}[\Ret{R^e}] = -(1 + \Rf{R^f})\operatorname{Cov}(\SDF{M}, \Ret{R^e})$.
   The same premium in beta form is $\beta_{i,M}\lambda_M$.
 - The Hansen–Jagannathan bound: $\sigma(\SDF{M})/\mathbb{E}[\SDF{M}] \ge |SR|$. On ff3-monthly, 1926–2026, the
@@ -339,4 +578,6 @@ the evidence that expected returns, and so the SDF behind them, change over time
 
 - Cochrane (2005), Ch. 1–2
 - Campbell (2018), Ch. 4
+- Campbell (2014)
+- Ludvigson (2013)
 - Hansen and Jagannathan (1991)

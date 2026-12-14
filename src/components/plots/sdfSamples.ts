@@ -1,7 +1,9 @@
 import { useEffect, useState } from 'react';
 import { betweenDates, dateRange, loadSeries, type Series } from '../../lib/data/series';
-import { arithmeticMean, ff3MarketReturns, sampleVariance, simpleFromLog } from '../../lib/finance/returns';
-import { crraSdf, hjBoundSharpe, riskFreeRate } from '../../lib/finance/sdf';
+import { arithmeticMean, excessReturn, ff3MarketReturns, sampleVariance, simpleFromLog, simpleReturn } from '../../lib/finance/returns';
+import {
+  betaPricing, covarianceTerms, crraSdf, hjBoundSharpe, price, riskFreeRate, riskPremiumFromCovariance, type SavingProblem,
+} from '../../lib/finance/sdf';
 import { normalRng } from '../../lib/math/rng';
 import { annualiseSharpe, meanStandardError, sharpeRatio } from '../../lib/stats/moments';
 
@@ -23,6 +25,22 @@ export type PayoffName = keyof typeof PAYOFFS;
 export const DEFAULT_STATES: TwoStates = { prob: 0.5, sdf: [1.1, 0.8], payoff: [...PAYOFFS.stock] };
 
 export const probabilities = ({ prob }: TwoStates) => [prob, 1 - prob];
+
+/**
+ * The premium, beta and Sharpe ratio of a payoff priced by the two-state SDF: what the covariance and beta views draw.
+ * When M is the same in both states, nothing is risky: λ_M = 0 and the beta is undefined (NaN).
+ */
+export function twoStateAsset(payoff: readonly number[], sdf: readonly number[], pi: readonly number[]) {
+  const p = price(payoff, sdf, pi);
+  const rf = riskFreeRate(sdf, pi);
+  const re = payoff.map((x) => excessReturn(simpleReturn(p, x), rf));
+  const flat = covarianceTerms(sdf, sdf, pi).terms.reduce((a, b) => a + b, 0) < 1e-12;
+  const { beta, lambda } = flat ? { beta: NaN, lambda: 0 } : betaPricing(sdf, re, pi);
+  const { dx, dy, terms } = covarianceTerms(sdf, re, pi);
+  const meanRe = price(re, [1, 1], pi);
+  const sdRe = Math.sqrt(covarianceTerms(re, re, pi).terms.reduce((a, b) => a + b, 0));
+  return { re, beta, lambda, dM: dx, dRe: dy, terms, premium: riskPremiumFromCovariance(sdf, re, pi), meanRe, sdRe };
+}
 
 // The market's Sharpe ratio from ff3-monthly.
 export const SAMPLE_STARTS = ['1926-07-01', '1963-07-01', '2000-01-01'] as const;
@@ -83,3 +101,16 @@ export function crraMoments(gamma: number, seed: number): SdfMoments {
   const std = Math.sqrt(sampleVariance(sdf));
   return { mean, std, maxSharpe: hjBoundSharpe(mean, std), riskFree: riskFreeRate(sdf, sdf.map(() => 1 / draws)) };
 }
+
+// SavingChoice (Chapter 8): a saver with income 1.5 today and 0.5 next period in both states, whose only way to
+// save is the stock of SDFExplorer at its price there, 0.96. γ = 5 and δ = 0.99 are the course's defaults.
+export const SAVER: SavingProblem = {
+  delta: 0.99, gamma: 5, price: 0.96, payoff: PAYOFFS.stock, probabilities: [0.5, 0.5], incomeToday: 1.5, incomeNext: [0.5, 0.5],
+};
+/** Holdings the ξ slider covers, inside the range where consumption stays positive. */
+export const SAVER_UNITS: [number, number] = [-0.3, 1.5];
+/** The ξ the widget opens at: buying nothing. */
+export const SAVER_START = 0;
+
+// PowerSdfCurve (Chapter 8): δ = 0.99 and γ = 5, with consumption 2% down and 2% up.
+export const POWER_CURVE = { delta: 0.99, gamma: 5, growth: [0.98, 1.02] } as const;
