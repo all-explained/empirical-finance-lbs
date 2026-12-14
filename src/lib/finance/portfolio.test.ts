@@ -2,8 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { inverse } from '../math/linalg';
 import { normalRng } from '../math/rng';
 import {
-  betas, frontier, maxSharpeSquared, minVarianceWeights, sampleCovariance, sampleMeans, securityMarketLine,
-  tangencyWeights,
+  betas, frontier, frontierConstants, frontierFunds, marketSplit, maxSharpeSquared, meanVarianceWeights,
+  minVarianceWeights, sampleCovariance, sampleMeans, securityMarketLine, tangencyWeights, varianceTerms,
 } from './portfolio';
 
 const sum = (values: readonly number[]) => values.reduce((total, value) => total + value, 0);
@@ -155,5 +155,90 @@ describe('betas and the security market line', () => {
     const noisy = securityMarketLine([0.7, 0.9, 1.1, 1.3], [0.05, 0.04, 0.06, 0.05]);
     expect(noisy.slope).toBeCloseTo(0.01, 14);
     expect(noisy.intercept).toBeCloseTo(0.04, 14);
+  });
+});
+
+describe('frontier constants and the two funds', () => {
+  // Σ = diag(0.04, 0.09), μ = (0.1, 0.2), by hand with fractions:
+  // Σ⁻¹1 = (25, 100/9), Σ⁻¹μ = (5/2, 20/9); A = 325/9, B = 85/18, C = 25/36, D = 8125/324 − 7225/324 = 25/9.
+  const mu = [0.1, 0.2];
+  const Sigma = [[0.04, 0], [0, 0.09]];
+
+  it('gives A, B, C and D', () => {
+    const k = frontierConstants(mu, Sigma);
+    expect(k.A).toBeCloseTo(325 / 9, 12);
+    expect(k.B).toBeCloseTo(85 / 18, 12);
+    expect(k.C).toBeCloseTo(25 / 36, 12);
+    expect(k.D).toBeCloseTo(25 / 9, 12);
+  });
+
+  it('gives the minimum-variance portfolio (9/13, 4/13) and the mean fund (9/17, 8/17)', () => {
+    const { minimum, meanFund } = frontierFunds(mu, Sigma);
+    expect(minimum.weights[0]).toBeCloseTo(9 / 13, 12);
+    expect(minimum.weights[1]).toBeCloseTo(4 / 13, 12);
+    expect(minimum.mean).toBeCloseTo(17 / 130, 12); // B/A
+    expect(minimum.volatility).toBeCloseTo(Math.sqrt(9 / 325), 12); // √(1/A)
+    expect(meanFund.weights[0]).toBeCloseTo(9 / 17, 12);
+    expect(meanFund.weights[1]).toBeCloseTo(8 / 17, 12);
+    expect(meanFund.mean).toBeCloseTo(5 / 34, 12); // C/B
+    // Both funds lie on the frontier: their variance is (A m² − 2B m + C)/D.
+    for (const fund of [minimum, meanFund]) {
+      const m = fund.mean;
+      expect(fund.volatility ** 2).toBeCloseTo((325 / 9 * m * m - 2 * 85 / 18 * m + 25 / 36) / (25 / 9), 12);
+      expect(fund.volatility).toBeCloseTo(frontier(mu, Sigma, [m])[0].volatility, 12);
+    }
+  });
+
+  it('matches the three-asset constants', () => {
+    const k = frontierConstants(mu3, Sigma3);
+    expect([k.A, k.B, k.C, k.D].map((v) => v.toFixed(10))).toEqual([A, B, C, D].map((v) => v.toFixed(10)));
+    expect(k.D).toBeGreaterThan(0);
+  });
+});
+
+describe('mean–variance weights with risk aversion', () => {
+  it('holds μᵉ/(γσ²) of one asset', () => {
+    // 0.06 / (5 × 0.04) = 0.3.
+    expect(meanVarianceWeights([0.06], [[0.04]], 5)[0]).toBeCloseTo(0.3, 15);
+  });
+
+  it('scales the tangency portfolio by 1/γ', () => {
+    const w = meanVarianceWeights(mu3, Sigma3, 4);
+    const t = tangencyWeights(mu3, Sigma3);
+    const total = sum(w);
+    w.forEach((value, i) => expect(value / total).toBeCloseTo(t[i], 12));
+    // Its volatility is SR_tan / γ.
+    expect(Math.sqrt(dot(w, times(Sigma3, w)))).toBeCloseTo(Math.sqrt(maxSharpeSquared(mu3, Sigma3)) / 4, 12);
+    expect(() => meanVarianceWeights(mu3, Sigma3, 0)).toThrow(RangeError);
+  });
+});
+
+describe('variance terms', () => {
+  it('splits w\'Σw into its N × N pieces', () => {
+    // w = (0.5, 0.5), Σ = [[0.04, 0.012], [0.012, 0.09]]: 0.25 × each entry.
+    const terms = varianceTerms([0.5, 0.5], [[0.04, 0.012], [0.012, 0.09]]);
+    expect(terms[0][0]).toBeCloseTo(0.01, 15);
+    expect(terms[0][1]).toBeCloseTo(0.003, 15);
+    expect(terms[1][0]).toBeCloseTo(0.003, 15);
+    expect(terms[1][1]).toBeCloseTo(0.0225, 15);
+    expect(sum(terms.flat())).toBeCloseTo(0.0385, 15);
+    expect(() => varianceTerms([1], Sigma2)).toThrow(RangeError);
+  });
+});
+
+describe('market split', () => {
+  it('splits the variance by hand', () => {
+    // x = (1, 2, 3, 4), y = (2, 3, 7, 8): S_xx = 5, S_xy = 11, β = 2.2, α = 5 − 2.2 × 2.5 = −0.5.
+    // Var x = 5/3, Var y = 26/3; residuals (0.3, −0.9, 0.9, −0.3), sum of squares 1.8, so 0.6 = 26/3 − 2.2² × 5/3.
+    const s = marketSplit([2, 3, 7, 8], [1, 2, 3, 4]);
+    expect(s.beta).toBeCloseTo(2.2, 12);
+    expect(s.alpha).toBeCloseTo(-0.5, 12);
+    expect(s.meanAsset).toBeCloseTo(5, 12);
+    expect(s.meanMarket).toBeCloseTo(2.5, 12);
+    expect(s.total).toBeCloseTo(26 / 3, 12);
+    expect(s.systematic).toBeCloseTo(2.2 * 2.2 * 5 / 3, 12);
+    expect(s.idiosyncratic).toBeCloseTo(0.6, 12);
+    expect(s.alpha).toBeCloseTo(s.meanAsset - s.beta * s.meanMarket, 12);
+    expect(() => marketSplit([1, 2], [1, 2])).toThrow(RangeError);
   });
 });
