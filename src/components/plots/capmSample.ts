@@ -1,5 +1,5 @@
 import { getColumn, loadSeries, type ColumnName, type Series } from '../../lib/data/series';
-import { betas, frontier, maxSharpeSquared, sampleCovariance, sampleMeans, securityMarketLine, tangencyWeights, type FrontierPoint } from '../../lib/finance/portfolio';
+import { betas, frontier, frontierFunds, marketSplit, maxSharpeSquared, sampleCovariance, sampleMeans, securityMarketLine, tangencyWeights, varianceTerms, type FrontierPoint } from '../../lib/finance/portfolio';
 import { arithmeticMean, excessReturn, sampleVariance } from '../../lib/finance/returns';
 import { annualiseMean, annualiseVolatility, meanStandardError } from '../../lib/stats/moments';
 import { ols } from '../../lib/stats/ols';
@@ -78,6 +78,52 @@ export function frontierView(mean: readonly number[], Sigma: readonly (readonly 
   if (!(tMean > rf)) return { curve, tangency: null };
   const volatility = Math.sqrt(weights.reduce((sum, w, i) => sum + w * Sigma[i].reduce((acc, c, j) => acc + c * weights[j], 0), 0));
   return { curve, tangency: { mean: tMean, volatility, weights, sharpe: Math.sqrt(maxSharpeSquared(muExcess, Sigma)) } };
+}
+
+/** The two frontier funds of (7.4), or null when they do not exist (one asset or 1'Σ⁻¹μ = 0). */
+export function fundsView(mean: readonly number[], Sigma: readonly (readonly number[])[]) {
+  try { return frontierFunds(mean, Sigma); } catch { return null; }
+}
+
+/** Chapter 7's two-asset mix: small growth (first) and small value (second), as in the hook. */
+export const MIX_ASSETS: readonly Portfolio[] = ['ME1-BM1', 'ME1-BM5'];
+
+/**
+ * A mix of two assets with weight `w` in the second and 1 − w in the first, when their correlation is `corr`
+ * and their annual excess means and volatilities are fixed: the four terms of w'Σw (7.2), the mix's excess mean,
+ * volatility and Sharpe ratio, and the tangency portfolio of the two (weights, Sharpe ratio), or null.
+ */
+export function mixView(meanExcess: readonly [number, number], vol: readonly [number, number], corr: number, w: number) {
+  const cov = corr * vol[0] * vol[1];
+  const Sigma = [[vol[0] ** 2, cov], [cov, vol[1] ** 2]];
+  const weights = [1 - w, w];
+  const terms = varianceTerms(weights, Sigma);
+  const variance = terms.flat().reduce((sum, v) => sum + v, 0);
+  const mean = weights[0] * meanExcess[0] + weights[1] * meanExcess[1];
+  let tangency: { weights: number[]; sharpe: number } | null = null;
+  try {
+    const tw = tangencyWeights(meanExcess, Sigma);
+    if (tw[0] * meanExcess[0] + tw[1] * meanExcess[1] > 0) tangency = { weights: tw, sharpe: Math.sqrt(maxSharpeSquared(meanExcess, Sigma)) };
+  } catch { tangency = null; }
+  return { Sigma, terms, variance, volatility: Math.sqrt(variance), mean, sharpe: mean / Math.sqrt(variance), tangency };
+}
+
+/** Annual CAPM split of each of the 25 portfolios (7.10)–(7.12): beta, alpha, and the three volatilities. */
+export function splitView(s: CapmSample) {
+  const premium = annualiseMean(arithmeticMean(s.market));
+  const marketVol = annualiseVolatility(Math.sqrt(sampleVariance(s.market)));
+  const rows = s.names.map((_, j) => {
+    const fit = marketSplit(s.assets.map((row) => row[j]), s.market);
+    return {
+      ...fit,
+      // Under i.i.d. months, variances scale with 12 like means, so volatilities with √12.
+      totalVol: annualiseVolatility(Math.sqrt(fit.total)),
+      systematicVol: annualiseVolatility(Math.sqrt(fit.systematic)),
+      idiosyncraticVol: annualiseVolatility(Math.sqrt(fit.idiosyncratic)),
+      prediction: fit.beta * premium,
+    };
+  });
+  return { rows, premium, marketVol, marketSharpe: premium / marketVol };
 }
 
 const loadCapmData = () => Promise.all([loadSeries('ff3-monthly'), loadSeries('ff25-size-bm-monthly')])
