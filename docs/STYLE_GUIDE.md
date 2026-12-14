@@ -180,12 +180,16 @@ Rules for the typography:
 
 | Symbol | Macro | Meaning |
 |---|---|---|
-| $M_{t+1}$, $m_{t+1}$ | `\SDF` | Stochastic discount factor and its log, $m = \log M$. Use $M$ in every model, linear ones included: $M_{t+1} = 1 - \vv{b}'(\vv{f}_{t+1} - \mathbb{E}\vv{f})$ |
+| $\SDF{M_{t+1}}$, $\SDF{m_{t+1}}$ | `\SDF` | Stochastic discount factor and its log, $\SDF{m} = \log\SDF{M}$. Use $M$ in every model, linear ones included: $\SDF{M_{t+1}} = 1 - \vv{b}'(\Factor{\vv{f}_{t+1}} - \mathbb{E}\Factor{\vv{f}})$. In Chapter 8, $\SDF{M_{t+1}} = \delta\,u'(C_{t+1})/u'(C_t)$, and $\SDF{M(s)}$ is its value in state $s$ |
 | $\vv{b}$ (SDF) | — | Loadings of a linear SDF on the factors (Part VI on). In predictive regressions $b$ is a slope; context separates the two |
-| $X_{t+1}$ | — | Payoff at $t+1$: $P_t = \mathbb{E}_t[M_{t+1} X_{t+1}]$ and $\mathbb{E}_t[M_{t+1}(1 + R_{t+1})] = 1$ |
-| $C_t$, $c_t$, $\Delta c_{t+1}$ | — | Consumption, its log, and log consumption growth $c_{t+1} - c_t$ |
-| $\gamma$ | — | Relative risk aversion. $\gamma$ is used for nothing else: slopes on characteristics are $\hat\xi_{t+1}$ (Part VIII) |
-| $\delta$ | — | Subjective time-discount factor: $M_{t+1} = \delta (C_{t+1}/C_t)^{-\gamma}$. Never $\beta$, which is a factor exposure |
+| $X_{t+1}$ | — | Payoff at $t+1$: $P_t = \mathbb{E}_t[\SDF{M_{t+1}} X_{t+1}]$ and $\mathbb{E}_t[\SDF{M_{t+1}}(1 + \Ret{R_{t+1}})] = 1$; $X(s)$ in state $s$ |
+| $q(s)$; $\vv{q}$, $\vv{X}$ | — | State price $q(s) = \Prob{\pi(s)}\SDF{M(s)}$, the price of one good in state $s$ only (Chapter 8); the $S$-vectors of state prices and payoffs, so $P_t = \vv{q}'\vv{X}$. $S$ counts the states. Always with its state or bold, so it never reads as the bare significance level $q$, a dated fund size $q_t$ or an eigenvector $\vv{q}_k$ |
+| $u(C)$, $u'(C)$; $U(\xi)$ | — | Utility of consumption and marginal utility; power utility $u(C) = C^{1-\gamma}/(1-\gamma)$, $u'(C) = C^{-\gamma}$. $U(\xi) = u(C_t) + \delta\,\mathbb{E}_t[u(C_{t+1})]$ is the saver's utility as a function of the holding (Chapter 8), always with its argument like Chapter 51's $U(W)$ |
+| $\xi$; $e_t$, $e_{t+1}$ | — | Units of the asset the saver buys, and income today and next period (Chapter 8): $C_t = e_t - P_t\xi$, $C_{t+1} = e_{t+1} + X_{t+1}\xi$. Chapter 8 does not use Chapter 46's or 53's $\xi$, nor Chapter 38's shock $e_{t+1}$ |
+| $\beta_{i,M}$, $\lambda_M$ | — | Beta of asset $i$ on the SDF and the price of that risk (Chapter 8): $\mathbb{E}[\Ret{R^e_i}] = \beta_{i,M}\lambda_M$, with $\beta_{i,M} = \operatorname{Cov}(\Ret{R^e_i}, \SDF{M})/\operatorname{Var}(\SDF{M})$ and $\lambda_M = -\operatorname{Var}(\SDF{M})/\mathbb{E}[\SDF{M}]$ |
+| $C_t$, $c_t$, $\Delta c_{t+1}$ | — | Consumption, its log, and log consumption growth $c_{t+1} - c_t$. Chapter 8 takes $\Delta c$ normal with Part IX's $\mu_c$ and $\sigma_c$, so $\sigma(\SDF{M})/\mathbb{E}[\SDF{M}] = \sqrt{e^{\gamma^2\sigma_c^2} - 1}$ |
+| $\gamma$ | — | Relative risk aversion, $-C\,u''(C)/u'(C)$, the constant $\gamma$ of power utility. $\gamma$ is used for nothing else: slopes on characteristics are $\hat\xi_{t+1}$ (Part VIII) |
+| $\delta$ | — | Subjective time-discount factor: $\SDF{M_{t+1}} = \delta (C_{t+1}/C_t)^{-\gamma}$. Never $\beta$, which is a factor exposure |
 | $\psi$ | — | Elasticity of intertemporal substitution (Epstein–Zin) |
 | $\mathbb{E}_t[\cdot]$ | — | Expectation conditional on information at $t$. $\mathbb{E}[\cdot]$ without a subscript is unconditional |
 

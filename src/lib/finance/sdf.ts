@@ -90,3 +90,115 @@ export function betaPricing(
   if (meanSdf <= 0) throw new RangeError('E[M] must be positive');
   return { beta: covariance(excessReturn, sdf, probabilities) / sdfVariance, lambda: -sdfVariance / meanSdf };
 }
+
+/** E[M] E[X] and Cov(M, X): the two parts of P = E[M X] = E[X]/(1 + R^f) + Cov(M, X). */
+export function priceSplit(
+  payoff: readonly number[], sdf: readonly number[], probabilities: readonly number[],
+): { discounted: number; covariance: number } {
+  requireStates(probabilities, payoff, sdf);
+  return { discounted: expectation(sdf, probabilities) * expectation(payoff, probabilities), covariance: covariance(sdf, payoff, probabilities) };
+}
+
+/**
+ * Each state's piece of Cov(x, y): π(s) (x(s) − E[x]) (y(s) − E[y]), with the deviations themselves.
+ * The pieces add up to the covariance; a negative piece is a state where x and y sit on opposite sides of their means.
+ */
+export function covarianceTerms(
+  x: readonly number[], y: readonly number[], probabilities: readonly number[],
+): { dx: number[]; dy: number[]; terms: number[] } {
+  requireStates(probabilities, x, y);
+  const meanX = expectation(x, probabilities);
+  const meanY = expectation(y, probabilities);
+  const dx = x.map((v) => v - meanX);
+  const dy = y.map((v) => v - meanY);
+  return { dx, dy, terms: dx.map((d, s) => probabilities[s] * d * dy[s]) };
+}
+
+/** Power utility u(C) = C^{1−γ}/(1 − γ), and log C at γ = 1. */
+export function powerUtility(consumption: number, gamma: number): number {
+  [consumption, gamma].forEach(requireFinite);
+  if (consumption <= 0) throw new RangeError('Consumption must be positive');
+  return gamma === 1 ? Math.log(consumption) : consumption ** (1 - gamma) / (1 - gamma);
+}
+
+/** Marginal utility u'(C) = C^{−γ} of power utility. */
+export function marginalUtility(consumption: number, gamma: number): number {
+  [consumption, gamma].forEach(requireFinite);
+  if (consumption <= 0) throw new RangeError('Consumption must be positive');
+  return consumption ** -gamma;
+}
+
+/**
+ * A saver who lives at t and t + 1, with income today and one income per state next period, buys ξ units of
+ * an asset at a price, each unit paying one payoff per state (Chapter 8).
+ */
+export interface SavingProblem {
+  delta: number;
+  gamma: number;
+  price: number;
+  payoff: readonly number[];
+  probabilities: readonly number[];
+  incomeToday: number;
+  incomeNext: readonly number[];
+}
+
+/** Consumption C_t = e_t − P ξ and C_{t+1}(s) = e_{t+1}(s) + X(s) ξ. */
+export function savingConsumption(problem: SavingProblem, units: number): { today: number; next: number[] } {
+  requireStates(problem.probabilities, problem.payoff, problem.incomeNext);
+  return {
+    today: problem.incomeToday - problem.price * units,
+    next: problem.incomeNext.map((e, s) => e + problem.payoff[s] * units),
+  };
+}
+
+/** Utility u(C_t) + δ E_t[u(C_{t+1})] at the holding ξ. */
+export function savingUtility(problem: SavingProblem, units: number): number {
+  const { today, next } = savingConsumption(problem, units);
+  const later = next.map((c) => powerUtility(c, problem.gamma));
+  return powerUtility(today, problem.gamma) + problem.delta * expectation(later, problem.probabilities);
+}
+
+/**
+ * The two sides of the Euler equation at ξ: the cost P u'(C_t) of one more unit and its benefit
+ * δ E_t[u'(C_{t+1}) X_{t+1}]. Utility rises with ξ while benefit > cost; they are equal at the best ξ.
+ */
+export function eulerSides(problem: SavingProblem, units: number): { cost: number; benefit: number } {
+  const { today, next } = savingConsumption(problem, units);
+  const { delta, gamma, price: p, payoff, probabilities } = problem;
+  return {
+    cost: p * marginalUtility(today, gamma),
+    benefit: delta * expectation(next.map((c, s) => marginalUtility(c, gamma) * payoff[s]), probabilities),
+  };
+}
+
+/** The investor's SDF M(s) = δ u'(C_{t+1}(s))/u'(C_t) at the holding ξ. */
+export function investorSdf(problem: SavingProblem, units: number): number[] {
+  const { today, next } = savingConsumption(problem, units);
+  return next.map((c) => (problem.delta * marginalUtility(c, problem.gamma)) / marginalUtility(today, problem.gamma));
+}
+
+/** Holdings ξ that keep consumption positive at both dates: (lowest, highest), open at both ends. */
+export function savingRange(problem: SavingProblem): [number, number] {
+  const { price: p, payoff, incomeToday, incomeNext } = problem;
+  if (p <= 0 || payoff.some((x) => x <= 0)) throw new RangeError('Price and payoffs must be positive');
+  return [Math.max(...incomeNext.map((e, s) => -e / payoff[s])), incomeToday / p];
+}
+
+/**
+ * The best holding ξ*: where the Euler equation holds, cost = benefit. Benefit − cost falls as ξ rises (u' falls),
+ * so bisection on the open range finds the one root.
+ */
+export function optimalHolding(problem: SavingProblem): number {
+  const [lo0, hi0] = savingRange(problem);
+  let [lo, hi] = [lo0 + 1e-12 * (hi0 - lo0), hi0 - 1e-12 * (hi0 - lo0)];
+  const gap = (units: number) => {
+    const { cost, benefit } = eulerSides(problem, units);
+    return benefit - cost;
+  };
+  for (let i = 0; i < 200; i++) {
+    const mid = (lo + hi) / 2;
+    if (gap(mid) > 0) lo = mid;
+    else hi = mid;
+  }
+  return (lo + hi) / 2;
+}
