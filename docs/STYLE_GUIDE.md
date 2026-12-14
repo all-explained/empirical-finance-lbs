@@ -128,13 +128,19 @@ Rules for the typography:
 | $\Ret{R_{t \to t+k}}$, $\Ret{r_{t \to t+k}}$ | `\Ret` | Simple and log return over the $k$ periods after $t$: $1 + \Ret{R_{t \to t+k}} = \prod_{j=1}^k (1 + \Ret{R_{t+j}})$ and $\Ret{r_{t \to t+k}} = \sum_{j=1}^k \Ret{r_{t+j}}$. $k$ is a horizon in periods and $j$ the period inside it |
 | $P_t$, $D_t$; $p_t$, $d_t$ | — | Price and dividend; their logs $p_t = \log P_t$, $d_t = \log D_t$ |
 | $\mu$, $\sigma$; $\vv\mu$, $\mm\Sigma$ | — | Mean and standard deviation of one return; the $N$-vector of mean returns and their $N \times N$ covariance matrix. Other covariances carry a subscript: $\mm\Sigma_\varepsilon$, $\mm\Sigma_f$ |
-| $w_i$; $\vv{w}$ | — | Share of the portfolio in asset $i$; the $N$-vector of these weights, with $\vv{w}'\vv{1}_N = 1$ |
+| $w_i$; $\vv{w}$ | — | Share of the portfolio in asset $i$; the $N$-vector of these weights, with $\vv{w}'\vv{1}_N = 1$. With a safe asset (Chapter 7) the risky weights need not sum to one, and $1 - \vv{w}'\vv{1}_N$ is in bills |
 | $\Ret{\vv{R}_{t+1}}$; $\Ret{R_{p,t+1}}$ | `\Ret` | The $N$-vector of the assets' simple returns; the portfolio's simple return $\Ret{R_{p,t+1}} = \vv{w}'\Ret{\vv{R}_{t+1}} = \sum_i w_i\Ret{R_{i,t+1}}$ (Chapter 1), exact for one period |
 | $SR$, $\widehat{SR}$ | `\Model` for the estimate | Sharpe ratio $\mathbb{E}[\Ret{R^e}]/\sigma(\Ret{R^e}) = \mu/\sigma$, and its estimate $\Model{\widehat{SR}} = \Model{\bar R^e}/\Model{\hat\sigma}$ (Chapter 2). $SR_{\text{ann}} = \sqrt{12}\,SR$ for monthly data |
 | $\bar R^e$; $\hat\sigma^2$, $\hat\sigma$ | `\Model` | Sample mean of the excess returns, the estimate of $\mu$, and the sample variance with divisor $T - 1$, $\Model{\hat\sigma^2} = \tfrac{1}{T - 1}\sum_t (\Ret{R^e_t} - \Model{\bar R^e})^2$, and its square root (Chapter 2). Coloured only when the text sets the estimate against the truth |
 | $\mu_{\text{ann}}$, $\sigma_{\text{ann}}$; $Y$ | — | Annual mean and volatility, $\mu_{\text{ann}} = 12\mu$ and $\sigma_{\text{ann}} = \sqrt{12}\,\sigma$ for independent months; and the years in a sample, $Y = T/12$, so $\mathrm{se}(12\bar R^e) = \sigma_{\text{ann}}/\sqrt{Y}$ (Chapter 2). Chapter 2's derivation of this writes $k$ for the periods in a year, not a horizon |
 | $\tilde\sigma^2$ | — | Variance estimate with the true mean, $\tfrac1T\sum_t (\Ret{R^e_t} - \mu)^2$ (Chapter 2), a step in the derivation of the error of $\hat\sigma$, $\mathrm{se}(\hat\sigma)/\sigma \approx \sqrt{(2 + \operatorname{exkurt})/(4T)}$ |
 | $\operatorname{skew}$, $\operatorname{kurt}$, $\operatorname{exkurt}$ | — | Skewness $\mathbb{E}[z^3]$, kurtosis $\mathbb{E}[z^4]$ and excess kurtosis $\operatorname{kurt} - 3$ of a return, with $z = (\Ret{R^e} - \mu)/\sigma$ (Chapter 2); a normal has 0, 3 and 0. Their estimates wear hats and use $\hat z_t = (\Ret{R^e_t} - \bar R^e)/\hat s$ with the divisor-$T$ variance $\hat s^2 = \tfrac1T\sum_t (\Ret{R^e_t} - \bar R^e)^2$. Upright operator names, so they never read as products of letters. The standardised return $\hat z_t$ always wears its hat and $z$ is undated, so neither reads as the state variable $z_t$ of Part V or the gap $z_t$ of Chapter 14 |
+| $\mu_p$, $\sigma_p$ | — | Expected return and volatility of a portfolio (Chapter 7): $\mu_p = \vv{w}'\vv\mu$ and $\sigma_p^2 = \vv{w}'\mm\Sigma\vv{w}$ |
+| $\vv\mu^e$ | — | Expected excess returns of the $N$ assets, $\vv\mu^e = \vv\mu - \Rf{R^f}\vv{1}_N$ (Chapter 7) |
+| $A$, $B$, $C$, $D$ | — | Frontier numbers (Chapter 7, after Merton 1972): $A = \vv{1}_N'\mm\Sigma^{-1}\vv{1}_N$, $B = \vv{1}_N'\mm\Sigma^{-1}\vv\mu$, $C = \vv\mu'\mm\Sigma^{-1}\vv\mu$ and $D = AC - B^2$, so the frontier is $\sigma_p^2 = (A\mu_p^2 - 2B\mu_p + C)/D$. Numbers, not matrices: Chapter 66's $A$ is a matrix and says so; a dividend $D_t$ always carries its date |
+| $\eta_1$, $\eta_2$; $\eta$ | — | Lagrange multipliers of the frontier problem, $\mm\Sigma\vv{w} = \eta_1\vv\mu + \eta_2\vv{1}_N$, and of the tangency problem, $\mm\Sigma\vv{w} = \eta\,\vv\mu^e$ (Chapter 7). Not $\lambda$, which is a risk premium; Part V's $\eta_t$, $\eta_0$, $\eta_1$ are an SDF intercept |
+| $\vv{w}_{\text{tan}}$, $SR_{\text{tan}}$ | — | Tangency portfolio $\mm\Sigma^{-1}\vv\mu^e/(\vv{1}_N'\mm\Sigma^{-1}\vv\mu^e)$ and its Sharpe ratio, $SR^2_{\text{tan}} = \vv\mu^{e\prime}\mm\Sigma^{-1}\vv\mu^e$, the highest of any portfolio of the $N$ assets (Chapter 7). A mean–variance investor with risk aversion $\gamma$ holds $\vv{w} = \tfrac{1}{\gamma}\mm\Sigma^{-1}\vv\mu^e$. Not Chapter 31's bound $SR_{\max}$ |
+| $\vv{w}_m$; $\sigma_m$, $\sigma_{\varepsilon,i}$ | — | Market weights, with $\vv{w}_m = \vv{w}_{\text{tan}}$ in the CAPM; volatility of the market's return and of asset $i$'s residual on it, so $\sigma_i^2 = \beta_i^2\sigma_m^2 + \sigma^2_{\varepsilon,i}$ (Chapter 7) |
 
 ### Regression (Chapters 3–4)
 
@@ -174,12 +180,16 @@ Rules for the typography:
 
 | Symbol | Macro | Meaning |
 |---|---|---|
-| $M_{t+1}$, $m_{t+1}$ | `\SDF` | Stochastic discount factor and its log, $m = \log M$. Use $M$ in every model, linear ones included: $M_{t+1} = 1 - \vv{b}'(\vv{f}_{t+1} - \mathbb{E}\vv{f})$ |
+| $\SDF{M_{t+1}}$, $\SDF{m_{t+1}}$ | `\SDF` | Stochastic discount factor and its log, $\SDF{m} = \log\SDF{M}$. Use $M$ in every model, linear ones included: $\SDF{M_{t+1}} = 1 - \vv{b}'(\Factor{\vv{f}_{t+1}} - \mathbb{E}\Factor{\vv{f}})$. In Chapter 8, $\SDF{M_{t+1}} = \delta\,u'(C_{t+1})/u'(C_t)$, and $\SDF{M(s)}$ is its value in state $s$ |
 | $\vv{b}$ (SDF) | — | Loadings of a linear SDF on the factors (Part VI on). In predictive regressions $b$ is a slope; context separates the two |
-| $X_{t+1}$ | — | Payoff at $t+1$: $P_t = \mathbb{E}_t[M_{t+1} X_{t+1}]$ and $\mathbb{E}_t[M_{t+1}(1 + R_{t+1})] = 1$ |
-| $C_t$, $c_t$, $\Delta c_{t+1}$ | — | Consumption, its log, and log consumption growth $c_{t+1} - c_t$ |
-| $\gamma$ | — | Relative risk aversion. $\gamma$ is used for nothing else: slopes on characteristics are $\hat\xi_{t+1}$ (Part VIII) |
-| $\delta$ | — | Subjective time-discount factor: $M_{t+1} = \delta (C_{t+1}/C_t)^{-\gamma}$. Never $\beta$, which is a factor exposure |
+| $X_{t+1}$ | — | Payoff at $t+1$: $P_t = \mathbb{E}_t[\SDF{M_{t+1}} X_{t+1}]$ and $\mathbb{E}_t[\SDF{M_{t+1}}(1 + \Ret{R_{t+1}})] = 1$; $X(s)$ in state $s$ |
+| $q(s)$; $\vv{q}$, $\vv{X}$ | — | State price $q(s) = \Prob{\pi(s)}\SDF{M(s)}$, the price of one good in state $s$ only (Chapter 8); the $S$-vectors of state prices and payoffs, so $P_t = \vv{q}'\vv{X}$. $S$ counts the states. Always with its state or bold, so it never reads as the bare significance level $q$, a dated fund size $q_t$ or an eigenvector $\vv{q}_k$ |
+| $u(C)$, $u'(C)$; $U(\xi)$ | — | Utility of consumption and marginal utility; power utility $u(C) = C^{1-\gamma}/(1-\gamma)$, $u'(C) = C^{-\gamma}$. $U(\xi) = u(C_t) + \delta\,\mathbb{E}_t[u(C_{t+1})]$ is the saver's utility as a function of the holding (Chapter 8), always with its argument like Chapter 51's $U(W)$ |
+| $\xi$; $e_t$, $e_{t+1}$ | — | Units of the asset the saver buys, and income today and next period (Chapter 8): $C_t = e_t - P_t\xi$, $C_{t+1} = e_{t+1} + X_{t+1}\xi$. Chapter 8 does not use Chapter 46's or 53's $\xi$, nor Chapter 38's shock $e_{t+1}$ |
+| $\beta_{i,M}$, $\lambda_M$ | — | Beta of asset $i$ on the SDF and the price of that risk (Chapter 8): $\mathbb{E}[\Ret{R^e_i}] = \beta_{i,M}\lambda_M$, with $\beta_{i,M} = \operatorname{Cov}(\Ret{R^e_i}, \SDF{M})/\operatorname{Var}(\SDF{M})$ and $\lambda_M = -\operatorname{Var}(\SDF{M})/\mathbb{E}[\SDF{M}]$ |
+| $C_t$, $c_t$, $\Delta c_{t+1}$ | — | Consumption, its log, and log consumption growth $c_{t+1} - c_t$. Chapter 8 takes $\Delta c$ normal with Part IX's $\mu_c$ and $\sigma_c$, so $\sigma(\SDF{M})/\mathbb{E}[\SDF{M}] = \sqrt{e^{\gamma^2\sigma_c^2} - 1}$ |
+| $\gamma$ | — | Relative risk aversion, $-C\,u''(C)/u'(C)$, the constant $\gamma$ of power utility. $\gamma$ is used for nothing else: slopes on characteristics are $\hat\xi_{t+1}$ (Part VIII) |
+| $\delta$ | — | Subjective time-discount factor: $\SDF{M_{t+1}} = \delta (C_{t+1}/C_t)^{-\gamma}$. Never $\beta$, which is a factor exposure |
 | $\psi$ | — | Elasticity of intertemporal substitution (Epstein–Zin) |
 | $\mathbb{E}_t[\cdot]$ | — | Expectation conditional on information at $t$. $\mathbb{E}[\cdot]$ without a subscript is unconditional |
 

@@ -5,24 +5,33 @@ chapter: 7
 difficulty: 2
 prerequisites: [2, 3]
 summary: "How to mix risky assets for the best reward per unit of risk, and why, in the CAPM, only an asset's beta with the market earns a premium."
+standard: true
 ---
 
 import FrontierBuilder from '../../components/plots/FrontierBuilder';
 import SMLPlot from '../../components/plots/SMLPlot';
+import TwoAssetMix from '../../components/plots/TwoAssetMix';
+import BetaRisk from '../../components/plots/BetaRisk';
+import { LagrangeDiagram, SharpeTriangleDiagram } from '../../components/plots/MeanVarianceDiagrams';
+import { MatrixShapes } from '../../components/plots/MatrixShapes';
 import Callout from '../../components/ui/Callout.astro';
-import { Quiz } from '../../components/ui/Quiz';
+import Derivation from '../../components/ui/Derivation.astro';
+import Step from '../../components/ui/Step.astro';
+import SymbolTable from '../../components/ui/SymbolTable.astro';
+import WorkedExample from '../../components/ui/WorkedExample.astro';
 
-<Callout type="note" title="What you need from Chapters 2 and 3">
-A short reminder. [Chapter 2](../02-expected-return-and-risk/) covers expected return, volatility and the Sharpe
-ratio. [Chapter 3](../03-regression-and-standard-errors/) covers regression. Covariance is new, so its point
-defines it.
+<Callout type="note" title="What you need from Chapters 1 to 3">
+A short reminder. [Chapter 1](../01-returns/) writes a portfolio's return with a column of weights,
+[Chapter 2](../02-expected-return-and-risk/) covers expected return, volatility and the Sharpe ratio, and
+[Chapter 3](../03-regression-and-standard-errors/) covers regression. Covariance is new, so its point defines it.
 
 - **Expected return and volatility.** The expected return $\mu$ is the average return you plan for. The
   volatility $\sigma$ is the standard deviation of the return: how far it usually lands from $\mu$.
 - **Covariance.** $\operatorname{Cov}(R_i, R_j)$ measures whether two returns move together. It is positive when
-  they tend to rise and fall at the same time. For $N$ assets, the covariances form the $N \times N$ matrix $\Sigma$.
+  they tend to rise and fall at the same time. Divided by both volatilities, it is the correlation, between $-1$
+  and $1$. For $N$ assets, the covariances form the $N \times N$ matrix $\mm\Sigma$.
 - **Sharpe ratio.** The reward per unit of risk: the expected excess return over its volatility,
-  $SR = \mathbb{E}[R^e]/\sigma(R^e)$.
+  $SR = \mathbb{E}[\Ret{R^e}]/\sigma(\Ret{R^e})$.
 - **Regression.** Ordinary least squares (OLS) fits a line $y = a + b\,x$. With one regressor, the slope is
   $\operatorname{Cov}(x, y)/\operatorname{Var}(x)$, and every estimate comes with a standard error.
 </Callout>
@@ -85,174 +94,359 @@ portfolio. If all investors agree on the inputs, that portfolio is the market.</
 
 ## <span class="section-tag">Formalisation</span> The frontier, the tangency portfolio and beta
 
-Write $\mu$ for the $N$-vector of expected returns, $\Sigma$ for their covariance matrix and $w$ for the
-portfolio weights. A portfolio with weights $w$ has
+Each result comes with a picture, and its algebra sits in a **Derivation** toggle after it. Returns are over one
+period, a year in the widgets.
+
+<SymbolTable>
+
+| Symbol | Meaning | Size or units | Colour |
+|---|---|---|---|
+| $N$; $i$, $j$ | Number of risky assets; two of them | count | none |
+| $\vv{w}$, $w_i$ | Weights: the share of your money in each risky asset, and in asset $i$ | $N \times 1$; fraction | none |
+| $\Ret{\vv{R}}$, $\Ret{R_p}$ | Returns of the $N$ assets over the next period; the portfolio's return $\vv{w}'\Ret{\vv{R}}$ | $N \times 1$; decimal | <span class="c-return">return</span> |
+| $\vv\mu$, $\mu_p$ | Expected returns of the assets; of the portfolio | $N \times 1$; decimal | none |
+| $\mm\Sigma$, $\sigma_i$, $\sigma_p$ | Covariance matrix of the returns; volatility of asset $i$; of the portfolio | $N \times N$; decimal | none |
+| $\vv{1}_N$ | A column of ones, so $\vv{w}'\vv{1}_N = \sum_i w_i$ | $N \times 1$ | none |
+| $\eta_1$, $\eta_2$; $\eta$ | Lagrange multipliers (not risk premia, which are $\lambda$) | number | none |
+| $A$, $B$, $C$, $D$ | $\vv{1}_N'\mm\Sigma^{-1}\vv{1}_N$, $\vv{1}_N'\mm\Sigma^{-1}\vv\mu$, $\vv\mu'\mm\Sigma^{-1}\vv\mu$ and $AC - B^2$ | number | none |
+| $\Rf{R^f}$ | Risk-free rate, known in advance | decimal | <span class="c-rf">risk-free</span> |
+| $\Ret{\vv{R}^e}$, $\vv\mu^e$ | Excess returns $\Ret{\vv{R}} - \Rf{R^f}\vv{1}_N$ and their means $\vv\mu - \Rf{R^f}\vv{1}_N$ | $N \times 1$ | <span class="c-return">return</span> for $\Ret{\vv{R}^e}$ |
+| $\vv{w}_{\text{tan}}$, $SR_{\text{tan}}$ | Tangency portfolio, and its Sharpe ratio, the highest of any portfolio | $N \times 1$; per year | none |
+| $\gamma$ | Risk aversion: how much expected return you give up per unit of variance | number | none |
+| $\vv{w}_m$; $\Ret{R_m}$, $\Ret{R^e_m}$, $\sigma_m$ | Market weights; the market's return, excess return and volatility | $N \times 1$; decimal | <span class="c-return">return</span> |
+| $\beta_i$, $\Model{\hat\beta_i}$ | Beta of asset $i$ with the market, and its OLS estimate | number | <span class="c-model">model</span> for the estimate |
+| $\Err{\alpha_i}$, $\Err{\hat\alpha_i}$ | Alpha: average excess return minus the CAPM's prediction, and its estimate | decimal a year | <span class="c-error">error</span> |
+| $\Err{\varepsilon_{i,t}}$, $\sigma_{\varepsilon,i}$ | Residual of asset $i$ in month $t$, and its volatility | decimal | <span class="c-error">error</span> for $\Err{\varepsilon_{i,t}}$ |
+| $T$; $\Data{\bar R^e_i}$, $\bar R^e_m$ | Number of months; sample means of the excess returns | count; decimal | <span class="c-data">data</span> for the asset |
+
+</SymbolTable>
+
+### A portfolio's mean and variance
+
+Put the weights in a column $\vv{w}$, the expected returns in a column $\vv\mu$ and the covariances in a matrix
+$\mm\Sigma$, whose entry $(i, j)$ is $\operatorname{Cov}(R_i, R_j)$ and whose diagonal holds the variances
+$\sigma_i^2$. A portfolio with weights $\vv{w}$ has
 
 $$
-\mu_p = w'\mu, \qquad \sigma_p^2 = w'\Sigma w.
+\mu_p = \dims{\vv{w}}{N \times 1}'\dims{\vv\mu}{N \times 1}, \qquad
+\sigma_p^2 = \vv{w}'\dims{\mm\Sigma}{N \times N}\vv{w} = \sum_{i=1}^N\sum_{j=1}^N w_iw_j\,\operatorname{Cov}(R_i, R_j). \eqtag{7.1}
 $$
 
-For two assets, $\sigma_p^2 = w_1^2\sigma_1^2 + w_2^2\sigma_2^2 + 2w_1w_2\operatorname{Cov}(R_1, R_2)$. The
-last term is where diversification lives. When the covariance is small or negative, the mix has a lower
-variance than its parts.
+The variance has one term for every pair of assets, $N^2$ in all. The picture shows the shapes: a row, a square
+and a column multiply down to one number.
+
+<MatrixShapes
+  title="The shapes in (7.1)"
+  ariaLabel="Boxes drawn to scale: the 1 by N row w prime, times the N by N square Sigma, times the N by 1 column w, gives a 1 by 1 number, the portfolio variance."
+  caption="The square $\mm\Sigma$ holds every covariance. The row of weights in front and the column behind pick out each pair $(i, j)$ with weight $w_iw_j$."
+  terms={[
+    { tex: "\\sigma_p^2", rows: 1, cols: 1, dims: "1 \\times 1" },
+    { op: "=" },
+    { tex: "\\vv{w}'", rows: 1, cols: 5, dims: "1 \\times N" },
+    { tex: "\\mm\\Sigma", rows: 5, cols: 5, dims: "N \\times N" },
+    { tex: "\\vv{w}", rows: 5, cols: 1, dims: "N \\times 1" },
+  ]}
+/>
+
+<Derivation title="Where the mean and variance (7.1) come from">
+<Step tex="\Ret{R_p} = \vv{w}'\Ret{\vv{R}} = \sum_i w_i\Ret{R_i}" why="the portfolio's return is the weighted sum of the assets' returns: Chapter 1's equation 1.5" />
+<Step tex="\mu_p = \mathbb{E}[\Ret{R_p}] = \sum_i w_i\,\mathbb{E}[\Ret{R_i}] = \vv{w}'\vv\mu" why="the mean of a sum is the sum of the means, and the weights are fixed numbers. This is the first half of (7.1)" />
+<Step tex="\Ret{R_p} - \mu_p = \vv{w}'(\Ret{\vv{R}} - \vv\mu)" why="subtract step 2 from step 1" />
+<Step tex="(\Ret{R_p} - \mu_p)^2 = \vv{w}'(\Ret{\vv{R}} - \vv\mu)\,(\Ret{\vv{R}} - \vv\mu)'\vv{w}" why="square a number by multiplying it by its transpose, which is itself: $(\vv{w}'\vv{x})' = \vv{x}'\vv{w}$" />
+<Step tex="\sigma_p^2 = \mathbb{E}[(\Ret{R_p} - \mu_p)^2] = \vv{w}'\,\mathbb{E}\big[(\Ret{\vv{R}} - \vv\mu)(\Ret{\vv{R}} - \vv\mu)'\big]\,\vv{w}" why="the variance is the mean squared distance from the mean; the weights are constants, so they come out of the mean" />
+<Step tex="\mathbb{E}\big[(\Ret{\vv{R}} - \vv\mu)(\Ret{\vv{R}} - \vv\mu)'\big]_{ij} = \mathbb{E}[(R_i - \mu_i)(R_j - \mu_j)] = \operatorname{Cov}(R_i, R_j)" why="entry $(i, j)$ of a column times a row is the product of entry $i$ and entry $j$; its mean is the covariance" />
+<Step tex="\sigma_p^2 = \vv{w}'\mm\Sigma\vv{w} = \sum_i\sum_j w_iw_j\,\operatorname{Cov}(R_i, R_j)" why="so the middle matrix is $\mm\Sigma$; multiply out the row, the square and the column. This is (7.1)" />
+</Derivation>
+
+With two assets, the double sum has four terms, and two of them are the same:
+
+$$
+\sigma_p^2 = \undernote{w_1^2\sigma_1^2 + w_2^2\sigma_2^2}{own risks} + \undernote{2w_1w_2\operatorname{Cov}(R_1, R_2)}{diversification}. \eqtag{7.2}
+$$
+
+The last term is where diversification lives. When the covariance is small or negative, the mix has a lower
+variance than its parts. The widget draws the four terms of (7.2) as squares, for a mix of the hook's two
+portfolios: small growth (SG) and small value (SV).
+
+<TwoAssetMix client:visible />
+
+<p class="try-this"><strong>Try this:</strong> at half and half, the four cells are 190 and 117 %² on the
+diagonal and 126 %² twice off it. They add up to 560 %², a volatility of 23.7%, below the 24.6% a correlation of
+one would give. Slide the correlation to 0: the off-diagonal squares vanish and the volatility falls to 17.5%. Then
+choose "all mixes" to see every weight at once.</p>
+
+<Derivation title="Where (7.2) comes from, and why a mix moves less than its parts">
+<Step tex="\sigma_p^2 = w_1w_1\Sigma_{11} + w_1w_2\Sigma_{12} + w_2w_1\Sigma_{21} + w_2w_2\Sigma_{22}" why="the double sum of (7.1) with $N = 2$: the pairs $(1,1)$, $(1,2)$, $(2,1)$ and $(2,2)$" />
+<Step tex="\Sigma_{11} = \sigma_1^2, \quad \Sigma_{22} = \sigma_2^2, \quad \Sigma_{12} = \Sigma_{21} = \operatorname{Cov}(R_1, R_2)" why="the covariance of a return with itself is its variance, and $\operatorname{Cov}(R_1, R_2) = \operatorname{Cov}(R_2, R_1)$" />
+<Step tex="\sigma_p^2 = w_1^2\sigma_1^2 + w_2^2\sigma_2^2 + 2w_1w_2\operatorname{Cov}(R_1, R_2)" why="put step 2 into step 1. This is (7.2)" />
+<Step tex="\operatorname{Cov}(R_1, R_2) = \operatorname{corr}(R_1, R_2)\,\sigma_1\sigma_2" why="the correlation is the covariance divided by both volatilities" />
+<Step tex="\text{if } \operatorname{corr} = 1: \quad \sigma_p^2 = w_1^2\sigma_1^2 + 2w_1w_2\sigma_1\sigma_2 + w_2^2\sigma_2^2 = (w_1\sigma_1 + w_2\sigma_2)^2" why="put step 4 into step 3; the result is a perfect square, $(a + b)^2 = a^2 + 2ab + b^2$" />
+<Step tex="\text{if } \operatorname{corr} < 1 \text{ and } w_1, w_2 > 0: \quad \sigma_p < w_1\sigma_1 + w_2\sigma_2" why="the last term of step 3 is smaller than in step 5, so the variance is below the square; take square roots. The mix moves less than the weighted average of its parts" />
+</Derivation>
 
 ### The minimum-variance frontier
 
 For a target mean $\mu_p$, find the fully invested portfolio with the least variance:
 
 $$
-\begin{aligned}
-&\min_w\ \tfrac12\, w'\Sigma w \\
-&\text{subject to}\quad w'\mu = \mu_p,\quad w'\mathbf 1 = 1.
-\end{aligned}
+\min_{\vv{w}}\ \tfrac12\, \vv{w}'\mm\Sigma\vv{w}
+\quad \text{subject to}\quad \vv{w}'\vv\mu = \mu_p,\quad \vv{w}'\dims{\vv{1}_N}{N \times 1} = 1. \eqtag{7.3}
 $$
 
-The $\tfrac12$ only tidies the algebra. Attach a Lagrange multiplier to each constraint. We call them $\eta_1$
-and $\eta_2$, because $\lambda$ is kept for risk premia. Setting the derivative with respect to $w$ to zero gives
+The $\tfrac12$ only tidies the algebra. With two assets the problem is easy: the target mean fixes the weight, so
+every mix in the "all mixes" view above is on the frontier. With more assets there are many portfolios with the
+same mean, and (7.3) picks the least risky one. The curve in the first widget of this chapter is the answer for
+four portfolios.
+
+The tool is a **Lagrange multiplier** for each constraint. We call them $\eta_1$ and $\eta_2$, because $\lambda$ is
+kept for risk premia. At the best weights, the slope of the variance must be a mix of the slopes of the
+constraints:
 
 $$
-\Sigma w = \eta_1\,\mu + \eta_2\,\mathbf 1.
+\mm\Sigma\vv{w} = \eta_1\,\vv\mu + \eta_2\,\vv{1}_N
+\quad\Longrightarrow\quad
+\vv{w} = \eta_1\,\mm\Sigma^{-1}\vv\mu + \eta_2\,\mm\Sigma^{-1}\vv{1}_N. \eqtag{7.4}
 $$
 
-Multiply both sides by $\Sigma^{-1}$:
+So every frontier portfolio is a mix of the same two portfolios, $\mm\Sigma^{-1}\vv{1}_N$ and $\mm\Sigma^{-1}\vv\mu$,
+each scaled to sum to one. These are the **two funds**: the first is the portfolio with the least variance of all,
+and the second leans towards high means. The widget below opens on them.
+
+<FrontierBuilder client:visible initialView="funds" />
+
+<p class="try-this"><strong>Try this:</strong> the minimum-variance fund has a mean of 16.1% and a volatility of
+14.7%; the mean fund 22.2% and 17.2%. Both sit on the frontier, and moving along the curve trades one for the
+other. Now choose "variance".</p>
+
+<Derivation title="Why the Lagrange recipe works">
+<LagrangeDiagram />
+<Step tex="\vv{w}^\circ \text{ is the best point, and } \vv{d} \text{ any small move with } \vv{d}'\vv\mu = 0,\ \vv{d}'\vv{1}_N = 0" why="call the best weights $\vv{w}^\circ$; a move $\vv{d}$ that keeps both constraints true is allowed: $(\vv{w}^\circ + \vv{d})'\vv\mu = \mu_p$ and $(\vv{w}^\circ + \vv{d})'\vv{1}_N = 1$" />
+<Step tex="\tfrac12(\vv{w}^\circ + \vv{d})'\mm\Sigma(\vv{w}^\circ + \vv{d}) = \tfrac12\vv{w}^{\circ\prime}\mm\Sigma\vv{w}^\circ + \vv{d}'\mm\Sigma\vv{w}^\circ + \tfrac12\vv{d}'\mm\Sigma\vv{d}" why="multiply out; $\mm\Sigma$ is symmetric, so $\vv{w}^{\circ\prime}\mm\Sigma\vv{d} = \vv{d}'\mm\Sigma\vv{w}^\circ$" />
+<Step tex="\vv{d}'\mm\Sigma\vv{w}^\circ = 0 \text{ for every allowed } \vv{d}" why="for a small move the middle term beats the last one, which is tiny. If it were negative, the move would lower the variance; if positive, the move $-\vv{d}$, also allowed, would. At the best point neither can happen" />
+<Step tex="\mm\Sigma\vv{w}^\circ = \eta_1\vv\mu + \eta_2\vv{1}_N + \vv{r}, \qquad \vv{r}'\vv\mu = 0,\ \vv{r}'\vv{1}_N = 0" why="split the column $\mm\Sigma\vv{w}^\circ$ into a part built from $\vv\mu$ and $\vv{1}_N$ and a rest $\vv{r}$ at right angles to both (as when you project onto a plane)" />
+<Step tex="0 = \vv{r}'\mm\Sigma\vv{w}^\circ = \eta_1\vv{r}'\vv\mu + \eta_2\vv{r}'\vv{1}_N + \vv{r}'\vv{r} = \vv{r}'\vv{r}" why="$\vv{r}$ satisfies both conditions of step 1, so it is an allowed direction and step 3 applies to it" />
+<Step tex="\vv{r} = \vv{0} \quad\Rightarrow\quad \mm\Sigma\vv{w}^\circ = \eta_1\vv\mu + \eta_2\vv{1}_N" why="$\vv{r}'\vv{r}$ is a sum of squares, zero only when every entry is zero. This is the condition the multipliers express" />
+</Derivation>
+
+<Derivation title="Where the two funds (7.4) come from">
+<Step tex="\mathcal{L} = \tfrac12\vv{w}'\mm\Sigma\vv{w} - \eta_1(\vv{w}'\vv\mu - \mu_p) - \eta_2(\vv{w}'\vv{1}_N - 1)" why="the Lagrangian of (7.3): the objective minus a multiplier times each constraint, written as something that must be zero" />
+<Step tex="\frac{\partial}{\partial\vv{w}}\big(\vv{w}'\vv{c}\big) = \vv{c}, \qquad \frac{\partial}{\partial\vv{w}}\big(\vv{w}'\mm\Sigma\vv{w}\big) = 2\mm\Sigma\vv{w}" why="the two rules of matrix calculus that Chapter 3 derives under its equation 3.6; the second needs $\mm\Sigma$ symmetric, which it is" />
+<Step tex="\frac{\partial\mathcal{L}}{\partial\vv{w}} = \mm\Sigma\vv{w} - \eta_1\vv\mu - \eta_2\vv{1}_N = \vv{0}" why="apply the rules term by term and set the derivative to zero: this is the condition of the toggle above" />
+<Step tex="\mm\Sigma\vv{w} = \eta_1\vv\mu + \eta_2\vv{1}_N" why="move the two multiplier terms to the right. This is the left half of (7.4)" />
+<Step tex="\vv{w} = \eta_1\mm\Sigma^{-1}\vv\mu + \eta_2\mm\Sigma^{-1}\vv{1}_N" why="multiply both sides on the left by $\mm\Sigma^{-1}$. It exists when no portfolio of the assets is riskless, so that $\vv{w}'\mm\Sigma\vv{w} > 0$ for every $\vv{w} \ne \vv{0}$. This is (7.4)" />
+<Step tex="\vv{w} = (\eta_2A)\,\frac{\mm\Sigma^{-1}\vv{1}_N}{A} + (\eta_1B)\,\frac{\mm\Sigma^{-1}\vv\mu}{B}" why="multiply and divide each term by a number: $A = \vv{1}_N'\mm\Sigma^{-1}\vv{1}_N$ and $B = \vv{1}_N'\mm\Sigma^{-1}\vv\mu$, the sums of the entries of the two columns. Each fraction now sums to one: these are the two funds" />
+<Step tex="\eta_2A + \eta_1B = \vv{w}'\vv{1}_N = 1" why="sum the entries of step 6, using that each fund sums to one, and the constraint $\vv{w}'\vv{1}_N = 1$: the two shares add up to one, so a frontier portfolio is a mix of the two funds" />
+</Derivation>
+
+The constraints fix $\eta_1$ and $\eta_2$, and then the variance of the frontier portfolio depends on its mean
+through three numbers, $A = \vv{1}_N'\mm\Sigma^{-1}\vv{1}_N$, $B = \vv{1}_N'\mm\Sigma^{-1}\vv\mu$ and
+$C = \vv\mu'\mm\Sigma^{-1}\vv\mu$, with $D = AC - B^2$:
 
 $$
-w = \eta_1\,\Sigma^{-1}\mu + \eta_2\,\Sigma^{-1}\mathbf 1.
+\sigma_p^2 = \frac{A\mu_p^2 - 2B\mu_p + C}{D} = \frac{A}{D}\Big(\mu_p - \frac{B}{A}\Big)^2 + \frac{1}{A}. \eqtag{7.5}
 $$
 
-So every frontier portfolio is a mix of the same two portfolios, $\Sigma^{-1}\mu$ and $\Sigma^{-1}\mathbf 1$.
-The constraints fix $\eta_1$ and $\eta_2$.
+Plotted against the variance $\sigma_p^2$, the frontier is a parabola lying on its side, with its tip at variance
+$1/A$ and mean $B/A$: the minimum-variance fund. Against the volatility $\sigma_p$, it bends into a hyperbola. The
+"variance" view of the widget above draws the parabola; the tip is at a variance of 2.16% (a volatility of 14.7%)
+and a mean of 16.1%.
 
-<details>
-<summary>The algebra: solving for the multipliers and the frontier</summary>
+<Derivation title="Where the frontier (7.5) comes from">
+<Step tex="\vv\mu'\mm\Sigma^{-1}\vv{1}_N = \vv{1}_N'\mm\Sigma^{-1}\vv\mu = B" why="a number equals its transpose, and $\mm\Sigma^{-1}$ is symmetric because $\mm\Sigma$ is" />
+<Step tex="\vv{w}'\vv\mu = \eta_1\vv\mu'\mm\Sigma^{-1}\vv\mu + \eta_2\vv{1}_N'\mm\Sigma^{-1}\vv\mu = \eta_1C + \eta_2B = \mu_p" why="put (7.4) into the first constraint; the transpose of $\mm\Sigma^{-1}\vv\mu$ is $\vv\mu'\mm\Sigma^{-1}$" />
+<Step tex="\vv{w}'\vv{1}_N = \eta_1\vv\mu'\mm\Sigma^{-1}\vv{1}_N + \eta_2\vv{1}_N'\mm\Sigma^{-1}\vv{1}_N = \eta_1B + \eta_2A = 1" why="the same for the second constraint, with step 1" />
+<Step tex="(AC - B^2)\,\eta_1 = A\mu_p - B" why="multiply step 2 by $A$ and step 3 by $B$, and subtract: the $\eta_2$ terms, $AB\eta_2$ in both, cancel" />
+<Step tex="(AC - B^2)\,\eta_2 = C - B\mu_p" why="multiply step 3 by $C$ and step 2 by $B$, and subtract: now the $\eta_1$ terms, $BC\eta_1$, cancel" />
+<Step tex="\eta_1 = \frac{A\mu_p - B}{D}, \qquad \eta_2 = \frac{C - B\mu_p}{D}" why="divide by $D = AC - B^2$, which is positive when the means are not all equal (next toggle)" />
+<Step tex="\sigma_p^2 = \vv{w}'\mm\Sigma\vv{w} = \vv{w}'(\eta_1\vv\mu + \eta_2\vv{1}_N) = \eta_1\mu_p + \eta_2" why="replace $\mm\Sigma\vv{w}$ by the left half of (7.4), then use both constraints" />
+<Step tex="= \frac{(A\mu_p - B)\mu_p + C - B\mu_p}{D} = \frac{A\mu_p^2 - 2B\mu_p + C}{D}" why="put in step 6 and collect the two $-B\mu_p$ terms. This is the first form of (7.5)" />
+<Step tex="A\mu_p^2 - 2B\mu_p + C = A\Big(\mu_p - \frac{B}{A}\Big)^2 - \frac{B^2}{A} + C = A\Big(\mu_p - \frac{B}{A}\Big)^2 + \frac{D}{A}" why="complete the square: $A(\mu_p - B/A)^2 = A\mu_p^2 - 2B\mu_p + B^2/A$; then $C - B^2/A = D/A$" />
+<Step tex="\sigma_p^2 = \frac{A}{D}\Big(\mu_p - \frac{B}{A}\Big)^2 + \frac{1}{A}" why="divide step 9 by $D$. This is the second form of (7.5): a parabola in $\mu_p$, lowest at $\mu_p = B/A$, where $\sigma_p^2 = 1/A$" />
+<Step tex="\frac{\mm\Sigma^{-1}\vv{1}_N}{A}: \quad \text{mean } \frac{\vv{1}_N'\mm\Sigma^{-1}\vv\mu}{A} = \frac{B}{A}, \quad \text{variance } \frac{\vv{1}_N'\mm\Sigma^{-1}\mm\Sigma\mm\Sigma^{-1}\vv{1}_N}{A^2} = \frac{1}{A}" why="the tip is the minimum-variance fund of (7.4): (7.1) with its weights, using step 1 and $\mm\Sigma^{-1}\mm\Sigma = \mm{I}$" />
+<Step tex="\frac{\sigma_p^2}{1/A} - \frac{(\mu_p - B/A)^2}{D/A^2} = 1" why="multiply step 10 by $A$ and move the square to the left: the equation of a hyperbola in $(\sigma_p, \mu_p)$, the curve of the first widget" />
+</Derivation>
 
-Define three numbers, $A = \mathbf 1'\Sigma^{-1}\mathbf 1$, $B = \mathbf 1'\Sigma^{-1}\mu$ and
-$C = \mu'\Sigma^{-1}\mu$, and let $D = AC - B^2$. Put $w = \eta_1\Sigma^{-1}\mu + \eta_2\Sigma^{-1}\mathbf 1$
-into the two constraints:
-
-$$
-\begin{aligned}
-w'\mu &= \eta_1 C + \eta_2 B = \mu_p, \\
-w'\mathbf 1 &= \eta_1 B + \eta_2 A = 1.
-\end{aligned}
-$$
-
-These are two linear equations in two unknowns. Their solution is
-
-$$
-\eta_1 = \frac{A\mu_p - B}{D}, \quad \eta_2 = \frac{C - B\mu_p}{D}.
-$$
-
-The variance follows without more work. Since $\Sigma w = \eta_1\mu + \eta_2\mathbf 1$,
-
-$$
-\begin{aligned}
-\sigma_p^2 = w'\Sigma w &= \eta_1\, w'\mu + \eta_2\, w'\mathbf 1 \\
-&= \eta_1\mu_p + \eta_2 \\
-&= \frac{A\mu_p^2 - 2B\mu_p + C}{D}.
-\end{aligned}
-$$
-
-This is a parabola in $(\sigma_p^2, \mu_p)$, so the frontier is a hyperbola in $(\sigma_p, \mu_p)$. It needs
-$D > 0$, which holds when the assets do not all have the same mean.
-
-</details>
+<Derivation title="Why $D = AC - B^2$ is positive when the means differ">
+<Step tex="\vv{v}'\mm\Sigma^{-1}\vv{v} = \vv{u}'\mm\Sigma\vv{u} > 0 \text{ for } \vv{v} \ne \vv{0}, \quad \vv{u} = \mm\Sigma^{-1}\vv{v}" why="write $\vv{v} = \mm\Sigma\vv{u}$; then $\vv{u}'\mm\Sigma\vv{u}$ is the variance of a portfolio with weights $\vv{u}$, positive when no portfolio is riskless" />
+<Step tex="(\vv\mu - k\vv{1}_N)'\mm\Sigma^{-1}(\vv\mu - k\vv{1}_N) = C - 2kB + k^2A \ge 0" why="take $\vv{v} = \vv\mu - k\vv{1}_N$ for any number $k$ and multiply out, with step 1 of the last toggle" />
+<Step tex="k = \frac{B}{A}: \quad C - \frac{2B^2}{A} + \frac{B^2}{A} = \frac{AC - B^2}{A} = \frac{D}{A} \ge 0" why="choose $k = B/A$; $A > 0$ by step 1 with $\vv{v} = \vv{1}_N$" />
+<Step tex="D \ge 0, \text{ with } D = 0 \text{ only if } \vv\mu = \tfrac{B}{A}\vv{1}_N" why="multiply by $A > 0$. Step 1 gives zero only for $\vv{v} = \vv{0}$: every mean equal" />
+</Derivation>
 
 ### The tangency portfolio and the highest Sharpe ratio
 
-Now add the safe asset. Put weights $w$ in the risky assets and $1 - w'\mathbf 1$ in Treasury bills. The weights on
-the risky assets no longer need to sum to one. Write $\mu^e = \mu - \Rf{R^f}\mathbf 1$ for the vector of expected
-excess returns. The portfolio's excess return has mean $w'\mu^e$ and variance $w'\Sigma w$, since the safe asset
-adds no variance.
-
-Find the least variance for a target excess mean. There is one constraint now, so one multiplier, $\eta$:
-
-$$
-\min_w\ \tfrac12\, w'\Sigma w \quad \text{subject to}\quad w'\mu^e = \mu^e_p.
-$$
-
-Setting the derivative to zero, and then multiplying by $\Sigma^{-1}$, gives
+Now add the safe asset. Put weights $\vv{w}$ in the risky assets and $1 - \vv{w}'\vv{1}_N$ in Treasury bills, so the
+risky weights no longer need to sum to one. The portfolio's excess return is $\vv{w}'\Ret{\vv{R}^e}$, with mean
+$\vv{w}'\vv\mu^e$ and variance $\vv{w}'\mm\Sigma\vv{w}$. Minimise the variance for a target excess mean, with one
+multiplier $\eta$. Every answer holds the risky assets in the same proportions; scaled to sum to one, they are the
+tangency portfolio:
 
 $$
-\Sigma w = \eta\,\mu^e
-\quad\Longrightarrow\quad
-w = \eta\,\Sigma^{-1}\mu^e.
+\vv{w} = \eta\,\mm\Sigma^{-1}\vv\mu^e, \qquad
+\dims{\vv{w}_{\text{tan}}}{N \times 1} = \frac{\mm\Sigma^{-1}\vv\mu^e}{\vv{1}_N'\mm\Sigma^{-1}\vv\mu^e}, \qquad
+\dims{\vv\mu^e}{N \times 1} = \vv\mu - \Rf{R^f}\vv{1}_N. \eqtag{7.6}
 $$
 
-Every efficient portfolio holds the risky assets in the same proportions, $\Sigma^{-1}\mu^e$. Only the scale
-$\eta$ changes. Scale the weights to sum to one, and you get the tangency portfolio:
+The "all mixes" view of the two-portfolio widget shows it for small growth and small value: the steepest line from
+the origin touches the curve of mixes at 247% in small value and −147% in small growth. The Worked example
+computes those weights by hand.
+
+<TwoAssetMix client:visible initialView="curve" />
+
+<Derivation title="Where the tangency portfolio (7.6) comes from">
+<Step tex="\Ret{R_p} = \vv{w}'\Ret{\vv{R}} + (1 - \vv{w}'\vv{1}_N)\Rf{R^f}" why="the risky assets earn their returns, the rest of the money earns $\Rf{R^f}$" />
+<Step tex="\Ret{R_p} - \Rf{R^f} = \vv{w}'(\Ret{\vv{R}} - \Rf{R^f}\vv{1}_N) = \vv{w}'\Ret{\vv{R}^e}" why="subtract $\Rf{R^f}$ and collect the terms in $\vv{w}$; $\vv{w}'\vv{1}_N\Rf{R^f} = \vv{w}'(\Rf{R^f}\vv{1}_N)$" />
+<Step tex="\mathbb{E}[\vv{w}'\Ret{\vv{R}^e}] = \vv{w}'\vv\mu^e, \qquad \operatorname{Var}(\vv{w}'\Ret{\vv{R}^e}) = \vv{w}'\mm\Sigma\vv{w}" why="(7.1) for the excess returns: $\Rf{R^f}$ is known in advance, so subtracting it moves the means and leaves every covariance as it was" />
+<Step tex="\mathcal{L} = \tfrac12\vv{w}'\mm\Sigma\vv{w} - \eta(\vv{w}'\vv\mu^e - \mu^e_p)" why="least variance for a target excess mean $\mu^e_p$; one constraint, one multiplier" />
+<Step tex="\mm\Sigma\vv{w} - \eta\,\vv\mu^e = \vv{0} \quad\Rightarrow\quad \vv{w} = \eta\,\mm\Sigma^{-1}\vv\mu^e" why="the same two rules as for (7.4); then multiply by $\mm\Sigma^{-1}$. This is the first part of (7.6)" />
+<Step tex="\vv{w}_{\text{tan}} = \frac{\vv{w}}{\vv{1}_N'\vv{w}} = \frac{\eta\,\mm\Sigma^{-1}\vv\mu^e}{\eta\,\vv{1}_N'\mm\Sigma^{-1}\vv\mu^e} = \frac{\mm\Sigma^{-1}\vv\mu^e}{\vv{1}_N'\mm\Sigma^{-1}\vv\mu^e}" why="divide by the sum of the weights, so they sum to one; $\eta$ cancels. It needs $\vv{1}_N'\mm\Sigma^{-1}\vv\mu^e > 0$, true in every example here. This is (7.6)" />
+</Derivation>
+
+Every efficient portfolio is a scaled copy of $\vv{w}_{\text{tan}}$, so they share one Sharpe ratio. It is the
+highest one any portfolio of these assets can reach:
 
 $$
-w^* = \frac{\Sigma^{-1}\mu^e}{\mathbf 1'\Sigma^{-1}\mu^e}.
+SR_{\text{tan}}^2 = \vv\mu^{e\prime}\mm\Sigma^{-1}\vv\mu^e, \qquad
+\mu_p = \Rf{R^f} + SR_{\text{tan}}\,\sigma_p \ \text{ (the capital market line).} \eqtag{7.7}
 $$
 
-What Sharpe ratio does it reach? For any $w = \eta\,\Sigma^{-1}\mu^e$ with $\eta > 0$,
+In the first widget, the dashed line is the capital market line, with slope $\widehat{SR}_{\text{tan}} = 1.04$. When the assets
+are uncorrelated, $\mm\Sigma$ is diagonal and (7.7) adds up the assets' squared Sharpe ratios, like the squared sides
+of a right triangle:
+
+<SharpeTriangleDiagram />
+
+<Derivation title="Where the highest Sharpe ratio (7.7) comes from">
+<Step tex="\vv{w}'\vv\mu^e = \eta\,\vv\mu^{e\prime}\mm\Sigma^{-1}\vv\mu^e = \mu^e_p \quad\Rightarrow\quad \eta = \frac{\mu^e_p}{\vv\mu^{e\prime}\mm\Sigma^{-1}\vv\mu^e}" why="put $\vv{w} = \eta\,\mm\Sigma^{-1}\vv\mu^e$ from (7.6) into the constraint, and solve for $\eta$" />
+<Step tex="\vv{w}'\mm\Sigma\vv{w} = \eta^2\,\vv\mu^{e\prime}\mm\Sigma^{-1}\mm\Sigma\mm\Sigma^{-1}\vv\mu^e = \eta^2\,\vv\mu^{e\prime}\mm\Sigma^{-1}\vv\mu^e" why="the variance of that portfolio; the transpose of $\mm\Sigma^{-1}\vv\mu^e$ is $\vv\mu^{e\prime}\mm\Sigma^{-1}$, and $\mm\Sigma^{-1}\mm\Sigma = \mm{I}$" />
+<Step tex="= \frac{(\mu^e_p)^2}{\vv\mu^{e\prime}\mm\Sigma^{-1}\vv\mu^e}" why="put in $\eta$ from step 1: one factor $\vv\mu^{e\prime}\mm\Sigma^{-1}\vv\mu^e$ cancels" />
+<Step tex="\sigma_p \ge \frac{\mu^e_p}{\sqrt{\vv\mu^{e\prime}\mm\Sigma^{-1}\vv\mu^e}} \text{ for every portfolio with excess mean } \mu^e_p > 0" why="step 3 is the least variance with that mean, so any other portfolio has at least this variance; take square roots" />
+<Step tex="SR = \frac{\mu^e_p}{\sigma_p} \le \sqrt{\vv\mu^{e\prime}\mm\Sigma^{-1}\vv\mu^e} = SR_{\text{tan}}" why="divide by $\sigma_p$ and rearrange; equality holds for the portfolios of (7.6), the tangency portfolio among them. This is the first half of (7.7)" />
+<Step tex="\mu_p - \Rf{R^f} = SR_{\text{tan}}\,\sigma_p" why="on the efficient portfolios step 5 holds with equality; the excess mean is $\mu_p - \Rf{R^f}$. This is the capital market line of (7.7)" />
+<Step tex="\mm\Sigma = \begin{pmatrix} \sigma_1^2 & & 0 \\ & \ddots & \\ 0 & & \sigma_N^2 \end{pmatrix} \Rightarrow \mm\Sigma^{-1} = \begin{pmatrix} 1/\sigma_1^2 & & 0 \\ & \ddots & \\ 0 & & 1/\sigma_N^2 \end{pmatrix}" why="uncorrelated assets: every covariance off the diagonal is zero; a diagonal matrix inverts entry by entry" />
+<Step tex="SR_{\text{tan}}^2 = \sum_i \frac{(\mu^e_i)^2}{\sigma_i^2} = \sum_i SR_i^2" why="multiply out (7.7) with this $\mm\Sigma^{-1}$; $\mu^e_i/\sigma_i$ is asset $i$'s own Sharpe ratio" />
+<Step tex="SR_{\text{tan}} = \sqrt{0.3^2 + 0.4^2} = \sqrt{0.09 + 0.16} = \sqrt{0.25} = 0.5" why="the triangle above: two uncorrelated assets with Sharpe ratios 0.3 and 0.4" />
+</Derivation>
+
+### How much to hold
+
+The tangency portfolio says *what* to hold. *How much* depends on how much you dislike risk. An investor who ranks
+portfolios by their expected excess return minus $\tfrac{\gamma}{2}$ times their variance holds
 
 $$
-\begin{aligned}
-SR &= \frac{w'\mu^e}{\sqrt{w'\Sigma w}}
-= \frac{\eta\,\mu^{e\prime}\Sigma^{-1}\mu^e}{\sqrt{\eta^2\,\mu^{e\prime}\Sigma^{-1}\Sigma\,\Sigma^{-1}\mu^e}} \\
-&= \frac{\eta\,\mu^{e\prime}\Sigma^{-1}\mu^e}{\eta\sqrt{\mu^{e\prime}\Sigma^{-1}\mu^e}}
-= \sqrt{\mu^{e\prime}\Sigma^{-1}\mu^e}.
-\end{aligned}
+\vv{w} = \frac{1}{\gamma}\,\mm\Sigma^{-1}\vv\mu^e, \qquad \sigma_p = \frac{SR_{\text{tan}}}{\gamma}. \eqtag{7.8}
 $$
 
-So $SR^2_{\max} = \mu^{e\prime}\Sigma^{-1}\mu^e$. The capital market line is
-$\mu_p = \Rf{R^f} + SR_{\max}\,\sigma_p$. For uncorrelated assets, $\Sigma$ is diagonal and $SR^2_{\max}$ is the
-sum of the assets' squared Sharpe ratios. Each new independent bet adds to the best reward.
+The proportions are those of $\vv{w}_{\text{tan}}$; only the amount changes with $\gamma$. In the first widget, the
+open dot on the capital market line is this investor, with $\gamma = 5$: 109% of the money in the tangency portfolio
+and −9% in bills (borrowing), for a volatility of 20.9%. Move the slider: a larger $\gamma$ slides the dot towards
+the safe asset.
+
+<Derivation title="Where the holdings (7.8) come from">
+<Step tex="U(\vv{w}) = \vv{w}'\vv\mu^e - \tfrac{\gamma}{2}\,\vv{w}'\mm\Sigma\vv{w}" why="the investor's score: the mean of the excess return minus $\tfrac{\gamma}{2}$ times its variance, from step 3 of the toggle under (7.6)" />
+<Step tex="\frac{\partial U}{\partial\vv{w}} = \vv\mu^e - \gamma\,\mm\Sigma\vv{w} = \vv{0}" why="the two rules of matrix calculus again; at the best weights the slope is zero" />
+<Step tex="\vv{w} = \frac{1}{\gamma}\,\mm\Sigma^{-1}\vv\mu^e" why="solve for $\vv{w}$. Because $\vv{w}'\mm\Sigma\vv{w} > 0$, the score is an upside-down bowl and this is its top. This is (7.8)" />
+<Step tex="\vv{w} = \Big(\frac{\vv{1}_N'\mm\Sigma^{-1}\vv\mu^e}{\gamma}\Big)\,\vv{w}_{\text{tan}}" why="multiply and divide by $\vv{1}_N'\mm\Sigma^{-1}\vv\mu^e$ and use (7.6): the bracket is the share of the money in the tangency portfolio; the rest is in bills" />
+<Step tex="\vv{w}'\mm\Sigma\vv{w} = \frac{1}{\gamma^2}\,\vv\mu^{e\prime}\mm\Sigma^{-1}\vv\mu^e = \frac{SR_{\text{tan}}^2}{\gamma^2}" why="as in step 2 of the toggle under (7.7), with $\eta = 1/\gamma$; then (7.7)" />
+<Step tex="\sigma_p = \frac{SR_{\text{tan}}}{\gamma}" why="take the square root: the dot sits on the capital market line at this volatility. This completes (7.8)" />
+</Derivation>
 
 ### From the tangency portfolio to the CAPM
 
 The CAPM of Sharpe (1964) and Lintner (1965) adds assumptions. Investors care only about the mean and variance of
-next period's return. They agree on $\mu$ and $\Sigma$. They can borrow and lend at $\Rf{R^f}$, and there are no
-taxes or trading costs. Then, as the intuition section said, everyone holds the tangency portfolio, so the market
-weights $w_m$ satisfy $\Sigma w_m = \eta\,\mu^e$ for some $\eta > 0$.
-
-Read that equation one row at a time. The $i$-th entry of $\Sigma w_m$ is
+next period's return. They agree on $\vv\mu$ and $\mm\Sigma$. They can borrow and lend at $\Rf{R^f}$, and there are
+no taxes or trading costs. Then every investor holds the tangency portfolio, so the market weights are
+$\vv{w}_m = \vv{w}_{\text{tan}}$, and every asset's expected excess return lines up with its **beta**:
 
 $$
-\begin{aligned}
-&\textstyle\sum_j w_{m,j}\operatorname{Cov}(R_i, R_j) \\
-&\quad= \operatorname{Cov}\big(R_i, \textstyle\sum_j w_{m,j} R_j\big) \\
-&\quad= \operatorname{Cov}(R_i, R_m),
-\end{aligned}
+\mathbb{E}[\Ret{R^e_i}] = \beta_i\,\mathbb{E}[\Ret{R^e_m}], \qquad
+\beta_i = \frac{\operatorname{Cov}(R_i, R_m)}{\operatorname{Var}(R_m)}. \eqtag{7.9}
 $$
 
-because the market return is $R_m = \sum_j w_{m,j}R_j$. So
-$\mathbb{E}[\Ret{R^e_i}] = \operatorname{Cov}(R_i, R_m)/\eta$ for every asset. Apply this to the market itself:
-$\mathbb{E}[\Ret{R^e_m}] = \operatorname{Var}(R_m)/\eta$, so $1/\eta = \mathbb{E}[\Ret{R^e_m}]/\operatorname{Var}(R_m)$.
-Put that back in:
+The solid line of the security market line in the Playground is (7.9).
+
+<Derivation title="Where the CAPM (7.9) comes from">
+<MatrixShapes
+  title="The market condition, one row at a time"
+  ariaLabel="An N by N square Sigma times the N by 1 market weights equals eta times the N by 1 column of expected excess returns. Row i of the product is the covariance of asset i with the market."
+  caption="Row $i$ of $\mm\Sigma$ holds the covariances of asset $i$ with every asset; weighted by the market weights, they add up to $\operatorname{Cov}(R_i, R_m)$."
+  terms={[
+    { tex: "\\mm\\Sigma", rows: 5, cols: 5, dims: "N \\times N" },
+    { tex: "\\vv{w}_m", rows: 5, cols: 1, dims: "N \\times 1" },
+    { op: "=" },
+    { tex: "\\eta\\,\\vv\\mu^e", rows: 5, cols: 1, dims: "N \\times 1" },
+  ]}
+/>
+<Step tex="\vv{w}_m = \vv{w}_{\text{tan}}" why="each investor puts the same proportions $\vv{w}_{\text{tan}}$ in the risky assets, so the dollars in asset $i$ add up to the total in risky assets times $w_{\text{tan},i}$; the market weights are those dollars over the total" />
+<Step tex="\mm\Sigma\vv{w}_m = \frac{\mm\Sigma\mm\Sigma^{-1}\vv\mu^e}{\vv{1}_N'\mm\Sigma^{-1}\vv\mu^e} = \eta\,\vv\mu^e, \qquad \eta = \frac{1}{\vv{1}_N'\mm\Sigma^{-1}\vv\mu^e} > 0" why="multiply (7.6) by $\mm\Sigma$; the scale is the positive number that (7.6) divides by" />
+<Step tex="(\mm\Sigma\vv{w}_m)_i = \sum_j w_{m,j}\operatorname{Cov}(R_i, R_j)" why="row $i$ of a matrix times a column: the figure" />
+<Step tex="= \operatorname{Cov}\Big(R_i, \sum_j w_{m,j}R_j\Big) = \operatorname{Cov}(R_i, R_m)" why="a covariance is linear in each argument, so fixed weights come out of it; the market's return is $\Ret{R_m} = \sum_j w_{m,j}\Ret{R_j}$" />
+<Step tex="\operatorname{Cov}(R_i, R_m) = \eta\,\mathbb{E}[\Ret{R^e_i}] \text{ for every asset } i" why="row $i$ of step 2, with steps 3 and 4" />
+<Step tex="\sum_i w_{m,i}\operatorname{Cov}(R_i, R_m) = \eta\sum_i w_{m,i}\,\mathbb{E}[\Ret{R^e_i}]" why="multiply step 5 by $w_{m,i}$ and add up over the assets" />
+<Step tex="\operatorname{Var}(R_m) = \eta\,\mathbb{E}[\Ret{R^e_m}]" why="on the left, linearity again gives $\operatorname{Cov}(R_m, R_m)$; on the right, the market's weights sum to one, so the weighted mean excess return is the market's" />
+<Step tex="\mathbb{E}[\Ret{R^e_i}] = \frac{\operatorname{Cov}(R_i, R_m)}{\eta} = \frac{\operatorname{Cov}(R_i, R_m)}{\operatorname{Var}(R_m)}\,\mathbb{E}[\Ret{R^e_m}]" why="divide step 5 by $\eta$ and replace $1/\eta$ by $\mathbb{E}[\Ret{R^e_m}]/\operatorname{Var}(R_m)$ from step 7" />
+<Step tex="= \beta_i\,\mathbb{E}[\Ret{R^e_m}]" why="name the ratio $\beta_i$. This is (7.9). Covariances of returns and of excess returns are equal, since $\Rf{R^f}$ is known in advance" />
+</Derivation>
+
+Why only beta? Split an asset's return into a part that moves with the market and a rest $\Err{\varepsilon_i}$ that
+does not. The variance splits the same way, into two legs of a right triangle:
 
 $$
-\begin{gathered}
-\mathbb{E}[\Ret{R^e_i}] = \beta_i\,\mathbb{E}[\Ret{R^e_m}], \\
-\beta_i = \frac{\operatorname{Cov}(R_i, R_m)}{\operatorname{Var}(R_m)}.
-\end{gathered}
+\sigma_i^2 = \undernote{\beta_i^2\sigma_m^2}{moves with the market} + \undernote{\sigma_{\varepsilon,i}^2}{the rest},
+\qquad
+\mathbb{E}[\Ret{R^e_i}] = (\beta_i\sigma_m)\times\frac{\mathbb{E}[\Ret{R^e_m}]}{\sigma_m}. \eqtag{7.10}
 $$
 
-This is why only beta earns a premium. An asset's volatility has two parts: the part that moves with the market,
-and the part that does not. The second part cancels out across the many assets in the market portfolio. What an
-asset adds to the risk of the portfolio that everyone holds is its covariance with the market. Beta is that
-covariance, measured in units of market variance.
+By (7.9), only the first leg is paid, at the market's Sharpe ratio. The second leg has no covariance with the
+market, so it adds nothing to the risk of the portfolio everyone holds, and it earns nothing.
 
-### Estimating betas and the security market line
+<BetaRisk client:visible />
+
+<p class="try-this"><strong>Try this:</strong> small growth, ringed, has a market leg of 21.9% and a residual leg
+of 16.8%, for a volatility of 27.6%. The CAPM pays the market leg times the market's Sharpe ratio, 0.47: a premium
+of 10.2% a year. Ring "ME1-BM5", small value: its legs are 16.4% and 14.1%, and the CAPM premium is 7.7%. Small
+growth carries more of the risk that the CAPM says is paid, yet it earned 4.0% against 13.4%.</p>
+
+<Derivation title="Where the split (7.10) comes from">
+<Step tex="\Err{\varepsilon_i} = \Ret{R^e_i} - \Err{\alpha_i} - \beta_i\Ret{R^e_m}, \qquad \Err{\alpha_i} = \mathbb{E}[\Ret{R^e_i}] - \beta_i\,\mathbb{E}[\Ret{R^e_m}]" why="define the rest as what is left after the line with slope $\beta_i$; the constant $\alpha_i$ makes its mean zero" />
+<Step tex="\operatorname{Cov}(\Ret{R^e_m}, \Err{\varepsilon_i}) = \operatorname{Cov}(R_m, R_i) - \beta_i\operatorname{Var}(R_m) = 0" why="covariance is linear, a constant has no covariance, and $\beta_i\operatorname{Var}(R_m) = \operatorname{Cov}(R_i, R_m)$ by the definition of $\beta_i$ in (7.9)" />
+<Step tex="\sigma_i^2 = \operatorname{Var}(\beta_i\Ret{R^e_m} + \Err{\varepsilon_i}) = \beta_i^2\sigma_m^2 + \sigma_{\varepsilon,i}^2 + 2\beta_i\operatorname{Cov}(\Ret{R^e_m}, \Err{\varepsilon_i})" why="the variance of a sum, as in (7.2), with weights $\beta_i$ and 1; the constant $\alpha_i$ adds no variance" />
+<Step tex="\sigma_i^2 = \beta_i^2\sigma_m^2 + \sigma_{\varepsilon,i}^2" why="the last term is zero by step 2. This is the first part of (7.10): Pythagoras, with legs $\beta_i\sigma_m$ and $\sigma_{\varepsilon,i}$" />
+<Step tex="\mathbb{E}[\Ret{R^e_i}] = \beta_i\,\mathbb{E}[\Ret{R^e_m}] = \beta_i\sigma_m\cdot\frac{\mathbb{E}[\Ret{R^e_m}]}{\sigma_m}" why="(7.9), multiplied and divided by $\sigma_m$: the market leg times the market's Sharpe ratio. This is the second part of (7.10)" />
+<Step tex="\sum_i w_{m,i}\beta_i = \frac{\operatorname{Cov}(R_m, R_m)}{\operatorname{Var}(R_m)} = 1" why="weight the betas by the market weights and use linearity as in the last toggle: the market's own beta is one, so the betas share out the market's risk" />
+</Derivation>
+
+### Estimating betas and alphas
 
 Beta is a regression slope. For each asset, run the **time-series regression** over the months
 $t = 1, \dots, T$:
 
 $$
-\Ret{R^e_{i,t}} = \Err{\alpha_i} + \beta_i\,\Ret{R^e_{m,t}} + \Err{\varepsilon_{i,t}}.
+\Ret{R^e_{i,t}} = \Err{\alpha_i} + \beta_i\,\Ret{R^e_{m,t}} + \Err{\varepsilon_{i,t}}. \eqtag{7.11}
 $$
 
-The OLS slope $\hat\beta_i$ is the sample covariance over the sample variance, as in
-[Chapter 3](../03-regression-and-standard-errors/). The OLS line
-passes through the sample means, so $\Data{\bar R^e_i} = \Err{\hat\alpha_i} + \hat\beta_i\,\bar R^e_m$. In words,
-the **alpha** is the average excess return minus the CAPM prediction. The CAPM says every $\Err{\alpha_i}$ is
-zero.
+The OLS slope $\Model{\hat\beta_i}$ is the sample covariance over the sample variance, as in
+[Chapter 3](../03-regression-and-standard-errors/). The OLS line passes through the point of the sample means, so
 
-Plot each asset's average excess return against its beta. The CAPM says the dots lie on the **security market
-line**: a line through the origin with slope $\mathbb{E}[\Ret{R^e_m}]$. On this plot, the alphas are the vertical
-gaps between the dots and the line.
+$$
+\Data{\bar R^e_i} = \Err{\hat\alpha_i} + \Model{\hat\beta_i}\,\bar R^e_m. \eqtag{7.12}
+$$
+
+In words, the **alpha** is the average excess return minus the CAPM prediction. The CAPM says every $\Err{\alpha_i}$
+is zero. Choose "monthly regression" in the last widget: the solid line is (7.11) fitted to small growth's 758
+months, the dashed line has the same slope through zero, and at the point of means the gap between them is
+$\Err{\hat\alpha_i}$. With "near the means" you can read it: 0.33% a month earned, 0.85% predicted, an alpha of
+−0.52% a month, or −6.3% a year.
+
+<Derivation title="Where the alpha identity (7.12) comes from">
+<Step tex="\Model{\hat\beta_i} = \frac{\sum_t (R^e_{m,t} - \bar R^e_m)(R^e_{i,t} - \bar R^e_i)}{\sum_t (R^e_{m,t} - \bar R^e_m)^2}" why="Chapter 3's equation 3.4 with $y_t = \Ret{R^e_{i,t}}$ and $x_t = \Ret{R^e_{m,t}}$; divided top and bottom by $T - 1$, it is the sample covariance over the sample variance" />
+<Step tex="\Err{\hat\alpha_i} = \Data{\bar R^e_i} - \Model{\hat\beta_i}\,\bar R^e_m" why="Chapter 3's equation 3.3: the intercept puts the line through the point of means" />
+<Step tex="\Data{\bar R^e_i} = \Err{\hat\alpha_i} + \Model{\hat\beta_i}\,\bar R^e_m" why="add $\hat\beta_i\bar R^e_m$ to both sides. This is (7.12), the sample copy of $\alpha_i$ in step 1 of the last toggle" />
+<Step tex="\Err{\alpha_i} = 0 \iff \mathbb{E}[\Ret{R^e_i}] = \beta_i\,\mathbb{E}[\Ret{R^e_m}]" why="the definition of $\alpha_i$ in the last toggle: a zero alpha is (7.9)" />
+</Derivation>
+
+Across assets, the CAPM says the points of average excess return against beta lie on the **security market
+line**, through the origin with slope $\mathbb{E}[\Ret{R^e_m}]$; the alphas are the vertical gaps.
 
 <Callout type="warning">Every input on this page is an estimate. The frontier, the tangency weights and the betas
 all use sample means and covariances. Sample means are noisy, so the in-sample best Sharpe ratio tends to be higher than
@@ -261,14 +455,15 @@ what you could have earned by choosing weights in advance.</Callout>
 ## <span class="section-tag">Playground</span> The CAPM meets 25 portfolios
 
 The next widget shows the 25 size and book-to-market portfolios. Each dot is one portfolio: its estimated beta
-across, its average excess return up. The solid line is the CAPM's security market line. The dashed line is the
-OLS fit of the 25 averages on the 25 betas. The thin vertical lines are the alphas.
+across, its average excess return up. The solid line is the CAPM's security market line, (7.9). The dashed line is
+the OLS fit of the 25 averages on the 25 betas. The thin vertical lines are the alphas of (7.12).
 
 <SMLPlot client:visible />
 
 <p class="try-this"><strong>Try this:</strong> the widget opens on July 1963 to August 2026, with small growth
-ringed. Its beta is 1.42, so the CAPM predicts 10.2% a year. It earned 4.0%, an alpha of −6.3% with a
-$t$-statistic of −2.94. Now ring "ME1-BM5", small value: beta 1.06, alpha +5.7% with a $t$-statistic of 3.17.</p>
+ringed. Its beta is $\hat\beta = 1.42$, so the CAPM predicts 10.2% a year. It earned 4.0%, an alpha of
+$\hat\alpha = -6.3\%$ with a $t$-statistic of −2.94. Now ring "ME1-BM5", small value: beta 1.06, alpha +5.7% with a
+$t$-statistic of 3.17.</p>
 
 <p class="try-this"><strong>Try this too:</strong> switch the sample to 1926–2026. The dots move closer to the
 CAPM line, but the fitted line is still flatter than the CAPM line.</p>
@@ -293,41 +488,59 @@ handle the cross-sectional line and its errors. Chapter 19 asks what the size an
 stocks earn more than their betas predict, small growth stocks earn much less, and since 1963 the fitted line
 falls as beta rises.</Callout>
 
-## <span class="section-tag">Check yourself</span> Three questions
+## <span class="section-tag">Worked example</span> The best mix of the hook's two portfolios
 
-<Quiz
-  client:visible
-  question="The market's expected excess return is 6% a year. Under the CAPM, what is the expected excess return of a stock with $\beta = 1.5$?"
-  options={["6%", "9%", "4%", "1.5%"]}
-  answer={1}
-  explanation="$\mathbb{E}[R^e_i] = \beta_i\,\mathbb{E}[R^e_m] = 1.5 \times 6\% = 9\%$. Beta scales the market premium."
-/>
+<WorkedExample title="The tangency portfolio of small growth and small value, by hand">
 
-<Quiz
-  client:visible
-  question="Two risky assets are uncorrelated. Their Sharpe ratios are 0.3 and 0.4. What is the highest Sharpe ratio you can get by combining them?"
-  options={["0.4", "0.5", "0.7", "0.35"]}
-  answer={1}
-  explanation="With a diagonal $\Sigma$, $SR^2_{\max} = \mu^{e\prime}\Sigma^{-1}\mu^e$ is the sum of the squared Sharpe ratios: $0.09 + 0.16 = 0.25$, so $SR_{\max} = 0.5$."
-/>
+Take the 758 months from July 1963 to August 2026 and the excess returns of small growth (SG) and small value (SV),
+in percent. With two assets, (7.6) and (7.7) need only a $2 \times 2$ inverse. A computer adds up the 758 terms of
+each sum; everything after that is arithmetic you can check.
 
-<Quiz
-  client:visible
-  question="Stock A has a volatility of 40% and a beta of 0.5. Stock B has a volatility of 20% and a beta of 1.2. Which does the CAPM say should earn more?"
-  options={["A, because it is more volatile", "B, because its beta is higher", "Both the same, because the market sets one price of risk", "Neither: only alpha earns a return"]}
-  answer={1}
-  explanation="In the CAPM only covariance with the market earns a premium. Most of A's volatility does not move with the market, so it cancels out in a diversified portfolio and earns nothing."
-/>
+<Step tex="\Data{\bar R^e_{\text{SG}}} = 12 \times \frac{250.1485}{758} = 12 \times 0.330011 = 3.9601" why="the sum of SG's 758 monthly excess returns, over 758, times 12: percent a year" />
+<Step tex="\Data{\bar R^e_{\text{SV}}} = 12 \times \frac{844.7730}{758} = 12 \times 1.114476 = 13.3737" why="the same for SV. The two means form $\hat{\vv\mu}^e$ in (7.6)" />
+<Step tex="(0.8587 - 0.330011)\times(-1.5147 - 1.114476) = 0.528689 \times (-2.629176) = -1.39002" why="one month to see what goes into the covariance: July 1963, when SG earned 0.8587% and SV −1.5147% over bills" />
+<Step tex="S_{\text{SG,SG}} = 48058.907, \qquad S_{\text{SV,SV}} = 29606.195, \qquad S_{\text{SG,SV}} = 31771.483" why="the squared deviations and the products of step 3 added up over all 758 months, in squared percent" />
+<Step tex="\hat\sigma^2_{\text{SG}} = \frac{12 \times 48058.907}{757} = 761.832, \qquad \hat\sigma^2_{\text{SV}} = \frac{12 \times 29606.195}{757} = 469.319" why="divide by $T - 1 = 757$ and multiply by 12 for a year: the diagonal of $\hat{\mm\Sigma}$" />
+<Step tex="\widehat{\operatorname{Cov}}(R_{\text{SG}}, R_{\text{SV}}) = \frac{12 \times 31771.483}{757} = 503.643" why="the same for the products: the two off-diagonal entries" />
+<Step tex="\hat\sigma_{\text{SG}} = \sqrt{761.832} = 27.601, \qquad \hat\sigma_{\text{SV}} = \sqrt{469.319} = 21.664" why="the volatilities of the hook, 27.6% and 21.7%" />
+<Step tex="\widehat{\operatorname{corr}} = \frac{503.643}{\sqrt{761.832 \times 469.319}} = \frac{503.643}{597.948} = 0.8423" why="the correlation: the two portfolios move closely together" />
+<Step tex="\det\hat{\mm\Sigma} = 761.832 \times 469.319 - 503.643^2 = 357542.232 - 253656.271 = 103885.961" why="the determinant of a $2 \times 2$ matrix, $ad - bc$" />
+<Step tex="\hat{\mm\Sigma}^{-1} = \frac{1}{103885.961}\begin{pmatrix} 469.319 & -503.643 \\ -503.643 & 761.832 \end{pmatrix}" why="the inverse of a $2 \times 2$ matrix: swap the diagonal, flip the sign of the other two entries, divide by the determinant" />
+<Step tex="469.319 \times 3.9601 = 1858.550, \qquad 503.643 \times 13.3737 = 6735.570" why="first row of the inverse times the column of means, term by term" />
+<Step tex="(\hat{\mm\Sigma}^{-1}\hat{\vv\mu}^e)_{\text{SG}} = \frac{1858.550 - 6735.570}{103885.961} = \frac{-4877.020}{103885.961} = -0.0469459" why="add the two terms, with the sign of the inverse, and divide by the determinant" />
+<Step tex="503.643 \times 3.9601 = 1994.477, \qquad 761.832 \times 13.3737 = 10188.513" why="second row, term by term" />
+<Step tex="(\hat{\mm\Sigma}^{-1}\hat{\vv\mu}^e)_{\text{SV}} = \frac{-1994.477 + 10188.513}{103885.961} = \frac{8194.036}{103885.961} = 0.0788753" why="the same for the second entry" />
+<Step tex="\vv{1}'\hat{\mm\Sigma}^{-1}\hat{\vv\mu}^e = -0.0469459 + 0.0788753 = 0.0319294" why="the denominator of (7.6); it is positive, so the tangency portfolio exists" />
+<Step tex="\Model{\hat{\vv{w}}_{\text{tan}}} = \frac{1}{0.0319294}\begin{pmatrix} -0.0469459 \\ 0.0788753 \end{pmatrix} = \begin{pmatrix} -1.4703 \\ 2.4703 \end{pmatrix}" why="(7.6): short 147% in small growth, long 247% in small value" />
+<Step tex="3.9601 \times (-0.0469459) = -0.185910, \qquad 13.3737 \times 0.0788753 = 1.054855" why="(7.7) term by term: each mean times its entry of steps 12 and 14" />
+<Step tex="\Model{\widehat{SR}^2_{\text{tan}}} = -0.185910 + 1.054855 = 0.868945, \qquad \Model{\widehat{SR}_{\text{tan}}} = \sqrt{0.868945} = 0.9322" why="the highest Sharpe ratio of any mix of the two, a year" />
+<Step tex="\widehat{SR}_{\text{SG}} = \frac{3.9601}{27.601} = 0.1435, \qquad \widehat{SR}_{\text{SV}} = \frac{13.3737}{21.664} = 0.6173" why="each portfolio alone, for comparison" />
+<Step tex="\hat\mu^e_{\text{tan}} = -1.4703 \times 3.9601 + 2.4703 \times 13.3737 = -5.8225 + 33.0371 = 27.2146" why="the tangency portfolio's own excess mean, by (7.1)" />
+<Step tex="\hat\sigma_{\text{tan}} = \frac{27.2146}{0.9322} = 29.19" why="its volatility, from its Sharpe ratio; the widget's steepest line touches the curve there" />
+
+<Callout type="key" title="What the numbers mean">
+Alone, small value has a Sharpe ratio of 0.62 and small growth only 0.14. Mixed, they reach 0.93, far more than
+the 0.63 that $\sqrt{0.1435^2 + 0.6173^2}$ would give if they were uncorrelated. The reason is the correlation of
+0.84: a short position in small growth cancels most of the common risk of small value and keeps its higher mean.
+The price is extreme weights, −147% and +247%, built on sample means with standard errors of 3.5 and 2.7
+percentage points. In the CAPM, no mix could beat the market's Sharpe ratio, estimated at 0.47 over the same months.
+</Callout>
+
+</WorkedExample>
 
 ## <span class="section-tag">Recap & next up</span> What to remember
 
-- The minimum-variance frontier holds the least-risky portfolio for each target mean. Every frontier portfolio
-  mixes $\Sigma^{-1}\mu$ and $\Sigma^{-1}\mathbf 1$.
-- With a safe asset, the best risky portfolio is the tangency portfolio $w^* \propto \Sigma^{-1}\mu^e$, and
-  $SR^2_{\max} = \mu^{e\prime}\Sigma^{-1}\mu^e$. Its weights swing a lot when the expected returns move by less
+- A portfolio's variance is $\vv{w}'\mm\Sigma\vv{w}$, one term per pair of assets; covariances below the
+  variances are why a mix moves less than its parts.
+- The minimum-variance frontier mixes two funds, $\mm\Sigma^{-1}\vv{1}_N$ and $\mm\Sigma^{-1}\vv\mu$, and is a
+  hyperbola in volatility.
+- With a safe asset, the best risky portfolio is the tangency portfolio
+  $\vv{w}_{\text{tan}} \propto \mm\Sigma^{-1}\vv\mu^e$, with $SR^2_{\text{tan}} = \vv\mu^{e\prime}\mm\Sigma^{-1}\vv\mu^e$;
+  risk aversion only sets how much of it you hold. Its weights swing a lot when the expected returns move by less
   than their standard errors.
 - If everyone holds the tangency portfolio, it is the market, and $\mathbb{E}[R^e_i] = \beta_i\,\mathbb{E}[R^e_m]$
-  with $\beta_i = \operatorname{Cov}(R_i, R_m)/\operatorname{Var}(R_m)$. Only beta earns a premium.
+  with $\beta_i = \operatorname{Cov}(R_i, R_m)/\operatorname{Var}(R_m)$. Only the part of the risk that moves with the
+  market earns a premium.
 - On ff25-size-bm-monthly data from July 1963 to August 2026, the fitted line of average excess return on beta has
   a slope of −4.3%, against 7.2% in the CAPM. The alphas run from −6.3% to +5.7% a year. The formal tests come in
   Part IV.
@@ -340,6 +553,7 @@ formula for every price: the stochastic discount factor.
 - Campbell (2018), Ch. 2–3
 - Cochrane (2005), Ch. 5–6
 - Markowitz (1952)
+- Merton (1972), for the frontier constants $A$, $B$, $C$, $D$
 - Sharpe (1964)
 - Lintner (1965)
 - Fama and French (1993)

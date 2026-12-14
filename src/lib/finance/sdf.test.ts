@@ -3,7 +3,9 @@ import { normalRng } from '../math/rng';
 import { ols } from '../stats/ols';
 import { arithmeticMean, sampleVariance } from './returns';
 import {
-  betaPricing, crraSdf, hjBoundSharpe, hjRegion, price, riskFreeRate, riskPremiumFromCovariance,
+  betaPricing, covarianceTerms, crraSdf, eulerSides, hjBoundSharpe, hjRegion, investorSdf, marginalUtility, optimalHolding,
+  powerUtility, price, priceSplit, riskFreeRate, riskPremiumFromCovariance, savingConsumption, savingRange, savingUtility,
+  type SavingProblem,
 } from './sdf';
 
 // Two equally likely states, solved by hand. Good state: M = 0.8, payoff 2. Bad state: M = 1.0, payoff 1.
@@ -110,5 +112,67 @@ describe('Hansen–Jagannathan bound', () => {
     const { mean, std } = moments(linear, p);
     expect(hjBoundSharpe(mean, std)).toBeCloseTo(asset.mean / asset.std, 12);
     expect(hjRegion([mean], asset.mean / asset.std)[0]).toBeCloseTo(std, 12);
+  });
+});
+
+describe('price split and covariance pieces', () => {
+  it('splits P = E[M] E[X] + Cov(M, X) in the two-state economy', () => {
+    // E[M] E[X] = 0.9 × 1.5 = 1.35; Cov(M, X) = 1.3 − 1.35 = −0.05.
+    const { discounted, covariance } = priceSplit(payoff, sdf, probabilities);
+    expect(discounted).toBeCloseTo(1.35, 14);
+    expect(covariance).toBeCloseTo(-0.05, 14);
+    expect(discounted + covariance).toBeCloseTo(price(payoff, sdf, probabilities), 14);
+  });
+
+  it('gives each state its piece of the covariance', () => {
+    // M − E[M] = (−0.1, 0.1), X − E[X] = (0.5, −0.5); pieces 0.5 × (−0.05) each.
+    const { dx, dy, terms } = covarianceTerms(sdf, payoff, probabilities);
+    [[dx, [-0.1, 0.1]], [dy, [0.5, -0.5]], [terms, [-0.025, -0.025]]].forEach(([got, want]) =>
+      got.forEach((v, s) => expect(v).toBeCloseTo(want[s], 14)));
+    expect(() => covarianceTerms([1], [1, 2], probabilities)).toThrow(RangeError);
+  });
+});
+
+describe('the saver of the Euler equation', () => {
+  it('evaluates power utility and its derivative', () => {
+    // u(2) = 2^{−1}/(−1) = −0.5 at γ = 2; log utility at γ = 1; u'(2) = 2^{−2} = 0.25.
+    expect(powerUtility(2, 2)).toBeCloseTo(-0.5, 14);
+    expect(powerUtility(Math.E, 1)).toBeCloseTo(1, 14);
+    expect(marginalUtility(2, 2)).toBeCloseTo(0.25, 14);
+    expect(() => powerUtility(0, 2)).toThrow(RangeError);
+  });
+
+  // Log utility and a riskless payoff, solved by hand: P/(e_t − Pξ) = δ/(e_{t+1} + ξ) gives
+  // ξ = (δ e_t − P e_{t+1})/(P(1 + δ)) = (1.8 − 0.18)/1.71 = 18/19, and then C_t = C_{t+1} = 21.8/19.
+  const riskless: SavingProblem = {
+    delta: 0.9, gamma: 1, price: 0.9, payoff: [1, 1], probabilities: [0.5, 0.5], incomeToday: 2, incomeNext: [0.2, 0.2],
+  };
+
+  it('finds the best holding where the Euler equation holds', () => {
+    const best = optimalHolding(riskless);
+    expect(best).toBeCloseTo(18 / 19, 10);
+    const { today, next } = savingConsumption(riskless, best);
+    expect(today).toBeCloseTo(21.8 / 19, 10);
+    next.forEach((c) => expect(c).toBeCloseTo(21.8 / 19, 10));
+    // Smooth consumption: M = δ C_t/C_{t+1} = 0.9 in both states, and it prices the payoff, E[M × 1] = P.
+    investorSdf(riskless, best).forEach((m) => expect(m).toBeCloseTo(0.9, 10));
+    const { cost, benefit } = eulerSides(riskless, best);
+    expect(cost).toBeCloseTo(benefit, 10);
+  });
+
+  it('gives the slope of utility as benefit − cost, and a range that keeps consumption positive', () => {
+    const risky: SavingProblem = { ...riskless, gamma: 5, delta: 0.99, price: 0.96, payoff: [0.8, 1.3], incomeToday: 1.5, incomeNext: [0.5, 0.5] };
+    for (const xi of [-0.2, 0.3, 0.9]) {
+      const h = 1e-6;
+      const slope = (savingUtility(risky, xi + h) - savingUtility(risky, xi - h)) / (2 * h);
+      const { cost, benefit } = eulerSides(risky, xi);
+      expect(slope).toBeCloseTo(benefit - cost, 5);
+    }
+    // −0.5/0.8 = −0.625 and −0.5/1.3 = −0.3846: the larger bounds ξ from below; 1.5/0.96 = 1.5625 from above.
+    const [lo, hi] = savingRange(risky);
+    expect(lo).toBeCloseTo(-0.5 / 1.3, 14);
+    expect(hi).toBeCloseTo(1.5625, 14);
+    const best = optimalHolding(risky);
+    expect(price(risky.payoff, investorSdf(risky, best), risky.probabilities)).toBeCloseTo(0.96, 10);
   });
 });

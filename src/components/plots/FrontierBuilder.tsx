@@ -1,9 +1,10 @@
 import { Line, Point, Polyline } from 'mafs';
 import { useMemo, useState } from 'react';
-import { Button, Select, Slider } from '../ui/controls';
+import { Button, Segmented, Select, Slider } from '../ui/controls';
 import { RichText } from '../ui/Tex';
 import { WidgetFrame } from '../ui/WidgetFrame';
-import { annualMoments, capmSample, frontierView, PERIODS, useCapmData, type Portfolio } from './capmSample';
+import { meanVarianceWeights } from '../../lib/finance/portfolio';
+import { annualMoments, capmSample, frontierView, fundsView, PERIODS, useCapmData, type Portfolio } from './capmSample';
 import { niceTicks, scientific } from './format';
 import { Label, PlotFrame } from './PlotFrame';
 import { shrunkTangency, useShrinkageData } from './shrinkageSample';
@@ -21,6 +22,10 @@ const ASSETS: { id: Portfolio; name: string; code: string; attach: Direction }[]
   { id: 'ME3-BM3', name: 'Middle', code: 'Mid', attach: 'nw' },
 ];
 const DEFAULT_ON = ['ME1-BM1', 'ME1-BM5', 'ME5-BM1', 'ME5-BM5'] as Portfolio[];
+export type FrontierMode = 'cml' | 'funds' | 'variance';
+/** Risk aversion of the investor in the "tangency" view (STYLE_GUIDE §5 default). */
+export const DEFAULT_GAMMA = 5;
+const V_MAX = X_MAX * X_MAX;
 const NO_SHIFT = Object.fromEntries(ASSETS.map((a) => [a.id, 0])) as Record<Portfolio, number>;
 
 const pct = (v: number, digits = 1) => `${v < 0 ? '−' : ''}${Math.abs(v * 100).toFixed(digits)}%`;
@@ -28,17 +33,22 @@ const signedPct = (v: number, digits = 0) => `${v < 0 ? '−' : v > 0 ? '+' : ''
 const pp = (v: number) => `${v < 0 ? '−' : v > 0 ? '+' : ''}${Math.abs(v * 100).toFixed(1)} pp`;
 
 /**
- * Chapter 7 (default): the mean–variance frontier of a few size–B/M portfolios, the tangency portfolio and the
- * capital market line. Chapter 30 (preset 'shrinkage'): the shrunk tangency portfolio of 30 FF portfolios,
- * estimated before 2005, in its own months and after them.
+ * Chapter 7 (default): the mean–variance frontier of a few size–B/M portfolios. Views: "tangency" (7.6)–(7.8), the
+ * tangency portfolio, the capital market line and where an investor with risk aversion γ sits on it; "two funds"
+ * (7.4), the minimum-variance portfolio Σ⁻¹1/A and the mean fund Σ⁻¹μ/B, whose mixes make the frontier; "variance"
+ * (7.5), the same frontier against variance, a parabola with its tip at (1/A, B/A).
+ * Chapter 30 (preset 'shrinkage'): the shrunk tangency portfolio of 30 FF portfolios, estimated before 2005, in its
+ * own months and after them.
  */
-export default function FrontierBuilder({ preset }: { preset?: 'shrinkage' }) {
-  return preset === 'shrinkage' ? <ShrunkFrontier /> : <AssetFrontier />;
+export default function FrontierBuilder({ preset, initialView = 'cml' }: { preset?: 'shrinkage'; initialView?: FrontierMode }) {
+  return preset === 'shrinkage' ? <ShrunkFrontier /> : <AssetFrontier initialView={initialView} />;
 }
 
 /** Shifting an asset's expected return shows how far the tangency weights swing. */
-function AssetFrontier() {
+function AssetFrontier({ initialView }: { initialView: FrontierMode }) {
   const { data, failed } = useCapmData();
+  const [mode, setMode] = useState<FrontierMode>(initialView);
+  const [gamma, setGamma] = useState(DEFAULT_GAMMA);
   const [on, setOn] = useState<Portfolio[]>(DEFAULT_ON);
   const [target, setTarget] = useState<Portfolio>('ME1-BM5');
   const [shift, setShift] = useState(NO_SHIFT);
@@ -57,7 +67,8 @@ function AssetFrontier() {
     const result = idx.length
       ? frontierView(idx.map((i) => mean[i]), idx.map((i) => idx.map((k) => moments.Sigma[i][k])), moments.rf, TARGETS)
       : { curve: [], tangency: null };
-    return { mean, vol, idx, ...result, curve: result.curve.filter((p) => p.volatility <= X_MAX) };
+    const funds = idx.length > 1 ? fundsView(idx.map((i) => mean[i]), idx.map((i) => idx.map((k) => moments.Sigma[i][k]))) : null;
+    return { mean, vol, idx, ...result, funds, curve: result.curve.filter((p) => p.volatility <= X_MAX) };
   }, [moments, on, shift]);
 
   const toggle = (id: Portfolio) => setOn((list) => (list.includes(id) ? list.filter((x) => x !== id) : ASSETS.map((a) => a.id).filter((x) => x === id || list.includes(x))));
@@ -66,43 +77,76 @@ function AssetFrontier() {
   // The CML runs from (0, R^f) with slope SR_max until it leaves the plot.
   const cmlEnd = t && moments ? Math.min(X_MAX, (Y_MAX - moments.rf) / t.sharpe) : 0;
   const targetName = ASSETS.find((a) => a.id === target)!.name.toLowerCase();
+  const isVar = mode === 'variance';
+  // (7.8): the investor holds Σ⁻¹μᵉ/γ in the risky assets; on the CML at volatility SR_tan/γ.
+  const investor = view && moments && t && mode === 'cml' ? (() => {
+    const Sigma = view.idx.map((i) => view.idx.map((k) => moments.Sigma[i][k]));
+    const w = meanVarianceWeights(view.idx.map((i) => view.mean[i] - moments.rf), Sigma, gamma);
+    const share = w.reduce((sum, value) => sum + value, 0);
+    return { share, volatility: t.sharpe / gamma, mean: moments.rf + (t.sharpe * t.sharpe) / gamma };
+  })() : null;
+  const xOf = (sd: number) => (isVar ? sd * sd : sd);
+  const xMax = isVar ? V_MAX : X_MAX;
 
   const plot = view && moments ? (
     <PlotFrame
-      x={[0, X_MAX]}
+      x={[0, xMax]}
       y={[0, Y_MAX]}
       height={HEIGHT}
-      xTicks={niceTicks(0, X_MAX, 6)}
+      xTicks={niceTicks(0, xMax, 6)}
       yTicks={niceTicks(0, Y_MAX, 6).filter((v) => v < Y_MAX)}
-      formatX={(v) => pct(v, 0)}
+      formatX={(v) => pct(v, isVar ? 1 : 0)}
       formatY={(v) => pct(v, 0)}
-      xLabel="volatility σ, % a year"
+      xLabel={isVar ? 'variance σ², a year (as %: 0.01 = 1%)' : 'volatility σ, % a year'}
       yLabel={<tspan style={{ fill: 'var(--c-return)' }}>expected return, % a year</tspan>}
       marginLeft={44}
     >
       {view.curve.length > 1 && (
-        <Polyline points={view.curve.map((p) => [p.volatility, p.mean] as [number, number])} color="var(--c-model)" weight={2.5} fillOpacity={0} />
+        <Polyline points={view.curve.map((p) => [xOf(p.volatility), p.mean] as [number, number])} color="var(--c-model)" weight={2.5} fillOpacity={0} />
       )}
-      {t && <Line.Segment point1={[0, moments.rf]} point2={[cmlEnd, moments.rf + t.sharpe * cmlEnd]} color="var(--c-model)" weight={2} style="dashed" />}
-      <Point x={moments.market.volatility} y={moments.market.mean} color="var(--c-return)" svgCircleProps={{ r: 6, style: { fill: 'none', stroke: 'var(--c-return)', strokeWidth: 2 } }} />
-      <Label x={moments.market.volatility} y={moments.market.mean} attach="sw" attachDistance={8} size={12} color="var(--text-muted)">Mkt</Label>
+      {t && mode === 'cml' && <Line.Segment point1={[0, moments.rf]} point2={[cmlEnd, moments.rf + t.sharpe * cmlEnd]} color="var(--c-model)" weight={2} style="dashed" />}
+      {mode === 'cml' && (
+        <>
+          <Point x={moments.market.volatility} y={moments.market.mean} color="var(--c-return)" svgCircleProps={{ r: 6, style: { fill: 'none', stroke: 'var(--c-return)', strokeWidth: 2 } }} />
+          <Label x={moments.market.volatility} y={moments.market.mean} attach="sw" attachDistance={8} size={12} color="var(--text-muted)">Mkt</Label>
+        </>
+      )}
       {ASSETS.map((a, i) => {
         const active = on.includes(a.id);
         return (
           <g key={a.id} opacity={active ? 1 : 0.35}>
-            <Point x={view.vol[i]} y={Math.min(view.mean[i], Y_MAX)} color="var(--c-return)" svgCircleProps={{ r: active ? 5 : 4 }} />
-            <Label x={view.vol[i]} y={Math.min(view.mean[i], Y_MAX)} attach={a.attach} attachDistance={8} size={12} color="var(--text-muted)">{a.code}</Label>
+            <Point x={xOf(view.vol[i])} y={Math.min(view.mean[i], Y_MAX)} color="var(--c-return)" svgCircleProps={{ r: active ? 5 : 4 }} />
+            <Label x={xOf(view.vol[i])} y={Math.min(view.mean[i], Y_MAX)} attach={a.attach} attachDistance={8} size={12} color="var(--text-muted)">{a.code}</Label>
           </g>
         );
       })}
-      <Point x={0} y={moments.rf} color="var(--c-rf)" svgCircleProps={{ r: 5 }} />
-      <Label x={0} y={moments.rf} attach="se" attachDistance={8} size={12} color="var(--c-rf)">risk-free</Label>
-      {t && tangencyShown && (
+      {mode === 'cml' && (
+        <>
+          <Point x={0} y={moments.rf} color="var(--c-rf)" svgCircleProps={{ r: 5 }} />
+          <Label x={0} y={moments.rf} attach="se" attachDistance={8} size={12} color="var(--c-rf)">risk-free</Label>
+        </>
+      )}
+      {t && tangencyShown && mode === 'cml' && (
         <>
           <Point x={t.volatility} y={t.mean} color="var(--c-model)" svgCircleProps={{ r: 7, strokeWidth: 2 }} />
           <Label x={t.volatility} y={t.mean} attach="nw" attachDistance={10} size={12} color="var(--c-model)">tangency</Label>
         </>
       )}
+      {investor && investor.volatility <= X_MAX && investor.mean <= Y_MAX && (
+        <>
+          <Point x={investor.volatility} y={investor.mean} color="var(--c-model)" svgCircleProps={{ r: 6, style: { fill: 'var(--bg-inset)', stroke: 'var(--c-model)', strokeWidth: 2.5 } }} />
+          <Label x={investor.volatility} y={investor.mean} attach="se" attachDistance={10} size={12} color="var(--c-model)">{`γ = ${gamma}`}</Label>
+        </>
+      )}
+      {view.funds && mode !== 'cml' && [
+        { p: view.funds.minimum, name: isVar ? 'tip: 1/A, B/A' : 'Σ⁻¹1 fund', attach: 'w' as const },
+        { p: view.funds.meanFund, name: 'Σ⁻¹μ fund', attach: 'e' as const },
+      ].filter(({ p }) => p.volatility <= X_MAX && p.mean <= Y_MAX && p.mean >= 0).map(({ p, name, attach }) => (
+        <g key={name}>
+          <Point x={xOf(p.volatility)} y={p.mean} color="var(--c-model)" svgCircleProps={{ r: 6, style: { fill: 'var(--c-model)', stroke: 'var(--bg-inset)', strokeWidth: 1.5 } }} />
+          <Label x={xOf(p.volatility)} y={p.mean} attach={attach} attachDistance={10} size={12} color="var(--c-model)">{name}</Label>
+        </g>
+      ))}
     </PlotFrame>
   ) : (
     <p style={{ padding: '1rem', margin: 0, color: 'var(--text-muted)' }}>{failed ? 'The data did not load.' : 'Loading the data…'}</p>
@@ -114,13 +158,23 @@ function AssetFrontier() {
       title="Build the frontier from a few portfolios"
       ariaLabel={
         view && moments
-          ? `Expected return against volatility, in percent a year, for ${picked.length ? picked.map((a) => a.name.toLowerCase()).join(', ') : 'no assets'}${picked.length ? ' (dots)' : ''}, the market (ring) and the risk-free rate of ${pct(moments.rf)} on the vertical axis. ${view.curve.length > 1 ? 'A curve shows the minimum-variance frontier of the chosen assets. ' : ''}${t ? `The dashed capital market line starts at the risk-free rate and touches the frontier at the tangency portfolio, with expected return ${pct(t.mean)}, volatility ${pct(t.volatility)} and Sharpe ratio ${t.sharpe.toFixed(2)}.` : 'There is no tangency portfolio for these choices.'}`
+          ? mode !== 'cml'
+            ? `Expected return against ${isVar ? 'variance' : 'volatility'} for ${picked.map((a) => a.name.toLowerCase()).join(', ') || 'no assets'}. ${view.curve.length > 1 ? `The minimum-variance frontier is a ${isVar ? 'parabola lying on its side' : 'curve'}. ` : ''}${view.funds ? `Two filled dots on it mark the minimum-variance fund, mean ${pct(view.funds.minimum.mean)} and volatility ${pct(view.funds.minimum.volatility)}, and the mean fund, mean ${pct(view.funds.meanFund.mean)} and volatility ${pct(view.funds.meanFund.volatility)}; every frontier portfolio is a mix of the two.` : ''}`
+            : `Expected return against volatility, in percent a year, for ${picked.length ? picked.map((a) => a.name.toLowerCase()).join(', ') : 'no assets'}${picked.length ? ' (dots)' : ''}, the market (ring) and the risk-free rate of ${pct(moments.rf)} on the vertical axis. ${view.curve.length > 1 ? 'A curve shows the minimum-variance frontier of the chosen assets. ' : ''}${t ? `The dashed capital market line starts at the risk-free rate and touches the frontier at the tangency portfolio, with expected return ${pct(t.mean)}, volatility ${pct(t.volatility)} and Sharpe ratio ${t.sharpe.toFixed(2)}.` : 'There is no tangency portfolio for these choices.'}${investor ? ` An open dot on the line marks an investor with risk aversion ${gamma}, at volatility ${pct(investor.volatility)}.` : ''}`
           : 'Mean–variance frontier of a few portfolios. The data is loading.'
       }
       plotHeight={HEIGHT}
       plot={plot}
       controls={
         <>
+          <Segmented label="View" value={mode} onChange={setMode} options={[
+            { value: 'cml', label: 'tangency' },
+            { value: 'funds', label: 'two funds' },
+            { value: 'variance', label: 'variance' },
+          ]} />
+          {mode === 'cml' && (
+            <Slider label="Risk aversion $\gamma$" value={gamma} min={1} max={20} step={1} onChange={setGamma} format={(v) => String(v)} color="var(--c-model)" />
+          )}
           <Select label="Asset to move" value={target} onChange={setTarget} options={ASSETS.map((a) => ({ value: a.id, label: `${a.name} (${a.code})` }))} />
           <Slider
             label={`Shift in the expected return of ${targetName}`}
@@ -142,8 +196,17 @@ function AssetFrontier() {
         view && moments ? (
           <>
           <p style={{ margin: '0 0 0.5rem' }}>
-            <span style={{ color: 'var(--c-return)' }}>● dots: assets · ○ ring: market</span> ·{' '}
-            <span style={{ color: 'var(--c-model)' }}>solid curve: frontier · – – dashed: capital market line</span>
+            {mode === 'cml' ? (
+              <>
+                <span style={{ color: 'var(--c-return)' }}>● dots: assets · ○ ring: market</span> ·{' '}
+                <span style={{ color: 'var(--c-model)' }}>solid curve: frontier · – – dashed: capital market line · ○ open dot: investor with γ</span>
+              </>
+            ) : (
+              <>
+                <span style={{ color: 'var(--c-return)' }}>● small dots: assets</span> ·{' '}
+                <span style={{ color: 'var(--c-model)' }}>solid curve: frontier · ● large dots: the two funds</span>
+              </>
+            )}
           </p>
           {picked.length === 0 ? (
             <p>Add at least one asset to see a frontier.</p>
@@ -160,8 +223,24 @@ function AssetFrontier() {
               ))}
               <dt><RichText>{'Risk-free rate $\\Rf{R^f}$'}</RichText></dt>
               <dd style={{ color: 'var(--c-rf)' }}>{pct(moments.rf)}</dd>
-              <dt><RichText>{'Highest Sharpe ratio $SR_{\\max}$'}</RichText></dt>
+              <dt><RichText>{'Highest Sharpe ratio $SR_{\\text{tan}}$'}</RichText></dt>
               <dd style={{ color: 'var(--c-model)' }}>{t ? t.sharpe.toFixed(2) : 'none'}</dd>
+              {investor && (
+                <>
+                  <dt><RichText>{`With $\\gamma = ${gamma}$: in the tangency portfolio, in bills`}</RichText></dt>
+                  <dd style={{ color: 'var(--c-model)' }}>{pct(investor.share, 0)}, {pct(1 - investor.share, 0)}</dd>
+                  <dt><RichText>{'Its volatility $SR_{\\text{tan}}/\\gamma$'}</RichText></dt>
+                  <dd style={{ color: 'var(--c-model)' }}>{pct(investor.volatility)}</dd>
+                </>
+              )}
+              {mode !== 'cml' && view.funds && (
+                <>
+                  <dt><RichText>{isVar ? 'Tip: variance $1/A$, mean $B/A$' : 'Minimum-variance fund $\\mm\\Sigma^{-1}\\vv{1}/A$: mean, volatility'}</RichText></dt>
+                  <dd style={{ color: 'var(--c-model)' }}>{isVar ? `${pct(view.funds.minimum.volatility ** 2, 2)}, ${pct(view.funds.minimum.mean)}` : `${pct(view.funds.minimum.mean)}, ${pct(view.funds.minimum.volatility)}`}</dd>
+                  <dt><RichText>{'Mean fund $\\mm\\Sigma^{-1}\\vv\\mu/B$: mean, volatility'}</RichText></dt>
+                  <dd style={{ color: 'var(--c-model)' }}>{pct(view.funds.meanFund.mean)}, {pct(view.funds.meanFund.volatility)}</dd>
+                </>
+              )}
               <dt>Tangency: mean, volatility</dt>
               <dd style={{ color: 'var(--c-model)' }}>{t ? `${pct(t.mean)}, ${pct(t.volatility)}${tangencyShown ? '' : ' (off the chart)'}` : 'none: the best portfolio would be short'}</dd>
               <dt>Market: mean, volatility</dt>
