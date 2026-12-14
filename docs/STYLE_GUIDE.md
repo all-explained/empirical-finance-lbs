@@ -188,7 +188,6 @@ Rules for the typography:
 | $\xi$; $e_t$, $e_{t+1}$ | — | Units of the asset the saver buys, and income today and next period (Chapter 8): $C_t = e_t - P_t\xi$, $C_{t+1} = e_{t+1} + X_{t+1}\xi$. Chapter 8 does not use Chapter 46's or 53's $\xi$, nor Chapter 38's shock $e_{t+1}$ |
 | $\beta_{i,M}$, $\lambda_M$ | — | Beta of asset $i$ on the SDF and the price of that risk (Chapter 8): $\mathbb{E}[\Ret{R^e_i}] = \beta_{i,M}\lambda_M$, with $\beta_{i,M} = \operatorname{Cov}(\Ret{R^e_i}, \SDF{M})/\operatorname{Var}(\SDF{M})$ and $\lambda_M = -\operatorname{Var}(\SDF{M})/\mathbb{E}[\SDF{M}]$ |
 | $C_t$, $c_t$, $\Delta c_{t+1}$ | — | Consumption, its log, and log consumption growth $c_{t+1} - c_t$. Chapter 8 takes $\Delta c$ normal with Part IX's $\mu_c$ and $\sigma_c$, so $\sigma(\SDF{M})/\mathbb{E}[\SDF{M}] = \sqrt{e^{\gamma^2\sigma_c^2} - 1}$ |
-| $\widehat{SR}$ | — | Sharpe ratio estimated from data (Chapter 8), $\Model{\widehat{SR}}$ when coloured. The Hansen–Jagannathan bound is $\sigma(\SDF{M})/\mathbb{E}[\SDF{M}] \ge |SR|$ for the true $SR$ |
 | $\gamma$ | — | Relative risk aversion, $-C\,u''(C)/u'(C)$, the constant $\gamma$ of power utility. $\gamma$ is used for nothing else: slopes on characteristics are $\hat\xi_{t+1}$ (Part VIII) |
 | $\delta$ | — | Subjective time-discount factor: $\SDF{M_{t+1}} = \delta (C_{t+1}/C_t)^{-\gamma}$. Never $\beta$, which is a factor exposure |
 | $\psi$ | — | Elasticity of intertemporal substitution (Epstein–Zin) |
