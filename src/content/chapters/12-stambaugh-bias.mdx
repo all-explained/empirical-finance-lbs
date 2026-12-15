@@ -5,18 +5,26 @@ chapter: 12
 difficulty: 2
 prerequisites: [5, 9]
 summary: "A persistent predictor whose shocks move with returns makes the predictive slope too large and its t-statistic too optimistic in small samples, and simulation corrects both."
+standard: true
 ---
 
 import StambaughBias from '../../components/plots/StambaughBias';
+import KendallBias from '../../components/plots/KendallBias';
+import ShockSplit from '../../components/plots/ShockSplit';
+import PredictiveSystemDiagram from '../../components/plots/PredictiveSystemDiagram';
+import { MatrixShapes } from '../../components/plots/MatrixShapes';
 import Callout from '../../components/ui/Callout.astro';
-import { Quiz } from '../../components/ui/Quiz';
+import Derivation from '../../components/ui/Derivation.astro';
+import Step from '../../components/ui/Step.astro';
+import SymbolTable from '../../components/ui/SymbolTable.astro';
+import WorkedExample from '../../components/ui/WorkedExample.astro';
 
 ## <span class="section-tag">Hook</span> A slope from a world with nothing to find
 
 In [Chapter 9](/empirical-finance-lbs/chapters/09-time-varying-expected-returns/), the log dividend–price ratio
 at the end of each year forecast the next year's log excess return. On the goyal-welch-annual data, with
-dividend–price ratios from 1926 to 2024 and returns from 1927 to 2025, the slope is 0.042. That uses 99 pairs of
-years. The classical $t$-statistic is 1.07.
+dividend–price ratios from 1926 to 2024 and returns from 1927 to 2025, the estimated slope is $\hat b = 0.042$.
+That uses 99 pairs of years. The classical $t$-statistic is 1.07.
 
 Now imagine a world where returns cannot be forecast at all. The true slope is exactly zero. Give that world the
 same kind of predictor as ours: just as slow, with shocks of the same size and the same link to returns. Draw 99
@@ -33,19 +41,27 @@ Start with the two facts that cause the problem.
 
 **Fact one: the dividend–price ratio moves slowly.** In
 [Chapter 5](/empirical-finance-lbs/chapters/05-persistence-ar1-and-var/) you met the AR(1), a series that
-remembers its last value: $\Signal{x_{t+1}} = \mu_x + \phi\,\Signal{x_t} + v_{t+1}$. On our data the persistence
-of the dividend–price ratio is $\phi = 0.92$ a year. A high ratio today means a high ratio for many years.
+remembers its last value: $\Signal{x_{t+1}} = \mu_x + \phi\,\Signal{x_t} + v_{t+1}$. On our data the estimated
+persistence of the dividend–price ratio is $\hat\phi = 0.92$ a year. A high ratio today means a high ratio for many
+years.
 
 In a short sample, the ordinary least squares (OLS) estimate $\hat\phi$ of a persistent series tends to come out
 **too low**. Here is the reason. OLS measures deviations from the sample mean, not from the true mean. A slow
 series spends long stretches on one side of its true mean, so the sample mean is pulled towards the path that
 happened. Measured from that mean, the deviations look shorter-lived than they are. So the series looks less
-persistent than it is.
+persistent than it is. The figure shows one such path.
+
+<KendallBias client:visible view="path" />
+
+<p class="try-this"><strong>Try this:</strong> the path opens with $\phi = 0.92$ and 99 years, like our data, and a
+true mean of 0. It spends most of the century above 0, so its sample mean is 1.87 shock units. Measured from the
+true mean, OLS finds $\hat\phi = 0.925$. Measured from the sample mean, it finds 0.796. Press "Re-roll the path" a
+few times: the second number is almost always the lower one.</p>
 
 **Fact two: the return and the ratio are hit by the same news.** When good news lifts stock prices, the return
 this year is high. The same price rise makes the dividend–price ratio fall, because the price is in its
 denominator. So the shock to the return, $u_{t+1}$, and the shock to the ratio, $v_{t+1}$, move in opposite
-directions. Their correlation, $\operatorname{corr}(u, v)$, is negative. On our data it is $-0.86$.
+directions. Their correlation, $\operatorname{corr}(u, v)$, is negative. On our data it is estimated at $-0.86$.
 
 Now put the two facts together. In a sample where the ratio's shocks happen to make $\hat\phi$ come out too
 low, the return's shocks are tied to those same shocks. The regression of the return on the ratio sees that
@@ -74,134 +90,355 @@ often.</Callout>
 
 ## <span class="section-tag">Formalisation</span> Where the bias comes from, and how big it is
 
+Each result below has a number, a picture of what it does, and a **Derivation** toggle with every step. Open a
+toggle to follow the algebra, or skip it on a first reading.
+
+<SymbolTable>
+
+| Symbol | Meaning | Size or units | Colour |
+|---|---|---|---|
+| $\Ret{r^e_{t+1}}$ | Log excess return during year $t+1$ | decimal a year | <span class="c-return">return</span> |
+| $\Signal{x_t}$ | Predictor known at the end of year $t$; here the log dividend–price ratio $\Signal{dp_t}$ | log units | <span class="c-signal">signal</span> |
+| $a$, $b$ | Intercept and slope of the return equation: true values | decimal; per log unit | none |
+| $\mu_x$, $\phi$ | Intercept and persistence of the predictor's AR(1): true values | log units; number | none |
+| $\Err{u_{t+1}}$, $\Err{v_{t+1}}$ | Shocks to the return and to the predictor in year $t+1$; $u_{t+1}$ is Chapter 9's $\varepsilon_{t+1}$ | decimal; log units | <span class="c-error">error</span> |
+| $\mm\Sigma_{uv}$; $\sigma_u^2$, $\sigma_{uv}$, $\sigma_v^2$ | Covariance matrix of the pair of shocks, and its entries | $2 \times 2$; decimal² | none |
+| $\operatorname{corr}(u, v)$ | Correlation of the two shocks, $\sigma_{uv}/(\sigma_u\sigma_v)$ | number | none |
+| $T$; $t$ | Pairs of years in the sample, 99; a year, $t = 0, \dots, T - 1$ | count | none |
+| $\bar x$; $S_{xx}$, $S_{xu}$, $S_{xv}$ | Mean of $x_0, \dots, x_{T-1}$; sums $\sum_t (x_t - \bar x)^2$, $\sum_t (x_t - \bar x)u_{t+1}$, $\sum_t (x_t - \bar x)v_{t+1}$ | log units; squared | none |
+| $w_t$, $\vv{w}$ | Weight of year $t$'s shock in the slope, $(x_t - \bar x)/S_{xx}$ (Chapter 3), and the $T$ weights stacked | per log unit; $T \times 1$ | none |
+| $\Err{\vv{u}}$, $\Err{\vv{v}}$, $\Err{\vv{e}}$ | The $T$ shocks $u_{t+1}$, $v_{t+1}$, $e_{t+1}$ stacked | $T \times 1$ | <span class="c-error">error</span> |
+| $\beta_{u,v}$ | Slope of $u$ on $v$ in the population, $\sigma_{uv}/\sigma_v^2$ | number | none |
+| $\Err{e_{t+1}}$ | The part of $u_{t+1}$ that $v_{t+1}$ does not explain | decimal | <span class="c-error">error</span> |
+| $\tilde x_t$, $\sigma_x^2$ | Gap of the predictor from its true mean, $x_t - \mathbb{E}[x]$, and its variance | log units; squared | none |
+| $\Model{\hat b}$, $\Model{\hat\phi}$, $\hat\beta_{u,v}$, $\hat{\mm\Sigma}_{uv}$ | OLS estimates of $b$, $\phi$, $\beta_{u,v}$ and $\mm\Sigma_{uv}$ | as above | <span class="c-model">model</span> |
+| $\Model{\hat b^{\text{adj}}}$ | Slope with its estimated bias taken out | per log unit | <span class="c-model">model</span> |
+| $t(\hat b)$; $t_i$ | Classical $t$-statistic of $\hat b$; the same statistic in simulated sample $i$ | number | none |
+| $t^{\text{sim}}_{5\%}$, $p^{\text{sim}}$ | Simulated one-sided 5% cut-off, and simulated $p$-value | number; share | none |
+
+</SymbolTable>
+
 ### The predictive system
 
-Write the model as two equations. The return equation is the predictive regression of Chapter 9 at a one-period
-horizon. The predictor equation is an AR(1):
+Write the model as two equations. The return equation is the predictive regression of Chapter 9 at a one-year
+horizon (Chapter 9's equation 9.3). The predictor equation is the AR(1) of Chapter 5:
 
 $$
-\begin{aligned}
-\Ret{r^e_{t+1}} &= a + b\,\Signal{x_t} + \Err{u_{t+1}}, \\
-\Signal{x_{t+1}} &= \mu_x + \phi\,\Signal{x_t} + \Err{v_{t+1}}.
-\end{aligned}
+\begin{gathered}
+\Ret{r^e_{t+1}} = a + b\,\Signal{x_t} + \Err{u_{t+1}}, \\
+\Signal{x_{t+1}} = \mu_x + \phi\,\Signal{x_t} + \Err{v_{t+1}}.
+\end{gathered} \eqtag{12.1}
 $$
 
-Here $\Ret{r^e_{t+1}}$ is the log excess return and $\Signal{x_t}$ is the predictor, for us the log dividend–price
-ratio $\Signal{dp_t}$. The shocks $\Err{u}$ and $\Err{v}$ cannot be forecast from anything known at $t$, and they
-are independent over time. But shocks in the same period can be correlated. Write their covariance and the
-variance of the predictor's shock as
+Both equations use the same regressor $\Signal{x_t}$. Chapter 9 named the return's shock $\varepsilon_{t+1}$; here it
+is $\Err{u_{t+1}}$, Stambaugh's letter, so that the two shocks read as a pair. The diagram draws (12.1) as arrows
+from one year to the next.
+
+<PredictiveSystemDiagram />
+
+The shocks cannot be forecast from anything known at $t$, they are independent from one year to the next, and
+they are normal. But the two shocks of the same year can be correlated. Their variances and covariance fill a
+$2 \times 2$ matrix:
 
 $$
-\begin{aligned}
-\sigma_{uv} &= \operatorname{Cov}(\Err{u_{t+1}}, \Err{v_{t+1}}), \\
-\sigma_v^2 &= \operatorname{Var}(\Err{v_{t+1}}).
-\end{aligned}
+\operatorname{Var}\begin{pmatrix} \Err{u_{t+1}} \\ \Err{v_{t+1}} \end{pmatrix} = \dims{\mm\Sigma_{uv}}{2 \times 2} =
+\begin{pmatrix} \sigma_u^2 & \sigma_{uv} \\ \sigma_{uv} & \sigma_v^2 \end{pmatrix},
+\qquad \operatorname{corr}(u, v) = \frac{\sigma_{uv}}{\sigma_u\sigma_v}. \eqtag{12.2}
 $$
 
-The sample has $T$ periods: pairs $(\Signal{x_t}, \Ret{r^e_{t+1}})$ for $t = 0, \dots, T - 1$. Both equations use the
-same regressor $\Signal{x_t}$, so both have the same sample mean $\bar x = \tfrac1T \sum_t \Signal{x_t}$.
+On our data, with the residuals of the two OLS fits in place of the shocks, the estimate is
+$\hat\sigma_u^2 = 0.0375$, $\hat\sigma_{uv} = -0.0352$ and $\hat\sigma_v^2 = 0.0450$, so the estimated correlation is
+$-0.86$. The scatter draws (12.2): one dot per year, the ratio's shock across and the return's shock up. The cloud
+tilts down because $\hat\sigma_{uv} < 0$.
 
-### Step 1: write each estimation error as a ratio
+<ShockSplit client:visible />
 
-The OLS slope is $\hat b = \sum_t (\Signal{x_t} - \bar x)\,\Ret{r^e_{t+1}} \big/ \sum_t (\Signal{x_t} - \bar x)^2$.
-Substitute the return equation for $\Ret{r^e_{t+1}}$. The constant $a$ drops out, because the deviations
-$\Signal{x_t} - \bar x$ add up to zero. The term $b\,\Signal{x_t}$ gives back $b$, because
-$\sum_t (\Signal{x_t} - \bar x)\Signal{x_t} = \sum_t (\Signal{x_t} - \bar x)^2$. What is left is the error:
+<p class="try-this"><strong>Try this:</strong> the widget opens at 2008. That year the ratio's shock was
+$\hat v = 0.483$ and the return's shock $\hat u = -0.514$: prices fell, so the ratio jumped and the return
+collapsed. Move the year to 1937 and 1931, the two largest rises of the ratio: both sit far down on the right.</p>
 
-$$
-\hat b - b = \frac{\sum_t (\Signal{x_t} - \bar x)\,\Err{u_{t+1}}}{\sum_t (\Signal{x_t} - \bar x)^2}.
-$$
+The negative covariance is not a coincidence of our sample. It follows from the return identity of Chapter 10.
 
-The AR(1) is also a regression on $\Signal{x_t}$, with $\Signal{x_{t+1}}$ on the left. The same steps give
+<Derivation title="Why the two shocks move against each other">
+<Step tex="r_{t+1} \approx \kappa + \rho\,\Signal{pd_{t+1}} + \Delta d_{t+1} - \Signal{pd_t}" why="Chapter 10's equation 10.4, the straight-line version of the log total return" />
+<Step tex="r_{t+1} \approx \kappa - \rho\,\Signal{dp_{t+1}} + \Delta d_{t+1} + \Signal{dp_t}" why="$pd = -dp$" />
+<Step tex="r_{t+1} \approx (\kappa - \rho\mu_x) + (1 - \rho\phi)\,\Signal{dp_t} + \Delta d_{t+1} - \rho\,\Err{v_{t+1}}" why="put the AR(1) of (12.1), with $x = dp$, in place of $dp_{t+1}$, and group the terms" />
+<Step tex="\Delta d_{t+1} = a_d + b_d\,\Signal{dp_t} + u^d_{t+1}" why="regress dividend growth on $dp_t$, as in Chapter 10; $u^d_{t+1}$ is the part that $dp_t$ cannot forecast" />
+<Step tex="u^r_{t+1} \approx u^d_{t+1} - \rho\,\Err{v_{t+1}}" why="put step 4 into step 3. Constants and $dp_t$ terms are forecast at $t$; what is left is the return's own shock $u^r_{t+1}$" />
+<Step tex="\frac{\operatorname{Cov}(u^r_{t+1}, \Err{v_{t+1}})}{\sigma_v^2} \approx \frac{\operatorname{Cov}(u^d_{t+1}, \Err{v_{t+1}})}{\sigma_v^2} - \rho" why="take the covariance of step 5 with $v_{t+1}$ and divide by $\sigma_v^2 = \operatorname{Cov}(v, v)$" />
+<Step tex="-0.969 + 0.210 = -0.759" why="on goyal-welch-annual, 1926–2025: $\rho$ from this sample's mean $pd$, and the slope of the dividend-growth residual on $\hat v$" />
+<Step tex="\hat\sigma_{uv}/\hat\sigma_v^2 = -0.776 \text{ (total return)}, \quad -0.781 \text{ (excess return)}" why="the direct estimates; the gap to step 7 is the linearisation error, and the bill rate, known at $t$, barely moves the slope" />
+</Derivation>
 
-$$
-\hat\phi - \phi = \frac{\sum_t (\Signal{x_t} - \bar x)\,\Err{v_{t+1}}}{\sum_t (\Signal{x_t} - \bar x)^2}.
-$$
+A rise in the ratio of one unit lowers the return by about $\rho \approx 0.97$ through the price, and news about
+dividends offsets a little of that. So the covariance is negative for any persistent valuation ratio, not only
+in our sample.
 
-The two errors have the same denominator. They differ only in which shock is in the numerator.
+### Two estimation errors with the same weights
 
-### Step 2: split the return shock
-
-Regress the return shock on the predictor's shock in the population. The slope of that regression is
-$c = \sigma_{uv}/\sigma_v^2$, so
-
-$$
-\Err{u_{t+1}} = c\,\Err{v_{t+1}} + e_{t+1}, \qquad c = \frac{\sigma_{uv}}{\sigma_v^2}.
-$$
-
-The rest, $e_{t+1}$, is uncorrelated with $\Err{v_{t+1}}$ by construction. With normal shocks, uncorrelated means
-independent, so $e$ is independent of every $\Err{v}$ at every date.
-
-### Step 3: substitute
-
-Write $S = \sum_t (\Signal{x_t} - \bar x)^2$ for the common denominator. Put the split into the numerator of
-$\hat b - b$, and use Step 1 for the part with $\Err{v}$:
+The OLS slope of the return equation is Chapter 3's slope with $y_t = \Ret{r^e_{t+1}}$. Put the true model (12.1)
+into it, and the estimation error is a weighted sum of the return's shocks. The AR(1) is a regression on the same
+$\Signal{x_t}$, so its error is a sum of the predictor's shocks with the *same* weights:
 
 $$
-\begin{aligned}
-\hat b - b &= c\,\frac{\sum_t (\Signal{x_t} - \bar x)\,\Err{v_{t+1}}}{S} \\
-&\quad + \frac{\sum_t (\Signal{x_t} - \bar x)\,e_{t+1}}{S} \\
-&= c\,(\hat\phi - \phi) + \frac{\sum_t (\Signal{x_t} - \bar x)\,e_{t+1}}{S}.
-\end{aligned}
+\begin{gathered}
+\Model{\hat b} - b = \sum_{t=0}^{T-1} w_t\,\Err{u_{t+1}} = \dims{\vv{w}'}{1 \times T}\,\dims{\Err{\vv{u}}}{T \times 1}, \\
+\Model{\hat\phi} - \phi = \sum_{t=0}^{T-1} w_t\,\Err{v_{t+1}} = \vv{w}'\dims{\Err{\vv{v}}}{T \times 1}, \\
+w_t = \frac{\Signal{x_t} - \bar x}{S_{xx}}, \qquad S_{xx} = \sum_{t=0}^{T-1} (\Signal{x_t} - \bar x)^2.
+\end{gathered} \eqtag{12.3}
 $$
 
-### Step 4: take expectations
+The figure draws (12.3) as one product: the row of $T$ weights times the two columns of shocks gives both errors at
+once.
 
-The path of the predictor is built from its starting value and the shocks $\Err{v}$ only. So $e$ is independent
-of every $\Signal{x_t}$. Fix the path of $\Signal{x}$. Then the last fraction is a weighted sum of the $e$'s, and
-each $e$ has mean zero. So the last term has mean zero for every path, and therefore on average too. That leaves
+<MatrixShapes
+  title="One row of weights, two columns of shocks: (12.3)"
+  ariaLabel="A 1 by 2 box holding the two estimation errors, b hat minus b and phi hat minus phi, equals a long 1 by T row of weights w prime times a tall T by 2 block whose columns are the return shocks u and the predictor shocks v."
+  caption="Drawn with $T$ = 8 for space; the data have $T$ = 99. The weights depend only on the path of $\Signal{x}$. Whatever they do to the column $\Err{\vv{v}}$, they also do to $\Err{\vv{u}}$."
+  terms={[
+    { tex: "\\begin{bmatrix}\\Model{\\hat b} - b & \\Model{\\hat\\phi} - \\phi\\end{bmatrix}", rows: 1, cols: 2, dims: "1 \\times 2", color: "var(--c-model)" },
+    { op: "=" },
+    { tex: "\\vv{w}'", rows: 1, cols: 8, dims: "1 \\times T" },
+    { op: "\\times" },
+    { tex: "\\begin{bmatrix}\\Err{\\vv{u}} & \\Err{\\vv{v}}\\end{bmatrix}", rows: 8, cols: 2, dims: "T \\times 2", color: "var(--c-error)" },
+  ]}
+/>
+
+<Derivation title="Where the two error sums (12.3) come from">
+<Step tex="\Ret{r^e_{t+1}} = a + b\,\Signal{x_t} + \Err{u_{t+1}}" why="the return equation of (12.1), for $t = 0, \dots, T - 1$" />
+<Step tex="\bar r = a + b\,\bar x + \Err{\bar u}" why="average both sides over the $T$ pairs: $\bar r$, $\bar x$ and $\bar u$ are the means of $r^e_{t+1}$, $x_t$ and $u_{t+1}$" />
+<Step tex="\Ret{r^e_{t+1}} - \bar r = b\,(\Signal{x_t} - \bar x) + (\Err{u_{t+1}} - \Err{\bar u})" why="subtract step 2 from step 1: the intercept drops out" />
+<Step tex="\sum_t (\Signal{x_t} - \bar x)(\Ret{r^e_{t+1}} - \bar r) = b\,S_{xx} + \sum_t (\Signal{x_t} - \bar x)(\Err{u_{t+1}} - \Err{\bar u})" why="multiply both sides by $x_t - \bar x$ and add up over $t$; $S_{xx}$ is the sum of $(x_t - \bar x)^2$" />
+<Step tex="\sum_t (\Signal{x_t} - \bar x)\,\Err{\bar u} = \Err{\bar u}\sum_t (\Signal{x_t} - \bar x) = 0" why="$\bar u$ is the same in every term, and deviations from a mean add up to zero" />
+<Step tex="\Model{\hat b} = \frac{\sum_t (\Signal{x_t} - \bar x)(\Ret{r^e_{t+1}} - \bar r)}{S_{xx}} = b + \frac{S_{xu}}{S_{xx}}" why="Chapter 3's equation 3.4, the slope $S_{xy}/S_{xx}$; then divide step 4 by $S_{xx}$ and drop the zero of step 5. $S_{xu} = \sum_t (x_t - \bar x)u_{t+1}$" />
+<Step tex="\Model{\hat b} - b = \sum_t \frac{\Signal{x_t} - \bar x}{S_{xx}}\,\Err{u_{t+1}} = \sum_t w_t\,\Err{u_{t+1}}" why="write $S_{xu}/S_{xx}$ term by term and name each weight $w_t$, as in Chapter 3's equation 3.7" />
+<Step tex="\sum_t w_t\,\Err{u_{t+1}} = \vv{w}'\Err{\vv{u}}" why="a row times a column multiplies entry by entry and adds up" />
+<Step tex="\Model{\hat\phi} - \phi = \frac{S_{xv}}{S_{xx}} = \vv{w}'\Err{\vv{v}}" why="steps 1 to 8 with $x_{t+1}$, $\mu_x$, $\phi$ and $v_{t+1}$ in place of $r^e_{t+1}$, $a$, $b$ and $u_{t+1}$. The regressor is the same $x_t$, so $\bar x$, $S_{xx}$ and the weights are the same. This is (12.3)" />
+</Derivation>
+
+### Split the return shock
+
+Regress the return shock on the predictor's shock in the population. Its slope $\beta_{u,v}$ is a covariance over
+a variance, as every one-regressor slope is (Chapter 3), and what it leaves, $\Err{e_{t+1}}$, is uncorrelated with
+$\Err{v_{t+1}}$:
 
 $$
-\mathbb{E}[\hat b - b] = \frac{\sigma_{uv}}{\sigma_v^2}\;\mathbb{E}[\hat\phi - \phi].
+\begin{gathered}
+\Err{u_{t+1}} = \undernote{\beta_{u,v}\,\Err{v_{t+1}}}{moves with v} + \undernote{\Err{e_{t+1}}}{the rest}, \\
+\beta_{u,v} = \frac{\sigma_{uv}}{\sigma_v^2}, \qquad \operatorname{Cov}(\Err{e_{t+1}}, \Err{v_{t+1}}) = 0.
+\end{gathered} \eqtag{12.4}
 $$
 
-This is exact under the model. It says that the slope inherits the bias of $\hat\phi$, scaled by $c$. If the shocks
-are uncorrelated, $c = 0$ and there is no bias, however persistent the predictor is.
+The scatter above draws (12.4) on the data. The line through the origin has the slope
+$\hat\beta_{u,v} = -0.781$. For the chosen year, the solid stick up to the line is $\hat\beta_{u,v}\hat v$ and the
+dashed stick is $\hat e$. In 2008, $\hat\beta_{u,v}\hat v = -0.377$ and $\hat e = -0.137$.
 
-### Step 5: the bias of $\hat\phi$
+<Derivation title="Why this slope leaves a rest uncorrelated with v (12.4)">
+<Step tex="\Err{e_{t+1}} = \Err{u_{t+1}} - \beta\,\Err{v_{t+1}}" why="the rest, for any number $\beta$" />
+<Step tex="\operatorname{Cov}(\Err{e_{t+1}}, \Err{v_{t+1}}) = \sigma_{uv} - \beta\,\sigma_v^2" why="covariance is linear in each argument, and $\operatorname{Cov}(v, v) = \sigma_v^2$, from (12.2)" />
+<Step tex="\sigma_{uv} - \beta\,\sigma_v^2 = 0 \iff \beta = \frac{\sigma_{uv}}{\sigma_v^2} = \beta_{u,v}" why="set step 2 to zero and divide by $\sigma_v^2 > 0$" />
+<Step tex="\beta_{u,v} = \operatorname{corr}(u, v)\,\frac{\sigma_u}{\sigma_v}" why="put $\sigma_{uv} = \operatorname{corr}(u, v)\,\sigma_u\sigma_v$, from (12.2), into step 3" />
+<Step tex="\operatorname{Var}(\Err{e_{t+1}}) = \sigma_u^2 - 2\beta_{u,v}\sigma_{uv} + \beta_{u,v}^2\sigma_v^2" why="the variance of $u - \beta v$: $\operatorname{Var}(u) - 2\beta\operatorname{Cov}(u, v) + \beta^2\operatorname{Var}(v)$" />
+<Step tex="= \sigma_u^2 - \frac{\sigma_{uv}^2}{\sigma_v^2} = \sigma_u^2\big(1 - \operatorname{corr}(u, v)^2\big)" why="put in $\beta_{u,v} = \sigma_{uv}/\sigma_v^2$: the last two terms are $-2\sigma_{uv}^2/\sigma_v^2 + \sigma_{uv}^2/\sigma_v^2$; then step 4" />
+<Step tex="\Err{e_{t+1}} \text{ and } \Err{v_{t+1}} \text{ are independent}" why="both are linear in the normal pair $(u_{t+1}, v_{t+1})$, so they are jointly normal, and uncorrelated normal variables are independent (next toggle)" />
+<Step tex="\Err{e_{t+1}} \text{ is independent of } \Signal{x_0} \text{ and of every } \Err{v_{s}}" why="shocks of different years are independent, and $x_0$ is set before any shock of the sample" />
+</Derivation>
 
-For an AR(1) with an estimated mean, a classic approximation for the bias of $\hat\phi$ is
+<Derivation title="Uncorrelated normal variables are independent">
+<Step tex="f(\vv{z}) = \frac{1}{2\pi\,\lvert\mm\Sigma\rvert^{1/2}}\exp\!\Big(-\tfrac12\,\vv{z}'\mm\Sigma^{-1}\vv{z}\Big), \qquad \vv{z} = \begin{pmatrix} e \\ v \end{pmatrix}" why="the density of a normal pair with mean zero and covariance matrix $\Sigma$; $\lvert\Sigma\rvert$ is its determinant" />
+<Step tex="\mm\Sigma = \begin{pmatrix} \sigma_e^2 & 0 \\ 0 & \sigma_v^2 \end{pmatrix}, \quad \mm\Sigma^{-1} = \begin{pmatrix} 1/\sigma_e^2 & 0 \\ 0 & 1/\sigma_v^2 \end{pmatrix}, \quad \lvert\mm\Sigma\rvert = \sigma_e^2\sigma_v^2" why="the covariance is zero, so the matrix is diagonal; a diagonal matrix inverts entry by entry" />
+<Step tex="\vv{z}'\mm\Sigma^{-1}\vv{z} = \frac{e^2}{\sigma_e^2} + \frac{v^2}{\sigma_v^2}" why="multiply out the row, the diagonal matrix and the column" />
+<Step tex="f(e, v) = \frac{e^{-e^2/(2\sigma_e^2)}}{\sqrt{2\pi}\,\sigma_e}\cdot\frac{e^{-v^2/(2\sigma_v^2)}}{\sqrt{2\pi}\,\sigma_v}" why="put steps 2 and 3 into step 1: $e^{a + b} = e^a e^b$ and $2\pi = \sqrt{2\pi}\sqrt{2\pi}$" />
+<Step tex="f(e, v) = f_e(e)\,f_v(v)" why="each factor is a normal density on its own; a joint density that is the product of the two is what independence means" />
+</Derivation>
+
+### The slope's error follows the persistence's error
+
+Now put the split (12.4) into the error of the slope (12.3). Sample by sample, the slope's error is
+$\beta_{u,v}$ times the persistence's error, plus a rest built from $\Err{e}$:
 
 $$
-\mathbb{E}[\hat\phi - \phi] \approx -\frac{1 + 3\phi}{T}.
+\Model{\hat b} - b = \undernote{\beta_{u,v}\,(\Model{\hat\phi} - \phi)}{inherited} + \undernote{\vv{w}'\dims{\Err{\vv{e}}}{T \times 1}}{the rest}. \eqtag{12.5}
 $$
 
-We state this one without proof: its derivation is a long expansion of a ratio of random sums. You can check it
-in the widget instead. The readout shows the formula next to the average of $\hat\phi - \phi$ over the simulated
-samples. Put the two results together:
+The rest has mean zero, because $\Err{\vv{e}}$ is independent of the weights. So on average only the inherited
+part is left:
 
 $$
-\mathbb{E}[\hat b - b] \approx -\frac{\sigma_{uv}}{\sigma_v^2}\cdot\frac{1 + 3\phi}{T}.
+\mathbb{E}[\Model{\hat b} - b] = \beta_{u,v}\;\mathbb{E}[\Model{\hat\phi} - \phi]. \eqtag{12.6}
+$$
+
+This is exact under the model. The slope inherits the bias of $\hat\phi$, scaled by $\beta_{u,v}$. If the shocks
+are uncorrelated, $\beta_{u,v} = 0$ and there is no bias, however persistent the predictor is. The "slope against
+persistence" view of the widget draws both results: each sample is a dot, (12.5) says the dots scatter around the
+dashed line of slope $\beta_{u,v}$ through the origin, and (12.6) says their average sits on that line.
+
+<StambaughBias client:visible initialPreset initialView="scatter" />
+
+<p class="try-this"><strong>Try this:</strong> the view opens in the world calibrated to our data, with
+$\beta_{u,v} = -0.781$. The cloud lies along the line, and its average sits at $-0.041$ across and 0.033 up: indeed
+$-0.781 \times -0.041 = 0.032$, the same up to simulation noise. Now set the correlation to 0: the line turns flat,
+and the cloud is a round blob centred at zero height.</p>
+
+<Derivation title="Sample by sample (12.5)">
+<Step tex="\Model{\hat b} - b = \vv{w}'\Err{\vv{u}}" why="(12.3)" />
+<Step tex="\Err{\vv{u}} = \beta_{u,v}\,\Err{\vv{v}} + \Err{\vv{e}}" why="(12.4) for each year $t + 1 = 1, \dots, T$, stacked into columns" />
+<Step tex="\Model{\hat b} - b = \vv{w}'(\beta_{u,v}\,\Err{\vv{v}} + \Err{\vv{e}}) = \beta_{u,v}\,\vv{w}'\Err{\vv{v}} + \vv{w}'\Err{\vv{e}}" why="put step 2 into step 1; a row times a sum is the sum of the products, and the number $\beta_{u,v}$ comes out" />
+<Step tex="\Model{\hat b} - b = \beta_{u,v}\,(\Model{\hat\phi} - \phi) + \vv{w}'\Err{\vv{e}}" why="$\vv{w}'\vv{v} = \hat\phi - \phi$ by (12.3). This is (12.5)" />
+</Derivation>
+
+<Derivation title="Taking the average (12.6)">
+<Step tex="w_t = \frac{\Signal{x_t} - \bar x}{S_{xx}} \text{ depends only on } \Signal{x_0}, \dots, \Signal{x_{T-1}}" why="by (12.3), the weights use only the path of the predictor" />
+<Step tex="\Signal{x_0}, \dots, \Signal{x_{T-1}} \text{ are built from } \Signal{x_0}, \Err{v_1}, \dots, \Err{v_{T-1}}" why="run the AR(1) of (12.1) forward from $x_0$: each year adds $\mu_x$, $\phi$ times the last value and a shock $v$" />
+<Step tex="\mathbb{E}[\Err{e_{t+1}} \mid \Signal{x_0}, \dots, \Signal{x_{T-1}}] = \mathbb{E}[\Err{e_{t+1}}] = 0" why="$e_{t+1}$ is independent of $x_0$ and of every $v$ (the toggle of (12.4)), so knowing the path does not change its mean" />
+<Step tex="\mathbb{E}[\vv{w}'\Err{\vv{e}} \mid \text{path}] = \sum_t w_t\,\mathbb{E}[\Err{e_{t+1}} \mid \text{path}] = 0" why="given the path, each $w_t$ is a fixed number, so it comes out of the expectation; then step 3" />
+<Step tex="\mathbb{E}[\vv{w}'\Err{\vv{e}}] = \mathbb{E}\big[\mathbb{E}[\vv{w}'\Err{\vv{e}} \mid \text{path}]\big] = 0" why="the law of iterated expectations: the average over all paths of the average given each path is the overall average" />
+<Step tex="\mathbb{E}[\Model{\hat b} - b] = \beta_{u,v}\,\mathbb{E}[\Model{\hat\phi} - \phi]" why="take the expectation of (12.5): $\beta_{u,v}$ is a constant, and step 5 removes the rest. This is (12.6)" />
+</Derivation>
+
+### The bias of $\hat\phi$
+
+It remains to find $\mathbb{E}[\hat\phi - \phi]$. For an AR(1) with an estimated mean, a classic result due to
+Kendall (1954) gives it to first order, that is, up to terms that shrink faster than $1/T$:
+
+$$
+\mathbb{E}[\Model{\hat\phi} - \phi] \approx \undernote{-\frac{1 + \phi}{T}}{mean part} \;\undernote{-\;\frac{2\phi}{T}}{ratio part} = -\frac{1 + 3\phi}{T}. \eqtag{12.7}
+$$
+
+The two parts have two causes. The **mean part** is Fact one: it comes from measuring $\Signal{x}$ from its sample
+mean. It is there even when $\phi = 0$. The **ratio part** comes from dividing two random sums that move together;
+it would be there even if the true mean were known. The figure checks (12.7) against simulation. The vertical axis
+is $T$ times the bias, so the two formulas are the lines $-2\phi$ and $-(1 + 3\phi)$, and the shaded band between
+them is the mean part.
+
+<KendallBias client:visible view="bias" />
+
+<p class="try-this"><strong>Try this:</strong> up to $\phi = 0.8$ the dots sit on their lines. At $\phi = 0.92$, our
+$\hat\phi$, the formula gives $-0.0380$ and the simulation $-0.0408$. At $\phi = 0.99$ the gap opens: $-0.0401$
+against $-0.0498$. Near 1, the first-order formula understates the bias.</p>
+
+The derivation takes four toggles: facts about the AR(1), a rule for the average of a ratio, then each part. A reason such as "facts, step 5" points to a step of the first toggle.
+
+<Derivation title="Facts about a stationary AR(1)">
+<Step tex="\mathbb{E}[x] = \frac{\mu_x}{1 - \phi}, \qquad \mu_x = (1 - \phi)\,\mathbb{E}[x]" why="Chapter 5: take the mean of both sides of the AR(1), with the same mean every year" />
+<Step tex="\tilde x_{t+1} = \phi\,\tilde x_t + \Err{v_{t+1}}" why="subtract $\mathbb{E}[x]$ from both sides of the AR(1) and use step 1: $\mu_x - \mathbb{E}[x] = -\phi\,\mathbb{E}[x]$" />
+<Step tex="\sigma_x^2 = \phi^2\sigma_x^2 + \sigma_v^2 \;\Rightarrow\; \sigma_x^2 = \frac{\sigma_v^2}{1 - \phi^2}" why="take the variance of step 2: $\tilde x_t$ is built from shocks before $t+1$, so it is independent of $v_{t+1}$, and the variance is the same every year" />
+<Step tex="\tilde x_s = \phi^{s-t}\,\tilde x_t + \phi^{s-t-1}\Err{v_{t+1}} + z, \qquad s \ge t + 1" why="apply step 2 $s - t$ times. $z = \sum_{j=2}^{s-t}\phi^{s-t-j}v_{t+j}$ collects the shocks after $t+1$; it has mean zero and is independent of $\tilde x_t$ and $v_{t+1}$" />
+<Step tex="\mathbb{E}[\tilde x_s\Err{v_{t+1}}] = \phi^{s-t-1}\sigma_v^2 \text{ for } s \ge t + 1, \qquad 0 \text{ for } s \le t" why="multiply step 4 by $v_{t+1}$ and average: only the middle term survives. For $s \le t$, $\tilde x_s$ comes before the shock $v_{t+1}$" />
+<Step tex="\Model{\hat\phi} \text{ and the sums } S_{xx}, S_{xv} \text{ do not change if } \Signal{x_t} \text{ is replaced by } \tilde x_t" why="subtracting a constant from every $x_t$ moves $\bar x$ by the same constant, so every $x_t - \bar x$ stays. From here on take $\mathbb{E}[x] = 0$, so $x_t = \tilde x_t$" />
+</Derivation>
+
+<Derivation title="The average of a ratio of two random sums">
+<Step tex="\Model{\hat\phi} - \phi = \frac{S_{xv}}{S_{xx}}" why="(12.3)" />
+<Step tex="S_{xx} = \mathbb{E}[S_{xx}]\,(1 + \Delta_{xx}), \qquad \Delta_{xx} = \frac{S_{xx} - \mathbb{E}[S_{xx}]}{\mathbb{E}[S_{xx}]}" why="write the denominator as its mean times one plus a relative surprise $\Delta_{xx}$ (a share, not a change over time), which shrinks like $1/\sqrt{T}$" />
+<Step tex="\frac{1}{1 + \Delta_{xx}} = 1 - \Delta_{xx} + \Delta_{xx}^2 - \dots \approx 1 - \Delta_{xx}" why="the geometric sum (Chapter 10) with ratio $-\Delta_{xx}$; the dropped terms change the final average only by terms that shrink faster than $1/T$" />
+<Step tex="\frac{S_{xv}}{S_{xx}} \approx \frac{S_{xv}}{\mathbb{E}[S_{xx}]}\,(1 - \Delta_{xx})" why="put steps 2 and 3 into step 1" />
+<Step tex="\mathbb{E}[\Model{\hat\phi} - \phi] \approx \frac{\mathbb{E}[S_{xv}]}{\mathbb{E}[S_{xx}]} - \frac{\mathbb{E}[S_{xv}\,\Delta_{xx}]}{\mathbb{E}[S_{xx}]}" why="take the average: $\mathbb{E}[S_{xx}]$ is a number, and the average of a difference is the difference of the averages" />
+<Step tex="\mathbb{E}[S_{xv}\,\Delta_{xx}] = \frac{\mathbb{E}\big[S_{xv}(S_{xx} - \mathbb{E}[S_{xx}])\big]}{\mathbb{E}[S_{xx}]} = \frac{\operatorname{Cov}(S_{xv}, S_{xx})}{\mathbb{E}[S_{xx}]}" why="the definition of $\Delta_{xx}$; and $\mathbb{E}[X(Y - \mathbb{E}Y)] = \operatorname{Cov}(X, Y)$" />
+<Step tex="\mathbb{E}[\Model{\hat\phi} - \phi] \approx \undernote{\frac{\mathbb{E}[S_{xv}]}{\mathbb{E}[S_{xx}]}}{mean part} - \undernote{\frac{\operatorname{Cov}(S_{xv}, S_{xx})}{\mathbb{E}[S_{xx}]^2}}{ratio part}" why="put step 6 into step 5" />
+</Derivation>
+
+<Derivation title="The mean part −(1 + φ)/T">
+<Step tex="S_{xv} = \sum_t (\Signal{x_t} - \bar x)\Err{v_{t+1}} = \sum_t \Signal{x_t}\Err{v_{t+1}} - T\,\bar x\,\Err{\bar v}" why="multiply out; $\sum_t \bar x\,v_{t+1} = \bar x \cdot T\bar v$, with $\bar v$ the mean of $v_1, \dots, v_T$" />
+<Step tex="\mathbb{E}\Big[\sum_t \Signal{x_t}\Err{v_{t+1}}\Big] = 0" why="facts, step 5, with $s = t$: each $x_t$ comes before its $v_{t+1}$" />
+<Step tex="T\,\bar x\,\Err{\bar v} = \frac{1}{T}\sum_{t}\sum_{s}\Signal{x_t}\Err{v_{s+1}}" why="$\bar x = \tfrac1T\sum_t x_t$ and $\bar v = \tfrac1T\sum_s v_{s+1}$; multiply the two sums out" />
+<Step tex="\sum_{s=0}^{t-1}\mathbb{E}[\Signal{x_t}\Err{v_{s+1}}] = \sigma_v^2(\phi^{t-1} + \dots + \phi + 1) \approx \frac{\sigma_v^2}{1 - \phi}" why="facts, step 5: only shocks before $x_t$ count, the last one with weight 1, the one before with $\phi$, and so on; the geometric sum, near its limit for all but the first few $t$" />
+<Step tex="\mathbb{E}[S_{xv}] \approx 0 - \frac{1}{T}\cdot T\cdot\frac{\sigma_v^2}{1 - \phi} = -\frac{\sigma_v^2}{1 - \phi}" why="steps 1 to 4: $T$ values of $t$, each adding about $\sigma_v^2/(1 - \phi)$; the first few years change this by a share that shrinks like $1/T$" />
+<Step tex="\mathbb{E}[S_{xx}] \approx T\,\sigma_x^2 = \frac{T\,\sigma_v^2}{1 - \phi^2}" why="$T$ squared deviations, each with mean close to $\sigma_x^2$ (the sample mean removes a share that shrinks like $1/T$); then facts, step 3" />
+<Step tex="\frac{\mathbb{E}[S_{xv}]}{\mathbb{E}[S_{xx}]} \approx -\frac{\sigma_v^2}{1 - \phi}\cdot\frac{1 - \phi^2}{T\,\sigma_v^2} = -\frac{1 - \phi^2}{T(1 - \phi)}" why="divide step 5 by step 6" />
+<Step tex="= -\frac{(1 - \phi)(1 + \phi)}{T(1 - \phi)} = -\frac{1 + \phi}{T}" why="$1 - \phi^2 = (1 - \phi)(1 + \phi)$; cancel $1 - \phi$" />
+</Derivation>
+
+<Derivation title="The ratio part −2φ/T, and (12.7)">
+<Step tex="\operatorname{Cov}(S_{xv}, S_{xx}) \approx \operatorname{Cov}\Big(\sum_t \Signal{x_t}\Err{v_{t+1}}, \sum_s \Signal{x_s^2}\Big)" why="the terms with $\bar x$ change the covariance only by an amount that adds less than $1/T$ to the bias" />
+<Step tex="= \sum_t\sum_s \mathbb{E}\big[\Signal{x_t}\Err{v_{t+1}}\Signal{x_s^2}\big]" why="the first sum has mean zero (step 2 of the last toggle), so the covariance is the average of the product" />
+<Step tex="\mathbb{E}\big[\Signal{x_t}\Err{v_{t+1}}\Signal{x_s^2}\big] = 0 \text{ for } s \le t" why="$v_{t+1}$ is independent of $x_t$ and $x_s$, and has mean zero" />
+<Step tex="\Signal{x_s^2} = \phi^{2(s-t)}\Signal{x_t^2} + \phi^{2(s-t-1)}\Err{v_{t+1}^2} + z^2 + 2\phi^{2(s-t)-1}\Signal{x_t}\Err{v_{t+1}} + 2\phi^{s-t}\Signal{x_t}z + 2\phi^{s-t-1}\Err{v_{t+1}}z" why="for $s \ge t + 1$, square facts, step 4: $(A + B + C)^2 = A^2 + B^2 + C^2 + 2AB + 2AC + 2BC$" />
+<Step tex="\mathbb{E}[\Signal{x_t^3}]\,\mathbb{E}[\Err{v}] = 0, \quad \mathbb{E}[\Signal{x_t}]\,\mathbb{E}[\Err{v^3}] = 0, \quad \mathbb{E}[\Signal{x_t}]\,\mathbb{E}[\Err{v}]\,\mathbb{E}[z^2] = 0, \quad \dots" why="multiply each term of step 4 by $x_t v_{t+1}$ and average. $x_t$, $v_{t+1}$ and $z$ are independent, so each average is a product of averages, and all but the fourth term contain a factor $\mathbb{E}[x_t]$, $\mathbb{E}[v]$ or $\mathbb{E}[z]$, which are zero" />
+<Step tex="\mathbb{E}\big[\Signal{x_t}\Err{v_{t+1}}\Signal{x_s^2}\big] = 2\,\phi^{2(s-t)-1}\,\mathbb{E}[\Signal{x_t^2}]\,\mathbb{E}[\Err{v_{t+1}^2}] = 2\,\phi^{2(s-t)-1}\sigma_x^2\sigma_v^2" why="what is left: the fourth term times $x_t v_{t+1}$" />
+<Step tex="\sum_{s > t} 2\,\phi^{2(s-t)-1}\sigma_x^2\sigma_v^2 \approx 2\sigma_x^2\sigma_v^2(\phi + \phi^3 + \phi^5 + \dots) = 2\sigma_x^2\sigma_v^2\,\frac{\phi}{1 - \phi^2}" why="add over $s$; a geometric sum with first term $\phi$ and ratio $\phi^2$" />
+<Step tex="= 2\,\phi\,\sigma_x^4" why="$\sigma_v^2/(1 - \phi^2) = \sigma_x^2$, facts, step 3" />
+<Step tex="\operatorname{Cov}(S_{xv}, S_{xx}) \approx 2\,T\,\phi\,\sigma_x^4" why="add step 8 over the $T$ values of $t$" />
+<Step tex="-\frac{\operatorname{Cov}(S_{xv}, S_{xx})}{\mathbb{E}[S_{xx}]^2} \approx -\frac{2\,T\,\phi\,\sigma_x^4}{T^2\sigma_x^4} = -\frac{2\phi}{T}" why="the ratio part of the ratio rule, with $\mathbb{E}[S_{xx}] \approx T\sigma_x^2$ from the last toggle" />
+<Step tex="\mathbb{E}[\Model{\hat\phi} - \phi] \approx -\frac{1 + \phi}{T} - \frac{2\phi}{T} = -\frac{1 + 3\phi}{T}" why="add the two parts. This is (12.7)" />
+</Derivation>
+
+In words: when the shocks push $\Signal{x}$ further from its mean, they raise the numerator $S_{xv}$ and also the
+denominator $S_{xx}$. So large numerators come with large denominators, and the ratio is pulled down on average.
+
+### Put the two results together
+
+$$
+\mathbb{E}[\Model{\hat b} - b] \approx -\beta_{u,v}\,\frac{1 + 3\phi}{T}. \eqtag{12.8}
 $$
 
 Read it term by term. The bias shrinks like $1/T$, so it is a small-sample problem. It grows with $\phi$. And its
-sign is the opposite of the sign of $\sigma_{uv}$: a negative covariance, as for the dividend–price ratio, means an
-**upward** bias.
+sign is the opposite of the sign of $\beta_{u,v}$, which has the sign of $\sigma_{uv}$: a negative covariance, as for
+the dividend–price ratio, means an **upward** bias. In the histogram view of the widget, the solid line in the top
+chart is (12.8), and the simulated slopes centre close to it.
+
+<Derivation title="From (12.6) and (12.7) to (12.8)">
+<Step tex="\mathbb{E}[\Model{\hat b} - b] = \beta_{u,v}\,\mathbb{E}[\Model{\hat\phi} - \phi]" why="(12.6)" />
+<Step tex="\approx \beta_{u,v}\cdot\Big(-\frac{1 + 3\phi}{T}\Big) = -\beta_{u,v}\,\frac{1 + 3\phi}{T}" why="put in (12.7). This is (12.8)" />
+<Step tex="\beta_{u,v} < 0 \text{ and } \phi > -\tfrac13 \;\Rightarrow\; \mathbb{E}[\Model{\hat b} - b] > 0" why="$\beta_{u,v} = \sigma_{uv}/\sigma_v^2$ has the sign of $\sigma_{uv}$, and $1 + 3\phi > 0$" />
+</Derivation>
 
 ### On our data
 
-On goyal-welch-annual, the estimates are $\hat\phi = 0.92$, $\operatorname{corr}(u, v) = -0.86$ and
-$c = \sigma_{uv}/\sigma_v^2 = -0.78$, with $T = 99$. The approximation gives $\mathbb{E}[\hat\phi - \phi] \approx
--0.038$. Multiply by $c$: the slope's bias is about 0.030. That is about 70% of the estimated slope of 0.042.
+On goyal-welch-annual, the estimates are $\hat\phi = 0.92$, $\widehat{\operatorname{corr}}(u, v) = -0.86$ and
+$\hat\beta_{u,v} = \hat\sigma_{uv}/\hat\sigma_v^2 = -0.78$, with $T = 99$. The approximation (12.7) gives
+$\mathbb{E}[\hat\phi - \phi] \approx -0.038$. Multiply by $\hat\beta_{u,v}$: the slope's bias is about 0.030. That
+is about 70% of the estimated slope of 0.042.
 
-The simplest correction subtracts the bias: $0.042 - 0.030 = 0.013$ (the difference of the unrounded numbers).
-Be careful with this number. It plugs in $\hat\phi$, which is itself biased down. The true $\phi$ is probably a bit
-higher, the true bias a bit larger, and so this correction does too little. It is also a first-order approximation.
+The simplest correction subtracts the estimated bias, with the estimates in place of the true values:
+
+$$
+\Model{\hat b^{\text{adj}}} = \Model{\hat b} + \hat\beta_{u,v}\,\frac{1 + 3\Model{\hat\phi}}{T}. \eqtag{12.9}
+$$
+
+On our data, $\hat b^{\text{adj}} = 0.042 - 0.030 = 0.013$ (the difference of the unrounded numbers). In the
+Playground below, the short line marked "adjusted" spans exactly this gap, from the bias to the data's slope. Be
+careful with this number. It plugs in $\hat\phi$, which is itself biased down. The true $\phi$ is probably a bit
+higher, the true bias a bit larger, and so this correction does too little. It is also a first-order
+approximation, and the simulation above showed that near $\phi = 1$ the first order falls short.
+
+<Derivation title="The bias-adjusted slope (12.9), and why it does too little">
+<Step tex="\Model{\hat b} - \mathbb{E}[\Model{\hat b} - b] \text{ has mean } b" why="subtracting the bias from an estimate leaves an estimate whose average is the truth" />
+<Step tex="\widehat{\mathbb{E}}[\Model{\hat b} - b] = -\hat\beta_{u,v}\,\frac{1 + 3\Model{\hat\phi}}{T}" why="the bias is unknown, so put the estimates into (12.8)" />
+<Step tex="\Model{\hat b^{\text{adj}}} = \Model{\hat b} - \widehat{\mathbb{E}}[\Model{\hat b} - b] = \Model{\hat b} + \hat\beta_{u,v}\,\frac{1 + 3\Model{\hat\phi}}{T}" why="step 1 with step 2 in place of the true bias. This is (12.9)" />
+<Step tex="\mathbb{E}[\Model{\hat\phi}] < \phi \;\Rightarrow\; 1 + 3\Model{\hat\phi} \text{ tends to be below } 1 + 3\phi" why="(12.7): $\hat\phi$ is biased down" />
+<Step tex="\Rightarrow \text{ with } \beta_{u,v} < 0, \text{ the estimated bias tends to be too small}" why="the bias is $-\beta_{u,v}(1 + 3\phi)/T$, which grows with $\phi$" />
+</Derivation>
 
 ### The $t$-statistic is biased too
 
 The bias moves the whole distribution of $\hat b$ to the right, so it moves the $t$-statistic too. A one-sided
-test of $b = 0$ against $b > 0$ usually rejects when $t > 1.645$. That cut-off promises a 5% chance of a false
-alarm only when $t$ has a standard normal distribution. Here it does not.
+test of $b = 0$ against $b > 0$ usually rejects when $t(\hat b) > 1.645$. That cut-off promises a 5% chance of a
+false alarm only when $t$ has a standard normal distribution. Here it does not.
 
-The fix is to **simulate the test**. Build the world where $b = 0$ with the estimated $\phi$, $\sigma_v$, $\sigma_u$ and
-$\operatorname{corr}(u, v)$. Draw many samples of length $T$, and compute $t$ in each. The 95th percentile of
-those $t$'s is the cut-off that really gives a 5% chance of a false alarm. The share of simulated $t$'s above the
-data's $t$ is the simulated $p$-value.
+The fix is to **simulate the test**. Build the world where $b = 0$ with the estimated $\phi$, $\sigma_v$, $\sigma_u$
+and $\operatorname{corr}(u, v)$. Draw 1,000 samples of length $T$, and compute the $t$-statistic $t_i$ in each
+sample $i$. Then
 
-In the world calibrated to our data, 15.9% of the samples have $t > 1.645$. The test that promises 5% has a true
+$$
+t^{\text{sim}}_{5\%} = \text{95th percentile of } t_1, \dots, t_{1000}, \qquad
+p^{\text{sim}} = \frac{\text{number of } i \text{ with } t_i > t(\Model{\hat b})}{1000}. \eqtag{12.10}
+$$
+
+The cut-off $t^{\text{sim}}_{5\%}$ really gives a 5% chance of a false alarm, and $p^{\text{sim}}$ is the simulated
+$p$-value. The bottom histogram of the widget draws (12.10): the solid line is $t^{\text{sim}}_{5\%}$, and the share of
+bars to the right of the dashed data line is $p^{\text{sim}}$.
+
+<Derivation title="Why the simulated cut-off (12.10) has the size it promises">
+<Step tex="\Pr(t_i > t^{\text{sim}}_{5\%}) = 5\%" why="by construction: 5% of the simulated $t_i$ lie above their 95th percentile" />
+<Step tex="t(\Model{\hat b}) \text{ under } b = 0 \text{ has the distribution of the } t_i" why="if the simulated world is the true world under the null, the data's $t$ is one more draw from it" />
+<Step tex="\Pr\big(t(\Model{\hat b}) > t^{\text{sim}}_{5\%} \mid b = 0\big) = 5\%" why="steps 1 and 2: the test rejects a true null 5% of the time, its promised size" />
+<Step tex="p^{\text{sim}} \approx \Pr\big(t_i > t(\Model{\hat b})\big)" why="the share of 1,000 draws above the data's $t$ estimates the chance of a $t$ at least as large under the null" />
+</Derivation>
+
+In the world calibrated to our data, 15.9% of the samples have $t_i > 1.645$. The test that promises 5% has a true
 **size**, its rate of false alarms, more than three times as large. The simulated 5% cut-off is 2.17. Our
-$t$-statistic of 1.07 is below both cut-offs. In 31.6% of the samples, $t$ is larger than 1.07. So the
+$t$-statistic of 1.07 is below both cut-offs. In 31.6% of the samples, $t_i$ is larger than 1.07. So the
 one-year regression, taken alone, gives no evidence against "returns cannot be forecast".
 
 <Callout type="warning">The simulated test is only as good as the world you simulate. It uses estimates of
@@ -238,49 +475,51 @@ What the data cannot show is that returns are *not* predictable. A test that fai
 null. The same bias also affects the long-horizon regressions of Chapter 9, which use the same persistent
 predictor.
 
-Cochrane (2008, p. 2) explains the source of the problem the same way: a change in prices moves both the return
-and the dividend yield, so their shocks are negatively correlated, the slope is biased up and the $t$-statistic
-leans towards rejection. In his simulation of a world with no return predictability, the return slope is as large
-as his estimate about 22% of the time (p. 11), and the bias is about half of his estimated slope (p. 23). His
-sample and his null world differ from ours, so his numbers differ too. His point is that the return regression
-alone is weak evidence. He then finds much stronger evidence in a second regression, of dividend growth on the
-ratio. Chapter 11 builds that test.
+Cochrane (2008, pdf p. 3) explains the source of the problem the same way: a change in prices moves both the
+return and the dividend yield, so their shocks are negatively correlated, the slope is biased up and the
+$t$-statistic leans towards rejection. In his simulation of a world with no return predictability, the return
+slope is as large as his estimate about 22% of the time (pdf p. 12), and the bias is about half of his estimated
+slope (pdf p. 24). His sample and his null world differ from ours, so his numbers differ too. His point is that the
+return regression alone is weak evidence. He then finds much stronger evidence in a second regression, of dividend
+growth on the ratio. Chapter 11 builds that test.
 
 <Callout type="key">Never compare the $t$-statistic of a regression on a persistent predictor with 1.645 or 1.96.
 Simulate the world where the slope is zero, and compare with its cut-off.</Callout>
 
-## <span class="section-tag">Check yourself</span> Three questions
+## <span class="section-tag">Worked example</span> The bias on our data, by hand
 
-<Quiz
-  client:visible
-  question="A predictor is very persistent, with $\phi = 0.99$, but its shocks are uncorrelated with the return shocks. What is the Stambaugh bias of the slope $\hat b$?"
-  options={["Zero", "Positive", "Negative", "It depends on the sign of $b$"]}
-  answer={0}
-  explanation="The bias is $(\sigma_{uv}/\sigma_v^2)\,\mathbb{E}[\hat\phi - \phi]$. With $\sigma_{uv} = 0$, the first factor is zero, so the bias of $\hat\phi$ does not pass to $\hat b$."
-/>
+<WorkedExample title="From the residuals to the bias-adjusted slope, goyal-welch-annual 1926–2025">
 
-<Quiz
-  client:visible
-  question="Suppose $\sigma_{uv}/\sigma_v^2 = -0.8$, $\phi = 0.9$ and $T = 100$. Using $\mathbb{E}[\hat\phi - \phi] \approx -(1 + 3\phi)/T$, what is the approximate bias of $\hat b$?"
-  options={["$-0.030$", "$+0.030$", "$+0.037$", "$+0.008$"]}
-  answer={1}
-  explanation="$\mathbb{E}[\hat\phi - \phi] \approx -(1 + 2.7)/100 = -0.037$. Multiply by $-0.8$: the bias is $+0.0296$, about $+0.030$. The negative covariance turns a downward bias in $\hat\phi$ into an upward bias in $\hat b$."
-/>
+We start from the two OLS fits of (12.1) on the 99 pairs of years and the sums of their residuals, and carry six
+digits so that the rounding never shows.
 
-<Quiz
-  client:visible
-  question="A paper regresses returns on the dividend–price ratio over 80 years and reports a one-sided $t$-statistic of 1.9. What should you check first?"
-  options={["Whether $t$ is above 1.645", "Whether $t$ is above the 5% cut-off simulated in a world with $b = 0$ and the data's $\\phi$ and $\\operatorname{corr}(u, v)$", "Whether the $R^2$ is above 50%", "Whether the slope is positive"]}
-  answer={1}
-  explanation="With a persistent predictor and negatively correlated shocks, $t$ is shifted to the right even when $b = 0$. On our data the simulated 5% cut-off is 2.17, not 1.645, so 1.9 would not reject."
-/>
+<Step tex="T = 99, \qquad \Model{\hat b} = 0.042295, \qquad \Model{\hat\phi} = 0.923883" why="the OLS slopes of the two equations of (12.1), with $dp_t$ at the end of 1926 to 2024" />
+<Step tex="\textstyle\sum_t \hat u_{t+1}^2 = 3.634904, \quad \sum_t \hat u_{t+1}\hat v_{t+1} = -3.411515, \quad \sum_t \hat v_{t+1}^2 = 4.368396" why="sums over the 99 years, added by a computer. One term: in 2008, $\hat u \hat v = -0.513936 \times 0.483172 = -0.248319$" />
+<Step tex="\hat\beta_{u,v} = \frac{-3.411515}{4.368396} = -0.780954" why="(12.4) with estimates: $\hat\sigma_{uv}/\hat\sigma_v^2$, and the divisor $T - 2$ of both cancels" />
+<Step tex="\widehat{\operatorname{corr}}(u, v) = \frac{-3.411515}{\sqrt{3.634904 \times 4.368396}} = \frac{-3.411515}{3.984809} = -0.856130" why="(12.2): the covariance over the product of the standard deviations; rounded, $-0.86$" />
+<Step tex="-\frac{1 + \Model{\hat\phi}}{T} = -\frac{1.923883}{99} = -0.019433, \qquad -\frac{2\Model{\hat\phi}}{T} = -\frac{1.847766}{99} = -0.018664" why="the two parts of (12.7), with $\hat\phi$ in place of $\phi$" />
+<Step tex="-\frac{1 + 3\Model{\hat\phi}}{T} = -0.019433 - 0.018664 = -0.038097" why="(12.7): the expected shortfall of $\hat\phi$; rounded, $-0.038$" />
+<Step tex="-0.780954 \times (-0.038097) = 0.029752" why="(12.8): the bias of the slope; rounded, 0.030" />
+<Step tex="\frac{0.029752}{0.042295} = 0.703440" why="the bias as a share of the estimated slope: about 70%" />
+<Step tex="\Model{\hat b^{\text{adj}}} = 0.042295 - 0.029752 = 0.012543" why="(12.9): rounded, 0.013" />
+<Step tex="p^{\text{sim}} = \frac{316}{1000} = 0.316, \qquad \frac{159}{1000} = 0.159 \text{ above } 1.645" why="(12.10), counted by a computer over the 1,000 samples of the calibrated world: 316 have $t_i > 1.07$, and 159 have $t_i > 1.645$" />
+
+<Callout type="key" title="What the numbers mean">
+About 70% of the slope we measure, 0.030 of 0.042, is what the regression would produce on average in a world
+where returns cannot be forecast. The adjusted slope, 0.013, is small, and probably still too high, because the
+correction does too little near $\phi = 1$. The test agrees: in a world with no predictability, a $t$-statistic
+as large as ours turns up in almost a third of the samples.
+</Callout>
+
+</WorkedExample>
 
 ## <span class="section-tag">Recap & next up</span> What to remember
 
 - In the system $\Ret{r^e_{t+1}} = a + b\,\Signal{x_t} + \Err{u_{t+1}}$, $\Signal{x_{t+1}} = \mu_x + \phi\,\Signal{x_t} +
-  \Err{v_{t+1}}$, OLS gives $\mathbb{E}[\hat b - b] = (\sigma_{uv}/\sigma_v^2)\,\mathbb{E}[\hat\phi - \phi]$.
-- $\hat\phi$ is biased down, by about $(1 + 3\phi)/T$. With $\sigma_{uv} < 0$, as for the dividend–price ratio, $\hat b$
-  is biased up.
+  \Err{v_{t+1}}$, the two OLS errors are sums of the shocks with the same weights, so
+  $\mathbb{E}[\hat b - b] = \beta_{u,v}\,\mathbb{E}[\hat\phi - \phi]$, with $\beta_{u,v} = \sigma_{uv}/\sigma_v^2$.
+- $\hat\phi$ is biased down, by about $(1 + 3\phi)/T$: $(1 + \phi)/T$ from the estimated mean and $2\phi/T$ from the
+  ratio. With $\sigma_{uv} < 0$, as for the dividend–price ratio, $\hat b$ is biased up.
 - On goyal-welch-annual (99 years), the bias is about 0.030, against an estimated slope of 0.042.
 - The $t$-statistic is biased too. A world calibrated to our data rejects at 1.645 in 15.9% of samples, and its 5%
   cut-off is 2.17. Use a simulated cut-off, and say which $\phi$ the simulation assumes.
@@ -292,5 +531,6 @@ in real time, year by year, have done better than the historical average?
 ### Further reading
 
 - Cochrane (2008)
+- Kendall (1954)
 - Stambaugh (1999)
 - Campbell (2018), Ch. 5
