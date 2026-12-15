@@ -1,5 +1,5 @@
 import { arithmeticMean } from '../../lib/finance/returns';
-import { newsDecomposition, simulateDogNull } from '../../lib/finance/news';
+import { newsDecomposition, returnRevisions, simulateDogNull } from '../../lib/finance/news';
 import { linearisationConstants, presentValueSlopes } from '../../lib/finance/presentValue';
 import { fitVAR1 } from '../../lib/stats/var';
 import type { PresentValueData } from './presentValueSample';
@@ -36,6 +36,20 @@ export function presentValueSample(data: PresentValueData, start: Period): Prese
 /** VAR(1) in (r, dp), return first; news[t] belongs to years[t + 1]. */
 export function sampleNews(s: PresentValueSample) {
   return { years: s.years.slice(1), ...newsDecomposition([s.r, s.dp], s.rho) };
+}
+
+/** Chapter 11's news widgets open on 2008, and the revision widget looks this many years ahead. */
+export const NEWS_YEAR = 2008;
+export const REVISION_HORIZON = 40;
+
+/** Return forecasts of the sample's VAR(1) made at the end of year − 1 and at the end of `year`, j = 0 … horizon years
+ * after `year`. returnRevisions supplies the maths; this only picks the two states. */
+export function sampleRevisions(s: PresentValueSample, year: number, horizon = REVISION_HORIZON) {
+  const i = s.years.indexOf(year);
+  if (i < 1) throw new RangeError(`sampleRevisions: no year before ${year} in the sample`);
+  const fit = fitVAR1([s.r, s.dp]);
+  const state = (k: number) => [s.r[k], s.dp[k]];
+  return { fit, ...returnRevisions(fit, state(i - 1), state(i), s.rho, horizon) };
 }
 
 /** The data's slopes and the residual covariance of (dp, Δd) that calibrate the null. */
