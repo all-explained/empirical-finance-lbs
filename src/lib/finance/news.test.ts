@@ -1,7 +1,8 @@
 import { describe, expect, test } from 'vitest';
 import { normalRng } from '../math/rng';
 import { ols } from '../stats/ols';
-import { dogTailShares, newsDecomposition, newsWeights, simulateDogNull } from './news';
+import { matPow } from '../math/linalg';
+import { dogTailShares, newsDecomposition, newsWeights, returnRevisions, simulateDogNull } from './news';
 
 describe('newsWeights', () => {
   test('2×2 A solved by hand', () => {
@@ -28,6 +29,39 @@ describe('newsWeights', () => {
     const { discountRate, cashFlow } = newsWeights([[0, 0, 0], [0, 0, 0], [0, 0, 0]], 0.96);
     expect(discountRate).toEqual([0, 0, 0]);
     expect(cashFlow).toEqual([1, 0, 0]);
+  });
+});
+
+describe('returnRevisions', () => {
+  test('2×2 A solved by hand', () => {
+    // A = [0 1; 0 0.5], mean 0, rho = 0.5, x moves from (0, 0) to (0, 1): the shock is (0, 1).
+    // E_{t+1} r_{t+1+j} = e_1' A^j (0, 1)' = 0, 1, 0.5, 0.25: the revisions 0.5^(j−1) for j ≥ 1.
+    // Weighted by 0.5^j: 0.5, 0.125, 0.03125, summing towards 2/3 = newsWeights' (0, 2/3) times the shock.
+    const fit = { A: [[0, 1], [0, 0.5]], mean: [0, 0] };
+    const out = returnRevisions(fit, [0, 0], [0, 1], 0.5, 3);
+    expect(out.before).toEqual([0, 0, 0, 0]);
+    expect(out.after).toEqual([0, 1, 0.5, 0.25]);
+    expect(out.revision).toEqual([0, 1, 0.5, 0.25]);
+    expect(out.weighted).toEqual([0, 0.5, 0.125, 0.03125]);
+    expect(out.cumulative).toEqual([0, 0.5, 0.625, 0.65625]);
+    expect(newsWeights(fit.A, 0.5).discountRate[1]).toBeCloseTo(2 / 3, 14);
+    expect(returnRevisions(fit, [0, 0], [0, 1], 0.5, 60).cumulative[60]).toBeCloseTo(2 / 3, 12);
+  });
+
+  test('with a mean, the revision is e_1\' A^j times the shock, and the sum tends to N_DR', () => {
+    const fit = { A: [[0.06, 0.05], [0.27, 0.95]], mean: [0.08, -3.8] };
+    const xBefore = [0.05, -3.97];
+    const xAfter = [-0.45, -3.46];
+    const shock = xAfter.map((v, i) => v - fit.mean[i] - fit.A[i].reduce((s, a, j) => s + a * (xBefore[j] - fit.mean[j]), 0));
+    const out = returnRevisions(fit, xBefore, xAfter, 0.97, 400);
+    out.revision.forEach((rev, j) => {
+      const Aj = matPow(fit.A, j);
+      expect(rev).toBeCloseTo(Aj[0][0] * shock[0] + Aj[0][1] * shock[1], 12);
+    });
+    expect(out.revision[0]).toBeCloseTo(shock[0], 12);
+    const w = newsWeights(fit.A, 0.97).discountRate;
+    expect(out.cumulative[400]).toBeCloseTo(w[0] * shock[0] + w[1] * shock[1], 10);
+    expect(() => returnRevisions(fit, xBefore, xAfter, 0.97, 0)).toThrow(RangeError);
   });
 });
 
