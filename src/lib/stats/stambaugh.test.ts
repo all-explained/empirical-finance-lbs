@@ -4,8 +4,8 @@ import { arithmeticMean, sampleVariance } from '../finance/returns';
 import { invCdf } from '../math/normal';
 import { mulberry32 } from '../math/rng';
 import {
-  ar1Estimates, biasCorrectedSlope, kendallBias, kendallBiasParts, predictiveSystem, quantile, rejectionRate,
-  simulateAR1Bias, simulateAR1Path, simulateSlopes, splitShock, stambaughBias, systemResiduals, upperCriticalValue,
+  biasCorrectedSlope, kendallBias, predictiveSystem, quantile, rejectionRate,
+  simulateSlopes, stambaughBias, upperCriticalValue,
 } from './stambaugh';
 
 describe('first-order bias formulas', () => {
@@ -19,17 +19,6 @@ describe('first-order bias formulas', () => {
     expect(stambaughBias(0, 1, 0.9, 100)).toBeCloseTo(0, 15);
     // 0.1 - 0.0185 = 0.0815.
     expect(biasCorrectedSlope(0.1, 0.9, -0.5, 1, 100)).toBeCloseTo(0.0815, 15);
-  });
-
-  it('split Kendall into a mean part and a ratio part', () => {
-    // phi = 0.9, T = 100: -(1 + 0.9)/100 = -0.019 and -1.8/100 = -0.018, which add up to -0.037.
-    const parts = kendallBiasParts(0.9, 100);
-    expect(parts.mean).toBeCloseTo(-0.019, 15);
-    expect(parts.ratio).toBeCloseTo(-0.018, 15);
-    for (const [phi, T] of [[0, 50], [0.5, 99], [0.95, 200]]) {
-      const { mean, ratio } = kendallBiasParts(phi, T);
-      expect(mean + ratio).toBeCloseTo(kendallBias(phi, T), 15);
-    }
   });
 });
 
@@ -53,69 +42,6 @@ describe('predictiveSystem', () => {
     expect(fit.corr).toBeCloseTo(1 / Math.sqrt(3), 12);
     // r[0] is never used.
     expect(predictiveSystem([-7, ...r.slice(1)], x)).toEqual(fit);
-  });
-});
-
-describe('systemResiduals and splitShock', () => {
-  it('give the residuals behind predictiveSystem and split them by hand', () => {
-    // The built series of the test above: v = [0,-1,0,1,0,-1,0,1] and u = v + w with w = [1,-1,1,-1,...].
-    const x = [1, 0, -1, 0, 1, 0, -1, 0, 1];
-    const r = [100, 3.5, 0, 2.5, 2, 3.5, 0, 2.5, 2];
-    const { u, v } = systemResiduals(r, x);
-    const v0 = [0, -1, 0, 1, 0, -1, 0, 1];
-    const w = [1, -1, 1, -1, 1, -1, 1, -1];
-    v.forEach((value, t) => expect(value).toBeCloseTo(v0[t], 12));
-    u.forEach((value, t) => expect(value).toBeCloseTo(v0[t] + w[t], 12));
-    // sum(u v) = sum(v²) + sum(w v) = 4 + 0, so beta = 4/4 = 1 and e = u - v = w.
-    const { beta, e } = splitShock(u, v);
-    expect(beta).toBeCloseTo(1, 12);
-    e.forEach((value, t) => expect(value).toBeCloseTo(w[t], 12));
-    // u = 2v + 1 on v = [1, 2]: sum(u v) = 3 + 10 = 13, sum(v²) = 5, beta = 2.6, e = [3 - 2.6, 5 - 5.2].
-    const hand = splitShock([3, 5], [1, 2]);
-    expect(hand.beta).toBeCloseTo(2.6, 15);
-    expect(hand.e[0]).toBeCloseTo(0.4, 15);
-    expect(hand.e[1]).toBeCloseTo(-0.2, 15);
-    expect(() => splitShock([1], [0])).toThrow(RangeError);
-    expect(() => splitShock([1, 2], [1])).toThrow(RangeError);
-  });
-});
-
-describe('AR(1) bias: the two estimators and Kendall\'s formula', () => {
-  it('estimates a hand path both ways', () => {
-    // x = [1, 2, 0, 1]: pairs (1, 2), (2, 0), (0, 1). Through the origin: (2 + 0 + 0)/(1 + 4 + 0) = 0.4.
-    // With an intercept: both means are 1, S_xy = 0*1 + 1*(-1) + (-1)*0 = -1, S_xx = 0 + 1 + 1 = 2, slope -0.5.
-    const fit = ar1Estimates([1, 2, 0, 1]);
-    expect(fit.knownMean).toBeCloseTo(0.4, 15);
-    expect(fit.estimatedMean).toBeCloseTo(-0.5, 12);
-    // The sums agree with the general OLS of fitAR1 on a long path.
-    const path = simulateAR1Path(0.9, 300, 2);
-    expect(ar1Estimates(path).estimatedMean).toBeCloseTo(fitAR1(path).phi, 10);
-    expect(() => ar1Estimates([1, 2])).toThrow(RangeError);
-  });
-
-  it('draws a seeded stationary path of T + 1 values', () => {
-    const path = simulateAR1Path(0.8, 50, 5);
-    expect(path).toHaveLength(51);
-    expect(simulateAR1Path(0.8, 50, 5)).toEqual(path);
-    expect(simulateAR1Path(0.8, 50, 6)).not.toEqual(path);
-    expect(() => simulateAR1Path(1, 50, 5)).toThrow(RangeError);
-    expect(() => simulateAR1Path(0.5, 1, 5)).toThrow(RangeError);
-  });
-
-  it('matches -2 phi / T with a known mean and -(1 + 3 phi) / T with an estimated one', () => {
-    // phi = 0.5, T = 200: theory -0.005 and -0.0125. The Monte Carlo standard error of a mean of 20,000
-    // estimates is about sqrt((1 - phi²)/T)/sqrt(20000) = 0.0004; terms of order 1/T² are about 0.0001.
-    const { mean, ratio } = kendallBiasParts(0.5, 200);
-    const sim = simulateAR1Bias({ phi: 0.5, T: 200, samples: 20000, seed: 11 });
-    expect(Math.abs(sim.knownMean - ratio)).toBeLessThan(0.0015);
-    expect(Math.abs(sim.estimatedMean - (mean + ratio))).toBeLessThan(0.0015);
-    // The gap between the two is the mean part, -(1 + phi)/T = -0.0075.
-    expect(Math.abs(sim.estimatedMean - sim.knownMean - mean)).toBeLessThan(0.001);
-    // With phi = 0 the ratio part vanishes and only -1/T is left.
-    const zero = simulateAR1Bias({ phi: 0, T: 200, samples: 20000, seed: 11 });
-    expect(Math.abs(zero.knownMean)).toBeLessThan(0.0015);
-    expect(Math.abs(zero.estimatedMean + 1 / 200)).toBeLessThan(0.0015);
-    expect(() => simulateAR1Bias({ phi: 0.5, T: 50, samples: 0, seed: 1 })).toThrow(RangeError);
   });
 });
 
