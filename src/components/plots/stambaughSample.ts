@@ -1,7 +1,10 @@
 import { useEffect, useState } from 'react';
 import { loadSeries, type Series } from '../../lib/data/series';
 import { goyalWelchAnnualPredictors } from '../../lib/finance/predictive';
-import { predictiveSystem, simulateSlopes, type PredictiveSystemFit, type SimulatedSlope } from '../../lib/stats/stambaugh';
+import {
+  predictiveSystem, simulateAR1Bias, simulateSlopes, splitShock, systemResiduals,
+  type PredictiveSystemFit, type SimulatedSlope,
+} from '../../lib/stats/stambaugh';
 
 export const DEFAULT_SEED = 1;
 export const SAMPLES = 1000;
@@ -49,4 +52,32 @@ export function useDataFit(): { fit: DataFit | null; failed: boolean } {
     loadSeries('goyal-welch-annual').then((series) => setFit(dataFit(series)), () => setFailed(true));
   }, []);
   return { fit, failed };
+}
+
+export interface DataShocks {
+  /** Year t + 1 of each pair of shocks: the year of the return, and the year-end of the new ratio. */
+  years: number[];
+  u: number[];
+  v: number[];
+  /** Least-squares slope of u on v, and what it leaves, e = u - beta v (12.4). */
+  beta: number;
+  e: number[];
+}
+
+/** The residual pairs of both equations on goyal-welch-annual, and their split (12.4). */
+export function dataShocks(series: Series<'goyal-welch-annual'>): DataShocks {
+  const { dates, dp, r } = goyalWelchAnnualPredictors(series);
+  const { u, v } = systemResiduals(r, dp);
+  return { years: dates.slice(1).map((d) => Number(d.slice(0, 4))), u, v, ...splitShock(u, v) };
+}
+
+/** The KendallBias widget's simulation: T as in the data, seeded, and enough samples that the dots sit within about
+ * 0.1 of their mean in units of 1/T. */
+export const KENDALL_T = 99;
+export const KENDALL_SAMPLES = 10000;
+export const KENDALL_GRID = [0, 0.2, 0.4, 0.6, 0.8, 0.9, 0.95, 0.99];
+
+/** Average phiHat - phi with an estimated and a known mean, at one persistence, as the widget shows it. */
+export function kendallPoint(phi: number, seed: number = DEFAULT_SEED) {
+  return { phi, ...simulateAR1Bias({ phi, T: KENDALL_T, samples: KENDALL_SAMPLES, seed }) };
 }
