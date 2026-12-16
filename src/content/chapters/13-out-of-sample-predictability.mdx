@@ -5,11 +5,19 @@ chapter: 13
 difficulty: 2
 prerequisites: [9, 12]
 summary: "Forecasts built only from past data rarely beat the historical mean return, and this chapter shows how to measure, test and read that result."
+standard: true
 ---
 
 import OOSRace from '../../components/plots/OOSRace';
+import ForecastWindow from '../../components/plots/ForecastWindow';
+import GainParts from '../../components/plots/GainParts';
+import NullRace from '../../components/plots/NullRace';
+import ErrorSquaresDiagram from '../../components/plots/ErrorSquaresDiagram';
 import Callout from '../../components/ui/Callout.astro';
-import { Quiz } from '../../components/ui/Quiz';
+import Derivation from '../../components/ui/Derivation.astro';
+import Step from '../../components/ui/Step.astro';
+import SymbolTable from '../../components/ui/SymbolTable.astro';
+import WorkedExample from '../../components/ui/WorkedExample.astro';
 
 ## <span class="section-tag">Hook</span> Would the regression have helped you in 1965?
 
@@ -24,9 +32,10 @@ simpler. Each year, the rival forecasts the average return of all the years so f
 
 So here is the question. Over those 61 years, whose forecasts were closer to the returns that happened? The
 answer is the rival's. On Goyal and Welch's annual data (1926 to 2025), the real-time regression on the
-dividend–price ratio made squared errors 3.1% larger than the plain average. Goyal & Welch (2008, p. 1455) found the same for most of the
-predictors in the literature. On our data, none of the 12 predictors in this chapter beats the average from 1965
-on. This chapter shows how to measure that, how to test it, and what it does and does not prove.
+dividend–price ratio made squared errors 3.1% larger than the plain average. Goyal & Welch (2008, pdf p. 1) found
+the same for most of the predictors in the literature. On our data, none of the 12 predictors in this chapter beats
+the average from 1965 on. This chapter shows how to measure that, how to test it, and what it does and does not
+prove.
 
 ## <span class="section-tag">Intuition</span> A race against the average
 
@@ -36,7 +45,7 @@ the rival's squared error minus the model's squared error, added up day by day. 
 score goes up. When the rival wins, it goes down. Where the score ends tells you who won the whole race. Its
 shape tells you *when* each one won.
 
-Goyal & Welch (2008, p. 1465) draw exactly this line for each predictor. The widget below does the same on our
+Goyal & Welch (2008, pdf p. 11) draw exactly this line for each predictor. The widget below does the same on our
 data. Each line is one predictor, run in real time from the first forecast year. The thick line is the
 highlighted predictor, the dividend–price ratio to start with.
 
@@ -57,126 +66,284 @@ have a different answer.</Callout>
 
 ## <span class="section-tag">Formalisation</span> Real-time forecasts and how to score them
 
+Each result below has a number, a picture and a **Derivation** toggle with every step. Every quantity here is a
+number, not a vector, so nothing is in bold.
+
+<SymbolTable>
+
+| Symbol | Meaning | Size or units | Colour |
+|---|---|---|---|
+| $t$, $s$ | A forecast date, and a date inside its window, both counted from the first period of the predictor's data, $s = 0$ | count | none |
+| $\Ret{r^e_{t+1}}$ | Log excess return earned during period $t+1$ | decimal a period | <span class="c-return">return</span> |
+| $\Signal{x_t}$ | A predictor known at the end of period $t$, such as $dp_t$ | its own units | <span class="c-signal">signal</span> |
+| $a$, $b$; $\Err{\varepsilon_{s+1}}$ | True intercept and slope of the predictive regression; its error | decimal; per unit of $x$ | <span class="c-error">error</span> for $\varepsilon$ |
+| $\hat a_t$, $\Model{\hat b_t}$ | OLS estimates on the $t$ pairs known at date $t$ | as above | <span class="c-model">model</span> |
+| $\bar x_t$; $S_{xx,t}$, $S_{xy,t}$ | Mean of $x_0, \dots, x_{t-1}$; the window's sums of products of deviations, Chapter 3's $S_{xx}$ and $S_{xy}$ | units of $x$; squared units | none |
+| $\Model{\hat r^e_{t+1}}$ | The model's forecast of $r^e_{t+1}$, made at $t$ | decimal a period | <span class="c-model">model</span> |
+| $\Data{\bar r^e_t}$ | The benchmark: mean of $r^e_1, \dots, r^e_t$ | decimal a period | <span class="c-data">data</span> |
+| $T_{OS}$ | Number of forecast dates scored | count | none |
+| $\Err{\hat e_{0,t+1}}$, $\Err{\hat e_{1,t+1}}$ | Forecast errors of the mean (model 0, $b = 0$) and of the model (model 1) | decimal a period | <span class="c-error">error</span> |
+| $\mathit{SSE}_{\bar r}$, $\mathit{SSE}_{\hat r}$ | Sums of $\hat e_0^2$ and of $\hat e_1^2$ over the scored dates | decimal² | none |
+| $R^2_{OS}$ | Out-of-sample $R^2$ | share | none |
+| $\mathit{CSED}_\tau$, $\tau$ | Running gain up to the forecast date $\tau$ | decimal² | none |
+| $\sigma^2$ | Variance of the error $\varepsilon$: a true value | decimal² | none |
+| $\mathit{lev}_t$ | Leverage of date $t$: how far $x_t$ sits from the window's mean, $(x_t - \bar x_t)^2/S_{xx,t}$ | number | none |
+| $\mathit{cw}_t$; $\overline{\mathit{cw}}$, $s^2_{\mathit{cw}}$; $\mathit{CW}$ | Clark–West term of date $t$; its mean and sample variance; the test statistic | decimal²; number | none |
+| $\Phi(\cdot)$ | Standard normal CDF | probability | none |
+| $\gamma$, $w_t$, $\hat\sigma^2_t$ | Risk aversion; weight on stocks for period $t+1$, a portfolio weight; sample variance of $r^e_1, \dots, r^e_t$ | number; share; decimal² | none |
+| $\mathcal{U}(w)$ | The investor's forecast score of a weight $w$: mean minus $\gamma/2$ times variance | decimal a period | none |
+| $\bar u_{\hat r}$, $\bar u_{\bar r}$ | Realised mean–variance utility with the model's and with the mean's weights | decimal a period | none |
+
+</SymbolTable>
+
 ### Expanding windows
 
 Write $\Ret{r^e_{t+1}}$ for the log excess return earned during period $t+1$, and $\Signal{x_t}$ for a predictor
-known at the end of period $t$, as in Chapter 9. At each date $t$, estimate the predictive regression with only the
-pairs that are known at $t$:
+known at the end of period $t$, as in Chapter 9. Count the periods from the first one with data on the predictor,
+$s = 0$. At each date $t$, estimate the predictive regression with only the pairs known at $t$, and use the fitted
+line at today's predictor as the forecast:
 
 $$
-\Ret{r^e_{s+1}} = a + b\,\Signal{x_s} + \Err{\varepsilon_{s+1}}, \qquad s = 0, 1, \dots, t-1.
+\begin{gathered}
+\Ret{r^e_{s+1}} = a + b\,\Signal{x_s} + \Err{\varepsilon_{s+1}}, \qquad s = 0, 1, \dots, t-1, \\
+\Model{\hat r^e_{t+1}} = \hat a_t + \Model{\hat b_t}\,\Signal{x_t}.
+\end{gathered} \eqtag{13.1}
 $$
 
-Call the OLS estimates $\hat a_t$ and $\hat b_t$. The subscript $t$ says that they use data up to $t$ only. The
-forecast of the next return is the fitted value at today's predictor:
+The hats are the OLS estimates, and the subscript $t$ says that they use data up to $t$ only. The benchmark is the
+historical mean of the same returns, and the two forecasts differ by the slope times today's distance of the
+predictor from its window mean, $\bar x_t = \tfrac1t\sum_{s=0}^{t-1}\Signal{x_s}$:
 
 $$
-\hat r^e_{t+1} = \hat a_t + \hat b_t\,\Signal{x_t}.
+\Data{\bar r^e_t} = \frac1t\sum_{s=1}^{t}\Ret{r^e_s}, \qquad
+\Model{\hat r^e_{t+1}} - \Data{\bar r^e_t} = \Model{\hat b_t}\,\big(\Signal{x_t} - \bar x_t\big). \eqtag{13.2}
 $$
 
-The benchmark is the historical mean of the same returns, $\bar r^e_t = \tfrac1t \sum_{s=1}^{t} \Ret{r^e_s}$. Here
-the bar marks a sample mean, as usual, and the subscript $t$ says where the sample ends. Both forecasts use the
-same information. The window grows by one period each date, so this is an **expanding window**. We start the
-first forecast 20 years after a predictor's data begin, as Goyal & Welch (2008, p. 1464) do, and we score only
-the forecasts from the first forecast year on.
+Both forecasts use the same information. The window grows by one period each date, so this is an **expanding
+window**. We start the first forecast 20 years after a predictor's data begin, as Goyal & Welch (2008, pdf p. 10)
+do. The widget draws (13.1) and (13.2) for one date: the dots are the window, the solid line the fitted
+regression, the dashed line the mean, and the thick pink bar at $\Signal{x_t}$ the gap between the two forecasts.
+
+<ForecastWindow client:visible />
+
+<p class="try-this"><strong>Try this:</strong> it opens on the forecast of 1996 from dp. The window has 69 pairs,
+dp from 1926 to 1994. Its slope is $\hat b_t = 0.1357$, and dp at the end of 1995 sat 0.6391 below its window mean,
+so the gap is −8.67%: the line forecast −2.68%, the mean 5.99%. The return was 15.84%. Move the year slider and watch
+the gap follow $\Signal{x_t} - \bar x_t$.</p>
+
+<Derivation title="Where the forecast (13.1) and the gap (13.2) come from">
+<Step tex="(\Signal{x_s}, \Ret{r^e_{s+1}}) \text{ is known at } t \iff s + 1 \le t \iff s = 0, \dots, t - 1" why="a pair is complete when its return is earned, at the end of period $s+1$; so the window at $t$ holds $t$ pairs" />
+<Step tex="\Model{\hat b_t} = \frac{S_{xy,t}}{S_{xx,t}}, \qquad S_{xx,t} = \sum_{s=0}^{t-1}(\Signal{x_s} - \bar x_t)^2" why="Chapter 3's equation 3.4 on the window, with $x_s$ on the right and $r^e_{s+1}$ on the left" />
+<Step tex="S_{xy,t} = \sum_{s=0}^{t-1}(\Signal{x_s} - \bar x_t)\big(\Ret{r^e_{s+1}} - \Data{\bar r^e_t}\big)" why="the other sum of Chapter 3's equation 3.4; it needs the mean of the left-hand side, found in the next step" />
+<Step tex="\frac1t\sum_{s=0}^{t-1}\Ret{r^e_{s+1}} = \frac1t\sum_{s=1}^{t}\Ret{r^e_s} = \Data{\bar r^e_t}" why="rename $s + 1$ as $s$: the mean of the window's left-hand side is the benchmark of (13.2)" />
+<Step tex="\hat a_t = \Data{\bar r^e_t} - \Model{\hat b_t}\,\bar x_t" why="Chapter 3's equation 3.3: the OLS line passes through the point of the two means" />
+<Step tex="\Model{\hat r^e_{t+1}} = \hat a_t + \Model{\hat b_t}\,\Signal{x_t}" why="the fitted line at today's predictor; $x_t$ is known at $t$, so the forecast is made in real time. This is (13.1)" />
+<Step tex="\Model{\hat r^e_{t+1}} - \Data{\bar r^e_t} = \Data{\bar r^e_t} - \Model{\hat b_t}\,\bar x_t + \Model{\hat b_t}\,\Signal{x_t} - \Data{\bar r^e_t}" why="put step 5 into step 6 and subtract the benchmark" />
+<Step tex="= \Model{\hat b_t}\,\big(\Signal{x_t} - \bar x_t\big)" why="the two means cancel; take out $\hat b_t$. This is (13.2)" />
+</Derivation>
 
 ### The out-of-sample R²
 
-Let the forecasts run over $T_{OS}$ dates. The **out-of-sample $R^2$** compares the two sums of squared errors:
+Name the two forecast errors: $\Err{\hat e_{0,t+1}} = \Ret{r^e_{t+1}} - \Data{\bar r^e_t}$ for the mean, the
+model with $b = 0$, and $\Err{\hat e_{1,t+1}} = \Ret{r^e_{t+1}} - \Model{\hat r^e_{t+1}}$ for the regression. Let the
+forecasts run over $T_{OS}$ dates. The **out-of-sample $R^2$** compares the two sums of squared errors on the same
+dates:
 
 $$
-R^2_{OS} = 1 - \frac{\sum_t \left(\Ret{r^e_{t+1}} - \hat r^e_{t+1}\right)^2}{\sum_t \left(\Ret{r^e_{t+1}} - \bar r^e_t\right)^2}.
+R^2_{OS} = 1 - \frac{\mathit{SSE}_{\hat r}}{\mathit{SSE}_{\bar r}} = 1 - \frac{\sum_t \Err{\hat e_{1,t+1}}^2}{\sum_t \Err{\hat e_{0,t+1}}^2}. \eqtag{13.3}
 $$
 
-The sums run over the same $T_{OS}$ dates. If the model's squared errors are smaller, $R^2_{OS} > 0$. If they are
-larger, $R^2_{OS} < 0$. This is the statistic that Goyal & Welch (2008, p. 1461) use, written with mean squared
-errors. Unlike the in-sample $R^2$ of Chapter 9, it can be negative. In sample, OLS picks the line that makes the
-squared errors as small as possible, and the line with slope zero is one of the lines it could have picked. Out of
-sample, the line is fixed before the return arrives, so nothing stops it from being worse than the mean.
+It is positive when the model's squared errors are smaller. This is the statistic of Goyal & Welch (2008, pdf
+p. 7), written with mean squared errors. Unlike the in-sample $R^2$ of Chapter 9, it can be negative: the toggle
+shows why.
 
 ### The running score
 
-The line in the widget is the running sum of the difference in squared errors, up to date $\tau$:
+The line of the race is the running sum of the difference in squared errors, up to the forecast date $\tau$. At
+the last date it is the mean's sum of squared errors times $R^2_{OS}$:
 
 $$
-\mathit{CSED}_\tau = \sum_{t \le \tau} \left[\left(\Ret{r^e_{t+1}} - \bar r^e_t\right)^2 - \left(\Ret{r^e_{t+1}} -
-\hat r^e_{t+1}\right)^2\right].
+\mathit{CSED}_\tau = \sum_{t \le \tau}\big(\Err{\hat e_{0,t+1}}^2 - \Err{\hat e_{1,t+1}}^2\big), \qquad
+\mathit{CSED}_{\text{last}} = \mathit{SSE}_{\bar r}\,R^2_{OS}. \eqtag{13.4}
 $$
 
-At the last date, the first part is the mean's sum of squared errors, $\mathit{SSE}_{\bar r}$, and the second part
-is the model's, $\mathit{SSE}_{\hat r}$. Factor out the first:
+So the line ends above zero exactly when $R^2_{OS} > 0$. The widget below draws the two sums of (13.3) year by year
+in its "squared errors" view. For dp from 1965, the mean's squared errors add up to 1.68 and the model's to 1.73.
+The red bar at the right is their difference, $-0.052$, the end of the dp line in the race, and $-0.052/1.68$ gives
+the $R^2_{OS}$ of −3.1% from the hook.
 
-$$
-\mathit{CSED}_{\text{last}} = \mathit{SSE}_{\bar r} - \mathit{SSE}_{\hat r} = \mathit{SSE}_{\bar r}\left(1 -
-\frac{\mathit{SSE}_{\hat r}}{\mathit{SSE}_{\bar r}}\right) = \mathit{SSE}_{\bar r}\, R^2_{OS}.
-$$
+<GainParts client:visible />
 
-So the line ends above zero exactly when $R^2_{OS} > 0$. For dp from 1965, the mean's squared errors add up to
-1.68, and $-0.052 / 1.68$ gives the $R^2_{OS}$ of −3.1% from the hook.
+<p class="try-this"><strong>Try this:</strong> in 1994 the model's sum is still 0.096 below the mean's. By 1999 it
+is 0.047 above: five years undo thirty. Move the first forecast year to 1980, and the model's sum is the larger one
+in 36 of the 46 years.</p>
+
+<Derivation title="Why the in-sample R² is never negative, and (13.3) can be">
+<Step tex="\sum_t \Err{\hat\varepsilon_t}^2 = \min_{a,\,b}\sum_t\big(\Ret{r^e_{t+1}} - a - b\,\Signal{x_t}\big)^2" why="in sample, OLS picks the line with the smallest sum of squared residuals $\hat\varepsilon_t$ over all the data, Chapter 3's equation 3.2" />
+<Step tex="\le \sum_t\big(\Ret{r^e_{t+1}} - \bar r - 0 \cdot \Signal{x_t}\big)^2 = \sum_t (\Ret{r^e_{t+1}} - \bar r)^2" why="the flat line at the full-sample mean $\bar r$, slope 0, is one of the lines OLS could pick, so it cannot do better" />
+<Step tex="R^2 = 1 - \frac{\sum_t \Err{\hat\varepsilon_t}^2}{\sum_t (\Ret{r^e_{t+1}} - \bar r)^2} \ge 0" why="Chapter 3's equation 3.13; by step 2 the ratio is at most 1" />
+<Step tex="\Err{\hat e_{1,t+1}} = \Ret{r^e_{t+1}} - \hat a_t - \Model{\hat b_t}\,\Signal{x_t}" why="out of sample, the line is fixed at $t$, before $r^e_{t+1}$ is seen, and each date has its own line" />
+<Step tex="\sum_t \Err{\hat e_{1,t+1}}^2 \text{ is not a minimum over lines}, \text{ so } \frac{\mathit{SSE}_{\hat r}}{\mathit{SSE}_{\bar r}} > 1 \text{ can happen}" why="no step like step 2 ties the model's sum to the mean's; when the ratio exceeds 1, $R^2_{OS} < 0$" />
+<Step tex="1 - \frac{\mathit{SSE}_{\hat r}/T_{OS}}{\mathit{SSE}_{\bar r}/T_{OS}} = 1 - \frac{\mathit{SSE}_{\hat r}}{\mathit{SSE}_{\bar r}}" why="Goyal and Welch write mean squared errors, the sums over $T_{OS}$; the $T_{OS}$ cancels, so their $R^2$ is (13.3)" />
+</Derivation>
+
+<Derivation title="Where the end of the running score (13.4) comes from">
+<Step tex="\mathit{CSED}_\tau - \mathit{CSED}_{\tau - 1} = \Err{\hat e_{0,\tau+1}}^2 - \Err{\hat e_{1,\tau+1}}^2" why="the sum in (13.4) gains one term at each date: the line rises at $\tau$ exactly when the model's squared error is the smaller" />
+<Step tex="\mathit{CSED}_{\text{last}} = \sum_t \Err{\hat e_{0,t+1}}^2 - \sum_t \Err{\hat e_{1,t+1}}^2 = \mathit{SSE}_{\bar r} - \mathit{SSE}_{\hat r}" why="at the last date the sum runs over all $T_{OS}$ dates; split it into two sums" />
+<Step tex="= \mathit{SSE}_{\bar r}\Big(1 - \frac{\mathit{SSE}_{\hat r}}{\mathit{SSE}_{\bar r}}\Big)" why="take out $\mathit{SSE}_{\bar r}$, which is positive unless every return equals its forecast" />
+<Step tex="= \mathit{SSE}_{\bar r}\,R^2_{OS}" why="the bracket is (13.3). This is (13.4)" />
+<Step tex="\mathit{SSE}_{\bar r} > 0 \;\Rightarrow\; \operatorname{sign}(\mathit{CSED}_{\text{last}}) = \operatorname{sign}(R^2_{OS})" why="a positive number times $R^2_{OS}$ has the sign of $R^2_{OS}$" />
+</Derivation>
 
 ### Why a true predictor can still lose
 
-Write the model's error as the mean's error minus the gap between the two forecasts:
-$\Ret{r^e_{t+1}} - \hat r^e_{t+1} = (\Ret{r^e_{t+1}} - \bar r^e_t) - (\hat r^e_{t+1} - \bar r^e_t)$. Square it:
+Split each date's gain into two parts. The model's error is the mean's error minus the gap between the forecasts,
+and squaring that difference gives
 
 $$
-\begin{aligned}
-\left(\Ret{r^e_{t+1}} - \hat r^e_{t+1}\right)^2 = {} & \left(\Ret{r^e_{t+1}} - \bar r^e_t\right)^2 \\
-& - 2\left(\Ret{r^e_{t+1}} - \bar r^e_t\right)\left(\hat r^e_{t+1} - \bar r^e_t\right) \\
-& + \left(\hat r^e_{t+1} - \bar r^e_t\right)^2.
-\end{aligned}
+\Err{\hat e_{0,t+1}}^2 - \Err{\hat e_{1,t+1}}^2 =
+\undernote{2\,\Err{\hat e_{0,t+1}}\big(\Model{\hat r^e_{t+1}} - \Data{\bar r^e_t}\big)}{reward}
+- \undernote{\big(\Model{\hat r^e_{t+1}} - \Data{\bar r^e_t}\big)^2}{penalty}. \eqtag{13.5}
 $$
 
-Move the first term on the right to the left and change signs. The gain of one date is
+The reward is positive when the model moves away from the mean in the same direction as the return. The penalty
+is never negative: every move away from the mean costs its square, whether it was right or not. The
+one-date widget above prints both for one date: in 1996, a reward of −0.0171 (the model moved the wrong way)
+and a penalty of 0.0075.
+
+<Derivation title="Where the split of the gain (13.5) comes from">
+<ErrorSquaresDiagram />
+<Step tex="\Err{\hat e_{1,t+1}} = \big(\Ret{r^e_{t+1}} - \Data{\bar r^e_t}\big) - \big(\Model{\hat r^e_{t+1}} - \Data{\bar r^e_t}\big)" why="add and subtract $\bar r^e_t$ in $r^e_{t+1} - \hat r^e_{t+1}$" />
+<Step tex="= \Err{\hat e_{0,t+1}} - \big(\Model{\hat r^e_{t+1}} - \Data{\bar r^e_t}\big)" why="the first bracket is the mean's error" />
+<Step tex="\Err{\hat e_{1,t+1}}^2 = \Err{\hat e_{0,t+1}}^2 - 2\,\Err{\hat e_{0,t+1}}\big(\Model{\hat r^e_{t+1}} - \Data{\bar r^e_t}\big) + \big(\Model{\hat r^e_{t+1}} - \Data{\bar r^e_t}\big)^2" why="square step 2 with $(u - v)^2 = u^2 - 2uv + v^2$: the figure's small square is the big one minus two strips plus the corner they share" />
+<Step tex="\Err{\hat e_{0,t+1}}^2 - \Err{\hat e_{1,t+1}}^2 = 2\,\Err{\hat e_{0,t+1}}\big(\Model{\hat r^e_{t+1}} - \Data{\bar r^e_t}\big) - \big(\Model{\hat r^e_{t+1}} - \Data{\bar r^e_t}\big)^2" why="subtract step 3 from $\hat e_0^2$: the $\hat e_0^2$ cancels and the other two terms change sign. This is (13.5)" />
+<Step tex="2\,\Err{\hat e_{0,t+1}}\big(\Model{\hat r^e_{t+1}} - \Data{\bar r^e_t}\big) > 0 \iff \Err{\hat e_{0,t+1}} \text{ and } \Model{\hat r^e_{t+1}} - \Data{\bar r^e_t} \text{ have the same sign}" why="a product is positive when both factors have the same sign: the return and the forecast are on the same side of the mean" />
+</Derivation>
+
+Now suppose the true slope is zero, $b = 0$. Then the reward is zero on average, but the estimated slope
+$\Model{\hat b_t}$ is not exactly zero, so the forecast still moves and the penalty is still paid. How much? If the
+errors $\Err{\varepsilon}$ are independent with variance $\sigma^2$, and the predictor's path is held fixed (it does
+not respond to the errors), the expected squared errors are
 
 $$
-\begin{aligned}
-& \left(\Ret{r^e_{t+1}} - \bar r^e_t\right)^2 - \left(\Ret{r^e_{t+1}} - \hat r^e_{t+1}\right)^2 \\
-& \quad = 2\left(\Ret{r^e_{t+1}} - \bar r^e_t\right)\left(\hat r^e_{t+1} - \bar r^e_t\right) - \left(\hat r^e_{t+1} -
-\bar r^e_t\right)^2.
-\end{aligned}
+\mathbb{E}\big[\Err{\hat e_{0,t+1}}^2\big] = \sigma^2\Big(1 + \frac1t\Big), \qquad
+\mathbb{E}\big[\Err{\hat e_{0,t+1}}^2 - \Err{\hat e_{1,t+1}}^2\big] = -\sigma^2\,\mathit{lev}_t, \qquad
+\mathit{lev}_t = \frac{(\Signal{x_t} - \bar x_t)^2}{S_{xx,t}}. \eqtag{13.6}
 $$
 
-The first term is the reward. It is positive on average when the model moves away from the mean in the same
-direction as the return. The second term is a penalty, and it is never negative. Every move away from the mean
-costs its square, whether it was right or not.
+The mean pays $1/t$ for estimating the mean. The model pays that and, on top, $\mathit{lev}_t$ for estimating the
+slope. The **leverage** $\mathit{lev}_t$ is large when today's predictor sits far from where the window has seen it,
+which is what a persistent predictor such as dp does. Add up (13.6) over the dates and divide:
 
-Now suppose the true slope is zero. Then the reward is zero on average, but the estimated slope $\hat b_t$ is not
-exactly zero. The forecast moves around because of estimation noise, and the penalty is still paid. So under
-the null of no predictability, the expected gain is *negative*, and $R^2_{OS}$ is below zero on average. A small
-true slope has the same problem: its reward is small, and the noise in $\hat b_t$ can cost more than the reward.
-[Chapter 12](/empirical-finance-lbs/chapters/12-stambaugh-bias/) adds a second reason. With a persistent
-predictor like dp, $\hat b_t$ is biased upward in short samples, so the early forecasts move too far.
+$$
+R^2_{OS} \approx -\frac{\sum_t \mathit{lev}_t}{\sum_t (1 + 1/t)} \quad \text{when } b = 0. \eqtag{13.7}
+$$
+
+For dp from 1965 the leverages add up to 2.02, so (13.7) gives −3.3%: almost exactly the −3.1% of the data. Goyal &
+Welch (2008, pdf p. 8, note 3) make the same point in words: estimation error in the slope can make the mean win even
+when the slope is not zero. The widget's "reward and penalty" view draws (13.5) as bars, and its dashed red line
+adds up $\hat\sigma^2_t\,\mathit{lev}_t$, the penalty of (13.6).
+
+<GainParts client:visible initialView="parts" />
+
+<p class="try-this"><strong>Try this:</strong> for dp from 1965 the penalties add up to 0.146, 1.7 times the 0.085
+that noise alone would cost. The rewards, 0.094, make up most of the difference, so the net, −0.052, is close to
+what noise alone predicts.</p>
+
+<Derivation title="Where the expected squared errors (13.6) come from">
+<Step tex="\Ret{r^e_{s+1}} = a + \Err{\varepsilon_{s+1}}, \qquad \mathbb{E}[\Err{\varepsilon_{s+1}}] = 0, \ \operatorname{Var}(\Err{\varepsilon_{s+1}}) = \sigma^2" why="(13.1) with $b = 0$; the errors are independent over time and of the predictor's whole path, so the $x_s$ act as fixed numbers" />
+<Step tex="\Data{\bar r^e_t} = a + \bar\varepsilon_t, \qquad \bar\varepsilon_t = \frac1t\sum_{s=1}^{t}\Err{\varepsilon_s}" why="average step 1 over the window, as in step 4 of the derivation of (13.2)" />
+<Step tex="\Err{\hat e_{0,t+1}} = \Ret{r^e_{t+1}} - \Data{\bar r^e_t} = \Err{\varepsilon_{t+1}} - \bar\varepsilon_t" why="step 1 at $s = t$ minus step 2: the intercept $a$ cancels" />
+<Step tex="\mathbb{E}\big[\Err{\hat e_{0,t+1}}^2\big] = \sigma^2 + \frac{\sigma^2}{t} = \sigma^2\Big(1 + \frac1t\Big)" why="$\varepsilon_{t+1}$ is independent of the window's errors, so the variances add; Chapter 2's equation 2.2 gives $\operatorname{Var}(\bar\varepsilon_t) = \sigma^2/t$" />
+<Step tex="\Model{\hat b_t} = \frac{1}{S_{xx,t}}\sum_{s=0}^{t-1}(\Signal{x_s} - \bar x_t)\,\Err{\varepsilon_{s+1}}" why="Chapter 3's equation 3.7 on the window, with the true slope 0 and its weights written out" />
+<Step tex="\Model{\hat r^e_{t+1}} - \Data{\bar r^e_t} = \frac{\Signal{x_t} - \bar x_t}{S_{xx,t}}\sum_{s=0}^{t-1}(\Signal{x_s} - \bar x_t)\,\Err{\varepsilon_{s+1}}" why="put step 5 into (13.2)" />
+<Step tex="\mathbb{E}\big[(\Model{\hat r^e_{t+1}} - \Data{\bar r^e_t})^2\big] = \frac{(\Signal{x_t} - \bar x_t)^2}{S_{xx,t}^2}\,\sigma^2\sum_{s}(\Signal{x_s} - \bar x_t)^2" why="square step 6 and take expectations: the cross terms have $\mathbb{E}[\varepsilon_{s+1}\varepsilon_{q+1}] = 0$ for $s \ne q$, and each square has expectation $\sigma^2$" />
+<Step tex="= \frac{(\Signal{x_t} - \bar x_t)^2}{S_{xx,t}^2}\,\sigma^2 S_{xx,t} = \sigma^2\,\mathit{lev}_t" why="the sum is $S_{xx,t}$; one $S_{xx,t}$ cancels, and what is left is the $\mathit{lev}_t$ of (13.6)" />
+<Step tex="\mathbb{E}\big[\Err{\varepsilon_{t+1}}\,\Err{\varepsilon_{s+1}}\big] = 0, \qquad \mathbb{E}\big[\bar\varepsilon_t\,\Err{\varepsilon_{s+1}}\big] = \frac{\sigma^2}{t} \quad (s \le t - 1)" why="different dates are independent; of the $t$ errors in $\bar\varepsilon_t$, only $\varepsilon_{s+1}$ itself is correlated with $\varepsilon_{s+1}$" />
+<Step tex="\mathbb{E}\big[\Err{\hat e_{0,t+1}}(\Model{\hat r^e_{t+1}} - \Data{\bar r^e_t})\big] = \frac{\Signal{x_t} - \bar x_t}{S_{xx,t}}\sum_{s}(\Signal{x_s} - \bar x_t)\Big(0 - \frac{\sigma^2}{t}\Big)" why="multiply step 3 by step 6, take expectations term by term and use step 9" />
+<Step tex="= -\frac{\sigma^2}{t}\,\frac{\Signal{x_t} - \bar x_t}{S_{xx,t}}\sum_{s}(\Signal{x_s} - \bar x_t) = 0" why="deviations from a mean add up to zero, so the sum is 0. The reward of (13.5) is zero on average" />
+<Step tex="\mathbb{E}\big[\Err{\hat e_{0,t+1}}^2 - \Err{\hat e_{1,t+1}}^2\big] = 2 \cdot 0 - \sigma^2\,\mathit{lev}_t = -\sigma^2\,\mathit{lev}_t" why="take expectations of (13.5) and use steps 11 and 8. This is (13.6)" />
+<Step tex="\mathbb{E}\big[\Err{\hat e_{1,t+1}}^2\big] = \sigma^2\Big(1 + \frac1t + \mathit{lev}_t\Big)" why="step 4 minus step 12: the model pays the mean's price plus the leverage" />
+</Derivation>
+
+<Derivation title="Where the no-predictability $R^2_{OS}$ (13.7) comes from">
+<Step tex="R^2_{OS} = \frac{\mathit{CSED}_{\text{last}}}{\mathit{SSE}_{\bar r}} = \frac{\sum_t\big(\Err{\hat e_{0,t+1}}^2 - \Err{\hat e_{1,t+1}}^2\big)}{\sum_t \Err{\hat e_{0,t+1}}^2}" why="divide (13.4) by $\mathit{SSE}_{\bar r}$, and write both as sums over the scored dates" />
+<Step tex="\mathbb{E}\Big[\sum_t\big(\Err{\hat e_{0,t+1}}^2 - \Err{\hat e_{1,t+1}}^2\big)\Big] = -\sigma^2\sum_t \mathit{lev}_t" why="the expectation of a sum is the sum of the expectations; each term is (13.6)" />
+<Step tex="\mathbb{E}\Big[\sum_t \Err{\hat e_{0,t+1}}^2\Big] = \sigma^2\sum_t\Big(1 + \frac1t\Big)" why="the same, with the first part of (13.6)" />
+<Step tex="R^2_{OS} \approx \frac{-\sigma^2\sum_t \mathit{lev}_t}{\sigma^2\sum_t (1 + 1/t)} = -\frac{\sum_t \mathit{lev}_t}{\sum_t (1 + 1/t)}" why="replace the top and the bottom of step 1 by their expectations, steps 2 and 3. An approximation: the expectation of a ratio is not the ratio of the expectations. $\sigma^2$ cancels. This is (13.7)" />
+</Derivation>
+
+How good is the approximation, and what happens when the slope is not zero? The next widget runs the race of the
+hook 1,000 times on simulated returns. Each history keeps the real dp path and draws new errors, with a true slope
+that you set. Its "R²_OS" view is the picture of (13.7).
+
+<NullRace client:visible />
+
+<p class="try-this"><strong>Try this:</strong> with no predictability, the 1,000 values of $R^2_{OS}$ average
+−3.31%, close to the −3.26% of (13.7), and only 11.1% of the histories beat the mean. The data's −3.1% sits in the
+middle: 51.5% of these histories do worse. Now press "Full-sample estimate", which sets $b$ to Chapter 9's 0.042.
+The average rises to −1.58%, and still only 28.6% of the histories beat the mean.</p>
+
+So even a true predictor of this size loses the race most of the time. Cochrane (2008, pdf p. 26) finds the same in
+his simulation, with about 20% of draws beating the mean. [Chapter 12](/empirical-finance-lbs/chapters/12-stambaugh-bias/)
+adds a second reason, which the simulation leaves out by holding dp fixed: with a persistent predictor like dp,
+$\Model{\hat b_t}$ is biased upward in short samples, so the early forecasts move too far.
 
 ### The Clark–West test
 
-This is why "is $R^2_{OS}$ above zero?" is the wrong test when the model nests the mean (the mean is the model
-with $b = 0$). Even a correct null of $b = 0$ pushes $R^2_{OS}$ below zero. The **Clark–West** statistic removes the
-penalty term. Add $(\hat r^e_{t+1} - \bar r^e_t)^2$ back to the gain of each date:
+This is why "is $R^2_{OS}$ above zero?" is the wrong test when the model nests the mean, that is, when the mean is
+the model with $b = 0$. Even a true $b = 0$ pushes $R^2_{OS}$ below zero. The **Clark–West** statistic removes the
+penalty: add $(\Model{\hat r^e_{t+1}} - \Data{\bar r^e_t})^2$ back to each date's gain, and the reward is left:
 
 $$
-\begin{aligned}
-\mathit{cw}_t &= \left(\Ret{r^e_{t+1}} - \bar r^e_t\right)^2 - \left[\left(\Ret{r^e_{t+1}} - \hat r^e_{t+1}\right)^2 -
-\left(\hat r^e_{t+1} - \bar r^e_t\right)^2\right] \\
-&= 2\left(\Ret{r^e_{t+1}} - \bar r^e_t\right)\left(\hat r^e_{t+1} - \bar r^e_t\right).
-\end{aligned}
+\mathit{cw}_t = \Err{\hat e_{0,t+1}}^2 - \Big[\Err{\hat e_{1,t+1}}^2 - \big(\Model{\hat r^e_{t+1}} - \Data{\bar r^e_t}\big)^2\Big]
+= 2\,\Err{\hat e_{0,t+1}}\big(\Model{\hat r^e_{t+1}} - \Data{\bar r^e_t}\big). \eqtag{13.8}
 $$
 
-The second equality is the gain of the last section with its penalty added back. What is left is the reward
-alone. Under the null its mean is close to zero. Under the alternative, it is positive. The test is a $t$-statistic on
-the average of $\mathit{cw}_t$:
+Under the null of (13.6) its mean is exactly zero, and under the alternative it is positive. The test is a
+$t$-statistic on the average of $\mathit{cw}_t$:
 
 $$
-\mathit{CW} = \frac{\overline{\mathit{cw}}}{\sqrt{s^2_{\mathit{cw}} / T_{OS}}}, \qquad s^2_{\mathit{cw}} =
-\frac{1}{T_{OS} - 1}\sum_t \left(\mathit{cw}_t - \overline{\mathit{cw}}\right)^2.
+\mathit{CW} = \frac{\overline{\mathit{cw}}}{\sqrt{s^2_{\mathit{cw}}/T_{OS}}}, \qquad
+s^2_{\mathit{cw}} = \frac{1}{T_{OS} - 1}\sum_t\big(\mathit{cw}_t - \overline{\mathit{cw}}\big)^2. \eqtag{13.9}
 $$
 
 The test is one-sided, because only a model that forecasts better is interesting. Reject the mean in favour of the
-model at the 5% level when $\mathit{CW} > 1.645$. The p-value uses the normal distribution, which is an
-approximation. The same $t$-statistic treats the $\mathit{cw}_t$ as uncorrelated, which is also an approximation.
+model at the 5% level when $\mathit{CW} > 1.645$, with p-value $1 - \Phi(\mathit{CW})$. Two approximations are in
+play: the normal distribution, and a standard error that treats the $\mathit{cw}_t$ as uncorrelated. The
+"Clark–West" view of the widget draws (13.8) as bars, their mean, and the mean a 5% rejection would need.
+
+<GainParts client:visible initialView="cw" />
+
+<p class="try-this"><strong>Try this:</strong> for dp from 1965 the bars average 0.00154, with a standard error of
+0.00213, so $\mathit{CW} = 0.72$ and the p-value is 0.23. The reward was positive on average, but far too noisy to
+reject $b = 0$.</p>
+
+<Derivation title="Where the Clark–West term (13.8) comes from, and why its mean is zero under the null">
+<Step tex="\Err{\hat e_{0,t+1}}^2 - \Err{\hat e_{1,t+1}}^2 + \big(\Model{\hat r^e_{t+1}} - \Data{\bar r^e_t}\big)^2" why="the gain of the date with the penalty added back; regrouped, it is the left side of (13.8)" />
+<Step tex="= 2\,\Err{\hat e_{0,t+1}}\big(\Model{\hat r^e_{t+1}} - \Data{\bar r^e_t}\big) - \big(\Model{\hat r^e_{t+1}} - \Data{\bar r^e_t}\big)^2 + \big(\Model{\hat r^e_{t+1}} - \Data{\bar r^e_t}\big)^2" why="replace the gain by (13.5)" />
+<Step tex="= 2\,\Err{\hat e_{0,t+1}}\big(\Model{\hat r^e_{t+1}} - \Data{\bar r^e_t}\big) = \mathit{cw}_t" why="the penalty cancels: the reward alone. This is (13.8)" />
+<Step tex="\mathbb{E}[\mathit{cw}_t] = 2\,\mathbb{E}\big[\Err{\hat e_{0,t+1}}(\Model{\hat r^e_{t+1}} - \Data{\bar r^e_t})\big] = 0 \quad \text{when } b = 0" why="step 11 of the derivation of (13.6), under its assumptions" />
+</Derivation>
+
+<Derivation title="Where the statistic (13.9) comes from">
+<Step tex="H_0: \mathbb{E}[\mathit{cw}_t] = 0 \qquad \text{against} \qquad H_1: \mathbb{E}[\mathit{cw}_t] > 0" why="the null is the mean ($b = 0$, the last derivation); the alternative is a model whose moves point the right way" />
+<Step tex="\overline{\mathit{cw}} = \frac{1}{T_{OS}}\sum_t \mathit{cw}_t, \qquad \operatorname{Var}(\overline{\mathit{cw}}) = \frac{\operatorname{Var}(\mathit{cw}_t)}{T_{OS}}" why="the estimate of the mean, and Chapter 2's equation 2.2 for its variance; this treats the $\mathit{cw}_t$ as uncorrelated, an approximation, because $\hat b_t$ changes little from one date to the next" />
+<Step tex="\widehat{\mathrm{se}}(\overline{\mathit{cw}}) = \sqrt{s^2_{\mathit{cw}}/T_{OS}}" why="put the sample variance, Chapter 2's equation 2.3, in place of $\operatorname{Var}(\mathit{cw}_t)$" />
+<Step tex="\mathit{CW} = \frac{\overline{\mathit{cw}} - 0}{\widehat{\mathrm{se}}(\overline{\mathit{cw}})}" why="Chapter 3's equation 3.12 with the null value 0. This is (13.9)" />
+<Step tex="\Pr(\mathit{CW} > 1.645) \approx 1 - \Phi(1.645) = 0.05 \quad \text{under } H_0" why="for many dates the statistic is close to standard normal (the central limit theorem); only large positive values reject, so the p-value is $1 - \Phi(\mathit{CW})$" />
+</Derivation>
+
+The "Clark–West" view of the simulation shows how the test behaves when we know the truth.
+
+<NullRace client:visible initialView="cw" />
+
+<p class="try-this"><strong>Try this:</strong> with no predictability, 2.3% of the 1,000 statistics exceed 1.645,
+fewer than the 5% a test of this size should reject: in this world the test is cautious. At the full-sample
+estimate, 14.6% do. The test is not fooled by the penalty, but 61 years give it little power.</p>
 
 The two tools answer different questions. $R^2_{OS}$ asks whether the *estimated* model forecast better than the
-mean. Clark–West asks whether the *true* slope is different from zero, using real-time data. For dp from 1965,
+mean; Clark–West asks whether the *true* slope is not zero. For dp from 1965,
 $R^2_{OS}$ is −3.1% and the Clark–West statistic is 0.72, with a p-value of 0.23: no evidence either way. Start in
 1947 instead and look at the dividend yield (dy). Its $R^2_{OS}$ is −17.1%, a heavy loss, yet its Clark–West
 statistic is 1.31 (p = 0.095). The forecasts moved in the right direction, but the noise in the estimates cost
@@ -184,53 +351,91 @@ more than the direction earned.
 
 ### Sign and slope restrictions
 
-Two simple rules reduce the penalty term. They are a method of forecasting, and they use knowledge that the data
-alone do not give: the sign that the economic story expects.
+Two simple rules reduce the penalty, with knowledge that the data alone do not give.
 
-1. **Slope restriction.** If $\hat b_t$ has the wrong sign, use the mean $\bar r^e_t$ instead of the regression. We
-   expect a positive slope for the valuation ratios (dp, dy, ep, de, bm), the term spread, the default spread
-   and stock variance, and a negative slope for net equity issues, the T-bill rate, the long-term yield and
-   inflation. These signs are our choice from the economic story, not estimates.
+1. **Slope restriction.** If $\Model{\hat b_t}$ has the wrong sign, use the mean $\Data{\bar r^e_t}$ instead of the
+   regression. We expect a positive slope for the valuation ratios (dp, dy, ep, de, bm), the term spread, the
+   default spread and stock variance, and a negative slope for net equity issues, the T-bill rate, the long-term
+   yield and inflation. These signs are our choice from the economic story, not estimates.
 2. **Floor at zero.** An investor who expects a negative equity premium would not hold stocks. So replace a
-   negative forecast by zero. Goyal & Welch (2008, p. 1483) discuss this truncation, which Campbell and Thompson
+   negative forecast by zero. Goyal & Welch (2008, pdf p. 29) discuss this truncation, which Campbell and Thompson
    suggested, and they note that it turns a linear forecast into a nonlinear one.
 
-Both rules apply after the regression and before the forecast is scored. For dp from 1965, the regression
-forecast a negative premium in 14 of the 61 years. With both rules on, $R^2_{OS}$ rises from −3.1% to −1.0%.
-That is better, but it is still a loss. Across the 12 predictors, three end above zero with both rules on: the
-T-bill rate, the long-term yield and stock variance.
+Both rules apply after the regression and before the forecast is scored:
+
+$$
+\Model{\hat r^{\,\text{rules}}_{t+1}} = \max\left(0,\ \begin{cases} \Model{\hat r^e_{t+1}} & \text{if } \Model{\hat b_t} \text{ has the expected sign,} \\ \Data{\bar r^e_t} & \text{otherwise.} \end{cases}\right) \eqtag{13.10}
+$$
+
+The widget below is the one-date widget with both rules on. The hollow dot is the raw forecast and the filled dot
+the one that is scored.
+
+<ForecastWindow client:visible initialRules="on" />
+
+<p class="try-this"><strong>Try this:</strong> in 1996 the floor lifts the forecast from −2.68% to 0. The model's
+error shrinks from 18.52% to 15.84%, and the year's gain improves from −0.0246 to −0.0154. For dp from 1965, the
+regression forecast a negative premium in 14 of the 61 years. With both rules on, $R^2_{OS}$ rises from −3.1% to
+−1.0%: better, but still a loss. Across the 12 predictors, three end above zero with both rules on: the T-bill rate,
+the long-term yield and stock variance.</p>
+
+<Derivation title="What the rules (13.10) do to the gain (13.5)">
+<Step tex="\text{sign rule: } \Model{\hat r^{\,\text{rules}}_{t+1}} = \Data{\bar r^e_t} \;\Rightarrow\; \Model{\hat r^{\,\text{rules}}_{t+1}} - \Data{\bar r^e_t} = 0" why="when the slope has the wrong sign, (13.10) uses the mean: the gap is zero" />
+<Step tex="\Err{\hat e_{0,t+1}}^2 - \Err{\hat e_{1,t+1}}^2 = 2\,\Err{\hat e_{0,t+1}} \cdot 0 - 0^2 = 0" why="(13.5) with a zero gap: that date has no reward and no penalty" />
+<Step tex="\text{floor: } \big|\Model{\hat r^{\,\text{rules}}_{t+1}} - \Data{\bar r^e_t}\big| = \Data{\bar r^e_t} < \big|\Model{\hat r^e_{t+1}} - \Data{\bar r^e_t}\big| \quad \text{when } \Model{\hat r^e_{t+1}} < 0 < \Data{\bar r^e_t}" why="the floor moves a negative forecast up to zero, towards a positive mean, so the gap and its penalty shrink" />
+</Derivation>
 
 ### The certainty-equivalent gain
 
 $R^2_{OS}$ is a statistical score. An investor cares about utility. Take an investor with mean–variance utility and
-risk aversion $\gamma$, who puts a weight $w_t$ on stocks and the rest in the risk-free asset. The investor
-chooses $w_t$ to maximise $w_t\,\hat r^e_{t+1} - \tfrac{\gamma}{2} w_t^2 \hat\sigma^2_t$, where $\hat\sigma^2_t$ is
-the sample variance of the returns up to $t$. Set the derivative with respect to $w_t$ to zero:
+risk aversion $\gamma$, who puts a weight $w_t$ on stocks and the rest in the risk-free asset, and uses the forecast
+and $\hat\sigma^2_t$, the sample variance of the returns up to $t$. The best weight is
 
 $$
-\hat r^e_{t+1} - \gamma\, w_t\, \hat\sigma^2_t = 0 \quad\Longrightarrow\quad w_t = \frac{\hat r^e_{t+1}}{\gamma\,
-\hat\sigma^2_t}.
+w_t = \frac{\Model{\hat r^e_{t+1}}}{\gamma\,\hat\sigma^2_t}, \quad \text{clipped to } [0, 1.5]. \eqtag{13.11}
 $$
 
-We clip $w_t$ to the range from 0 to 1.5: no short sales, and at most 50% borrowed. We set $\gamma = 3$. Goyal &
-Welch (2008, p. 1484) use the same risk aversion and the same 150% cap. The portfolio earns $w_t\,\Ret{r^e_{t+1}}$
-in excess of the risk-free rate. Over the forecast dates, its realised utility is
+The clip means no short sales and at most 50% borrowed. We set $\gamma = 3$; Goyal & Welch (2008, pdf p. 30) use the
+same risk aversion and the same 150% cap. The portfolio earns $w_t\,\Ret{r^e_{t+1}}$ in excess of the risk-free
+rate. Its realised utility over the forecast dates, and the gain from the model, are
 
 $$
-\bar u = \operatorname{mean}\!\left(w_t\,\Ret{r^e_{t+1}}\right) - \frac{\gamma}{2}\operatorname{Var}\!\left(w_t\,
-\Ret{r^e_{t+1}}\right).
+\bar u = \operatorname{mean}\big(w_t\,\Ret{r^e_{t+1}}\big) - \frac{\gamma}{2}\operatorname{Var}\big(w_t\,\Ret{r^e_{t+1}}\big), \qquad
+\text{CE gain} = 12\,\big(\bar u_{\hat r} - \bar u_{\bar r}\big). \eqtag{13.12}
 $$
 
-Compute $\bar u$ twice: once with weights from the model's forecasts, and once with weights from the mean's. The
-**certainty-equivalent gain** is the difference, multiplied by 12 for monthly data so that it reads as a rate per
-year. It is the fee, as a share of wealth each year, that the investor would pay to use the model instead of the
-mean. For dp from 1965, it is −0.50% a year. A simplification is in play: we multiply weights by *log* excess
-returns, which is close to, but not the same as, the simple excess return the investor earns.
+Here $\bar u_{\hat r}$ uses the model's weights and $\bar u_{\bar r}$ the mean's. The 12 turns monthly utility
+into a rate per year; with annual data the factor is 1. It is the fee, as a
+share of wealth each year, that the investor would pay to use the model instead of the mean. The "weights" view of
+the widget draws (13.11) for both investors and prints both parts of (13.12).
+
+<GainParts client:visible initialView="weights" />
+
+<p class="try-this"><strong>Try this:</strong> for dp from 1965, the model's investor holds no stocks at all in 14
+of the 61 years, the years of a negative forecast, while the mean's investor holds between 0.35 and 0.57. The model's
+realised utility is 1.10% a year against the mean's 1.60%, a certainty-equivalent gain of −0.50% a year.</p>
+
+A simplification is in play: we multiply weights by *log* excess returns, which is close to, but not the same as,
+the simple excess return the investor earns.
+
+<Derivation title="Where the weight (13.11) comes from">
+<Step tex="\mathcal{U}(w) = w\,\Model{\hat r^e_{t+1}} - \frac{\gamma}{2}\,w^2\,\hat\sigma^2_t" why="the investor's score $\mathcal{U}(w)$ of a weight $w$: the portfolio's forecast excess return minus $\gamma/2$ times its variance; the safe part adds no excess return and no variance" />
+<Step tex="\mathcal{U}'(w) = \Model{\hat r^e_{t+1}} - \gamma\,w\,\hat\sigma^2_t" why="differentiate with respect to $w$: the derivative of $w^2$ is $2w$" />
+<Step tex="\mathcal{U}'(w) = 0 \iff w = \frac{\Model{\hat r^e_{t+1}}}{\gamma\,\hat\sigma^2_t}" why="at the peak the slope is zero; solve for $w$. This is (13.11) before the clip" />
+<Step tex="\mathcal{U}''(w) = -\gamma\,\hat\sigma^2_t < 0" why="with $\gamma > 0$ the curve is a hill, so the zero of step 3 is its top; the same as Chapter 7's equation 7.8 with one risky asset" />
+<Step tex="w_t = \min\big(\max(w, 0),\, 1.5\big)" why="a hill falls on both sides of its top: if the top is below 0, the best weight in $[0, 1.5]$ is 0; if above 1.5, it is 1.5. This is (13.11)" />
+</Derivation>
+
+<Derivation title="Why $\bar u$ in (13.12) is a certainty equivalent">
+<Step tex="\text{a safe excess return } c \text{ every period: } \operatorname{mean} = c, \ \operatorname{Var} = 0" why="a return that never changes has no variance" />
+<Step tex="\bar u = c - \frac{\gamma}{2}\cdot 0 = c" why="the definition of $\bar u$ in (13.12)" />
+<Step tex="\bar u_{\hat r} \text{ is worth as much as a safe excess return of } \bar u_{\hat r} \text{ a period}" why="the investor ranks portfolios by $\bar u$, and step 2 says which safe return has the same $\bar u$: that is a certainty equivalent" />
+<Step tex="\text{CE gain} = 12\,\big(\bar u_{\hat r} - \bar u_{\bar r}\big)" why="the difference of the two certainty equivalents, times 12 months a year, as Chapter 2's equation 2.5 does for means; with annual data the factor is 1. This is (13.12)" />
+</Derivation>
 
 ## <span class="section-tag">Playground</span> Run the race yourself
 
-The widget is the same as the one above. Use it to change who races, when the race starts, and which rules apply.
-Monthly data take a few seconds to compute, because the widget runs about a thousand regressions per predictor.
+This is the race of the Intuition: change who races, when the race starts and which rules apply. Monthly data take
+a few seconds, because the widget runs about a thousand regressions per predictor.
 
 <OOSRace client:visible initialPredictor="lty" />
 
@@ -246,65 +451,85 @@ year slowly to 2000 and watch how many lines end above zero.</p>
 ### What the playground can and cannot show
 
 A negative $R^2_{OS}$ does not prove that returns cannot be forecast. The test has **low power**: even when a
-predictor truly forecasts returns, it often fails. Goyal & Welch (2008, p. 1463) note a result by Inoue and Kilian
-that out-of-sample tests are less powerful than in-sample tests. Cochrane (2008, p. 25) simulates a world in
-which the dividend–price ratio truly forecasts returns, and finds that the forecasts beat the mean out of sample
-in only about 20% of his samples. He concludes that the out-of-sample $R^2$ is a diagnostic, not a test
-(p. 26).
+predictor truly forecasts returns, it often fails, as the simulation showed. Goyal & Welch (2008, pdf p. 9) note a
+result by Inoue and Kilian that out-of-sample tests are less powerful than in-sample tests. Cochrane (2008,
+pdf p. 27) concludes that the out-of-sample $R^2$ is a diagnostic, not a test.
 
-Goyal & Welch (2008, p. 1464) answer that low power should make a predictor look bad early, when its windows are
+Goyal & Welch (2008, pdf p. 10) answer that low power should make a predictor look bad early, when its windows are
 short, and better later. They find the opposite: good early, bad late. The dp line above has that shape.
 That pattern points to a relation that changed over time, not only to noise.
 
 Both readings can be true. The predictor may carry real information about expected returns, as Chapter 9
-suggests. It may still be a poor guide for an investor, who must estimate the slope from a short and changing
-history. And remember what the widget shows: point estimates on one history, a choice of start year that you
-can move, and one investor with $\gamma = 3$. If you try many start years and many predictors, some will win by
-luck. Report them all, as the widget does.
+suggests, and still be a poor guide for an investor, who must estimate the slope from a short and changing
+history. The widget shows point estimates on one history, with a start year you can move. Try many start years
+and predictors, and some will win by luck: report them all, as the widget does.
 
-## <span class="section-tag">Check yourself</span> Three questions
+## <span class="section-tag">Worked example</span> One year of the race, then the whole race, by hand
 
-<Quiz
-  client:visible
-  question="Over the forecast dates, the historical mean's squared errors add up to 2.0 and the model's add up to 2.1. What is $R^2_{OS}$?"
-  options={["5%", "−5%", "−0.1", "0%"]}
-  answer={1}
-  explanation="$R^2_{OS} = 1 - 2.1/2.0 = -0.05$. The model's squared errors are 5% larger than the mean's, so the running score ends at $2.0 - 2.1 = -0.1$, below zero."
-/>
+<WorkedExample title="The dp race from 1965, goyal-welch-annual 1926–2025">
 
-<Quiz
-  client:visible
-  question="A predictor has a negative $R^2_{OS}$ but a Clark–West statistic of 2.1. What is the best reading?"
-  options={["The predictor carries no information about returns", "The predictor's forecasts point in the right direction, but the noise in the estimated slope costs more than the direction earns", "The Clark–West test is wrong, because the two numbers disagree", "The predictor forecasts better than the mean, so an investor should use it"]}
-  answer={1}
-  explanation="Clark–West removes the penalty $(\hat r^e_{t+1} - \bar r^e_t)^2$, which estimation noise adds even under the null. A statistic above 1.645 rejects a zero slope at 5%. The negative $R^2_{OS}$ says the estimated model still forecast worse than the mean."
-/>
+First the forecast of 1996. At the end of 1995 the window holds 69 pairs, dp from 1926 to 1994 with the returns of
+1927 to 1995. We carry six digits.
 
-<Quiz
-  client:visible
-  question="With the slope restriction on, what forecast is used when the estimated slope has the wrong sign?"
-  options={["Zero", "The historical mean of the returns to date", "The forecast with the sign of the slope flipped", "The last return"]}
-  answer={1}
-  explanation="The restriction falls back to the benchmark, the mean of the returns known at the date of the forecast. The floor at zero is a separate rule: it replaces a negative forecast by zero."
-/>
+<Step tex="t = 69, \quad \bar x_t = -3.160207, \quad \Data{\bar r^e_t} = 0.059903" why="the window's size and its two means, (13.2), added up by a computer" />
+<Step tex="S_{xx,t} = 6.261749, \qquad S_{xy,t} = 0.849822" why="the window's two sums, steps 2 and 3 of the derivation of (13.2), also by computer" />
+<Step tex="\Model{\hat b_t} = \frac{0.849822}{6.261749} = 0.135716" why="the slope of (13.1), step 2 of its derivation" />
+<Step tex="\Signal{x_t} - \bar x_t = -3.799335 - (-3.160207) = -0.639128" why="dp at the end of 1995 was far below its window mean: prices were high" />
+<Step tex="\Model{\hat r^e_{t+1}} - \Data{\bar r^e_t} = 0.135716 \times (-0.639128) = -0.086740" why="the gap (13.2)" />
+<Step tex="\Model{\hat r^e_{t+1}} = 0.059903 - 0.086740 = -0.026837" why="the forecast: −2.7%, against the mean's 6.0%" />
+<Step tex="\Err{\hat e_{0,t+1}} = 0.158405 - 0.059903 = 0.098502" why="the log excess return of 1996 was 0.158405; the mean's error" />
+<Step tex="\Err{\hat e_{1,t+1}} = 0.158405 + 0.026837 = 0.185242" why="the model's error: its forecast was below zero, so the miss is larger" />
+<Step tex="2 \times 0.098502 \times (-0.086740) = -0.017088" why="the reward of (13.5): negative, because the forecast moved away from the return" />
+<Step tex="(-0.086740)^2 = 0.007524" why="the penalty of (13.5)" />
+<Step tex="-0.017088 - 0.007524 = -0.024612" why="the gain of 1996, (13.5): the mean won the year" />
+<Step tex="\mathit{lev}_t = \frac{(-0.639128)^2}{6.261749} = \frac{0.408485}{6.261749} = 0.065235" why="(13.6): with no predictability, 1996 would still cost 6.5% of $\sigma^2$ in penalty" />
+
+Now the whole race: the computer repeats this for each of the 61 years from 1965 to 2025 and adds up.
+
+<Step tex="\mathit{SSE}_{\bar r} = 1.678439, \qquad \mathit{SSE}_{\hat r} = 1.730595" why="the two sums of (13.3), the ends of the two lines in the widget's first view" />
+<Step tex="R^2_{OS} = 1 - \frac{1.730595}{1.678439} = 1 - 1.031074 = -0.031074" why="(13.3): the model's squared errors are 3.1% larger" />
+<Step tex="\mathit{CSED}_{\text{last}} = 1.678439 \times (-0.031074) = -0.052156" why="(13.4): the end of the dp line, −0.052" />
+<Step tex="\textstyle\sum_t \text{reward} = 0.094225" why="the 61 rewards of (13.5), added up by the computer" />
+<Step tex="\textstyle\sum_t \text{penalty} = 0.094225 + 0.052156 = 0.146381" why="by (13.5), the penalties are the rewards minus the gain, and the gain is $-0.052156$" />
+<Step tex="\overline{\mathit{cw}} = \frac{0.094225}{61} = 0.00154467" why="the rewards are the Clark–West terms, (13.8)" />
+<Step tex="s_{\mathit{cw}} = 0.016643, \qquad \frac{0.016643}{\sqrt{61}} = \frac{0.016643}{7.810250} = 0.00213092" why="their standard deviation, from the computer, and the standard error of (13.9)" />
+<Step tex="\mathit{CW} = \frac{0.00154467}{0.00213092} = 0.7249, \qquad 1 - \Phi(0.7249) = 0.2343" why="(13.9): far below 1.645" />
+
+Last, what noise alone would predict. The 61 leverages add up to 2.020490, and the 61 values of $1/t$ to 0.965690.
+
+<Step tex="R^2_{OS} \approx -\frac{2.020490}{61 + 0.965690} = -\frac{2.020490}{61.965690} = -0.032607" why="(13.7): the $R^2_{OS}$ that no predictability implies, −3.3%" />
+
+<Callout type="key" title="What the numbers mean">
+In 1996 the regression moved its forecast 8.7 points below the mean, the wrong way, and lost 0.025 of squared
+error in one year. Over the 61 years the rewards were positive, 0.094, but the penalties were larger, 0.146, so
+$R^2_{OS} = -3.1\%$. That is almost exactly the −3.3% that pure estimation noise would cost with this predictor's
+path, and the Clark–West statistic of 0.72 cannot tell a small true slope from none. The race says that the
+estimated regression was a poor guide in real time; on its own it cannot say that dp carries no information.
+</Callout>
+
+</WorkedExample>
 
 ## <span class="section-tag">Recap & next up</span> What to remember
 
 - A real-time forecast uses only the data known at the date of the forecast: an expanding-window regression
-  against the historical mean of the same returns.
-- $R^2_{OS} = 1 - \sum(r^e_{t+1} - \hat r^e_{t+1})^2 / \sum(r^e_{t+1} - \bar r^e_t)^2$ can be negative, and the
-  running squared-error gain ends above zero exactly when it is positive.
+  against the historical mean of the same returns. The two differ by $\hat b_t(x_t - \bar x_t)$.
+- $R^2_{OS} = 1 - \mathit{SSE}_{\hat r}/\mathit{SSE}_{\bar r}$ can be negative, and the running squared-error gain
+  ends above zero exactly when it is positive.
 - On Goyal and Welch's annual data (1926 to 2025), with forecasts from 1965, none of the 12 predictors beats
   the mean. The dp line wins until the mid-1990s and then loses it all.
-- Estimation noise pushes $R^2_{OS}$ below zero even under the null, so test with Clark–West. Sign and slope
-  restrictions and the certainty-equivalent gain turn the forecast into an investor's question.
-- A poor $R^2_{OS}$ is weak evidence against predictability, because the test has low power.
+- Each date's gain is a reward minus a penalty. With no predictability the reward averages zero and the penalty
+  is $\sigma^2\,\mathit{lev}_t$, so $R^2_{OS}$ is negative on average: about −3.3% for dp. Test with Clark–West,
+  which keeps only the reward.
+- Sign and slope restrictions and the certainty-equivalent gain turn the forecast into an investor's question. A
+  poor $R^2_{OS}$ is weak evidence against predictability, because the test has low power.
 
-**Next up:** [Chapter 14](/empirical-finance-lbs/chapters/14-consumption-wealth-ratio/) builds a predictor from consumption, wealth and labour income, and meets the look-ahead
-problem from a new side.
+**Next up:** [Chapter 14](/empirical-finance-lbs/chapters/14-consumption-wealth-ratio/) builds a predictor from
+consumption, wealth and labour income, and meets the look-ahead problem from a new side.
 
 ### Further reading
 
 - Goyal & Welch (2008)
+- Clark & West (2007)
+- Campbell & Thompson (2008)
 - Cochrane (2008)
 - Campbell (2018), Ch. 5

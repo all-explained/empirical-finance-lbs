@@ -2,8 +2,10 @@ import { describe, expect, it } from 'vitest';
 import { loadSeries } from '../data/series';
 import {
   certaintyEquivalentGain, clarkWest, cumulativeSquaredErrorDifference, expandingForecasts,
-  goyalWelchPredictors, meanVarianceWeight, oosR2,
+  goyalWelchPredictors, meanVarianceUtility, meanVarianceWeight, nullOosR2, oosR2, restrictedForecast,
+  simulateOosRaces, squaredErrorGainParts, windowForecast,
 } from './outOfSample';
+import { normalRng } from '../math/rng';
 
 // Six-point series by hand: r - r̄ = [1,-1,1,-1,2,0], so Σ(r - r̄)² = 8;
 // r - r̂ = [0,-1,1,-1,1,1], so Σ(r - r̂)² = 5; r̄ - r̂ = [-1,0,0,0,-1,1].
@@ -157,5 +159,109 @@ describe('Goyal–Welch predictors', () => {
   it('rejects a frequency that does not match the series', async () => {
     const series = await loadSeries('goyal-welch-annual');
     expect(() => goyalWelchPredictors(series as never, 'monthly')).toThrow(RangeError);
+  });
+});
+
+describe('the pieces of one forecast and of the gain (Chapter 13)', () => {
+  // The series of 'expanding-window forecasts' at t = 4: x0..x3 = 0, 1, 1, 2, so x̄ = 1 and S_xx = 2;
+  // r1..r4 = 0.03, -0.01, 0.01, 0.13, so r̄ = 0.04 and S_xy = -1(-0.01) + 0 + 0 + 1(0.09) = 0.10;
+  // b = 0.05, a = 0.04 - 0.05 = -0.01, forecast at x4 = -1 is -0.06, gap = 0.05 × (-2) = -0.10, lev = 4/2 = 2.
+  const r = [0.5, 0.03, -0.01, 0.01, 0.13, 0.02];
+  const x = [0, 1, 1, 2, -1, 0];
+
+  it('computes the window regression, the gap and the leverage by hand', () => {
+    const w = windowForecast(r, x, 4);
+    expect(w.pairs).toBe(4);
+    expect(w.xMean).toBe(1);
+    expect(w.rMean).toBeCloseTo(0.04, 14);
+    expect(w.sxx).toBe(2);
+    expect(w.sxy).toBeCloseTo(0.1, 14);
+    expect(w.slope).toBeCloseTo(0.05, 14);
+    expect(w.intercept).toBeCloseTo(-0.01, 14);
+    expect(w.forecast).toBeCloseTo(-0.06, 14);
+    expect(w.gap).toBeCloseTo(-0.1, 14);
+    expect(w.leverage).toBe(2);
+  });
+
+  it('agrees with expandingForecasts', () => {
+    const out = expandingForecasts(r, x, { minWindow: 3 });
+    [3, 4].forEach((t, i) => {
+      const w = windowForecast(r, x, t);
+      expect(w.forecast).toBeCloseTo(out.forecast[i], 14);
+      expect(w.rMean).toBeCloseTo(out.benchmark[i], 14);
+      expect(w.slope).toBeCloseTo(out.slope[i], 14);
+    });
+    expect(() => windowForecast(r, x, 2)).toThrow(RangeError);
+    expect(() => windowForecast(r, x, 6)).toThrow(RangeError);
+  });
+
+  it('splits the gain of the six-point series into reward − penalty', () => {
+    // r̄ - r̂ = [-1,0,0,0,-1,1], so the gap r̂ - r̄ = [1,0,0,0,1,-1] and r - r̄ = [1,-1,1,-1,2,0].
+    const parts = squaredErrorGainParts(actual, forecast, benchmark);
+    expect(parts.meanError).toEqual([1, -1, 1, -1, 2, 0]);
+    expect(parts.modelError).toEqual([0, -1, 1, -1, 1, 1]);
+    expect(parts.gain).toEqual([1, 0, 0, 0, 3, -1]);
+    // toEqual tells −0 from 0, and 2 × (−1) × 0 is −0.
+    expect(parts.reward.map((v) => v + 0)).toEqual([2, 0, 0, 0, 4, 0]);
+    expect(parts.penalty).toEqual([1, 0, 0, 0, 1, 1]);
+    parts.gain.forEach((g, t) => expect(g).toBeCloseTo(parts.reward[t] - parts.penalty[t], 14));
+    // The rewards are Clark–West's f = [2,0,0,0,4,0]: mean 1, sample variance 14/5.
+    expect(clarkWest(actual, forecast, benchmark).statistic).toBeCloseTo(1 / Math.sqrt(2.8 / 6), 12);
+  });
+
+  it('gives the no-predictability R²_OS as −Σlev / Σ(1 + 1/t)', () => {
+    // −(0.1 + 0.3) / ((1 + 1/4) + (1 + 1/5)) = −0.4 / 2.45.
+    expect(nullOosR2([0.1, 0.3], [4, 5])).toBeCloseTo(-0.4 / 2.45, 14);
+    expect(() => nullOosR2([0.1], [0])).toThrow(RangeError);
+  });
+
+  it('applies the sign rule, then the floor', () => {
+    expect(restrictedForecast(0.02, 0.05, -1, 1)).toBe(0.05);
+    expect(restrictedForecast(0.02, 0.05, 1, 1)).toBe(0.02);
+    expect(restrictedForecast(-0.02, 0.05, 1, 1, true)).toBe(0);
+    expect(restrictedForecast(-0.02, -0.01, -1, 1, true)).toBe(0);
+    expect(restrictedForecast(-0.02, 0.05, -1)).toBe(-0.02);
+  });
+
+  it('computes the realised mean–variance utility by hand', () => {
+    // w = 0.03/(3 × 0.04) = 0.25 and 0.06/0.12 = 0.5; w r = [0.025, -0.025]: mean 0, variance 0.00125.
+    const u = meanVarianceUtility([0.1, -0.05], [0.03, 0.06], [0.04, 0.04]);
+    expect(u.weights).toEqual([0.25, 0.5]);
+    expect(u.mean).toBeCloseTo(0, 14);
+    expect(u.variance).toBeCloseTo(0.00125, 14);
+    expect(u.utility).toBeCloseTo(-0.001875, 14);
+  });
+});
+
+describe('simulated races (Chapter 13)', () => {
+  const x = Array.from({ length: 40 }, (_, i) => Math.sin(i / 4) + i / 20);
+  const base = { x, intercept: 0.05, slope: 0.1, sigma: 0.2, minWindow: 10, firstScored: 20, seed: 7 };
+
+  it('runs the same race as expandingForecasts on the same seeded returns', () => {
+    const sim = simulateOosRaces({ ...base, histories: 2 });
+    const z = normalRng(7);
+    for (let h = 0; h < 2; h++) {
+      const r = x.map((_, t) => (t === 0 ? 0 : 0.05 + 0.1 * x[t - 1] + 0.2 * z()));
+      const f = expandingForecasts(r, x, { minWindow: 10 });
+      const from = f.index.findIndex((i) => i >= 20);
+      const [a, fc, b] = [f.actual, f.forecast, f.benchmark].map((v) => v.slice(from));
+      expect(sim.r2[h]).toBeCloseTo(oosR2(a, fc, b), 10);
+      expect(sim.clarkWest[h]).toBeCloseTo(clarkWest(a, fc, b).statistic, 8);
+    }
+  });
+
+  it('averages close to −Σlev / Σ(1 + 1/t) when the true slope is zero', () => {
+    const sim = simulateOosRaces({ ...base, slope: 0, histories: 4000, seed: 3 });
+    const windows = Array.from({ length: 20 }, (_, i) => windowForecast(x.map(() => 0), x, 19 + i));
+    const predicted = nullOosR2(windows.map((w) => w.leverage), windows.map((w) => w.pairs));
+    const mean = sim.r2.reduce((s, v) => s + v, 0) / sim.r2.length;
+    expect(predicted).toBeLessThan(-0.05);
+    expect(Math.abs(mean - predicted)).toBeLessThan(0.01);
+  });
+
+  it('rejects invalid options', () => {
+    expect(() => simulateOosRaces({ ...base, sigma: 0, histories: 1 })).toThrow(RangeError);
+    expect(() => simulateOosRaces({ ...base, firstScored: 5, histories: 1 })).toThrow(RangeError);
+    expect(() => simulateOosRaces({ ...base, histories: 0 })).toThrow(RangeError);
   });
 });

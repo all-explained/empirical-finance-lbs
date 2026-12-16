@@ -1,5 +1,6 @@
 import { getColumn, type ColumnName, type Series } from '../data/series';
 import { cdf } from '../math/normal';
+import { normalRng } from '../math/rng';
 import { ols } from '../stats/ols';
 import { arithmeticMean, sampleVariance } from './returns';
 
@@ -113,6 +114,16 @@ export interface ExpandingOptions {
   floorAtZero?: boolean;
 }
 
+/** The two rules of ExpandingOptions applied to one forecast: the mean when the slope has the wrong sign,
+ * then zero for a negative forecast.
+ */
+export function restrictedForecast(
+  forecast: number, mean: number, slope: number, expectedSign?: 1 | -1, floorAtZero = false,
+): number {
+  const signed = expectedSign !== undefined && slope * expectedSign < 0 ? mean : forecast;
+  return floorAtZero ? Math.max(signed, 0) : signed;
+}
+
 export interface ExpandingForecasts {
   /** Position in r of each forecast return, so dates[index[i]] is the forecast period. */
   index: number[];
@@ -143,8 +154,7 @@ export function expandingForecasts(
     const fit = ols(y, [x.slice(0, t)]);
     const [a, b] = fit.coefficients;
     const mean = arithmeticMean(y);
-    let forecast = expectedSign !== undefined && b * expectedSign < 0 ? mean : a + b * x[t];
-    if (floorAtZero) forecast = Math.max(forecast, 0);
+    const forecast = restrictedForecast(a + b * x[t], mean, b, expectedSign, floorAtZero);
     out.index.push(t + 1);
     out.actual.push(r[t + 1]);
     out.forecast.push(forecast);
@@ -173,6 +183,154 @@ export function cumulativeSquaredErrorDifference(
   requireSameLength(actual, forecast, benchmark);
   let sum = 0;
   return actual.map((value, t) => (sum += (value - benchmark[t]) ** 2 - (value - forecast[t]) ** 2));
+}
+
+export interface WindowForecast {
+  /** Pairs (x[s], r[s+1]) in the window, s = 0, …, t − 1: there are t of them. */
+  pairs: number;
+  /** x̄_t, the mean of x[0..t−1]. */
+  xMean: number;
+  /** r̄_t, the mean of r[1..t]: the benchmark forecast of r[t+1]. */
+  rMean: number;
+  /** S_xx,t = Σ(x_s − x̄_t)² and S_xy,t = Σ(x_s − x̄_t)(r_{s+1} − r̄_t) over the window. */
+  sxx: number;
+  sxy: number;
+  /** OLS b̂_t = S_xy/S_xx and â_t = r̄_t − b̂_t x̄_t. */
+  slope: number;
+  intercept: number;
+  /** â_t + b̂_t x[t], the forecast of r[t+1]. */
+  forecast: number;
+  /** forecast − r̄_t = b̂_t (x[t] − x̄_t). */
+  gap: number;
+  /** lev_t = (x[t] − x̄_t)² / S_xx,t: the variance of the gap under no predictability, in units of σ². */
+  leverage: number;
+}
+
+/** The expanding-window regression behind one forecast of expandingForecasts, with its pieces: x[t] predicts r[t+1]. */
+export function windowForecast(r: readonly number[], x: readonly number[], t: number): WindowForecast {
+  requireSameLength(r, x);
+  if (!Number.isSafeInteger(t) || t < 3 || t >= r.length) throw new RangeError('t must be an integer in [3, length − 1]');
+  const y = r.slice(1, t + 1);
+  const xs = x.slice(0, t);
+  const xMean = arithmeticMean(xs);
+  const rMean = arithmeticMean(y);
+  let sxx = 0;
+  let sxy = 0;
+  xs.forEach((value, s) => {
+    sxx += (value - xMean) ** 2;
+    sxy += (value - xMean) * (y[s] - rMean);
+  });
+  const slope = sxy / sxx;
+  const intercept = rMean - slope * xMean;
+  const gap = slope * (x[t] - xMean);
+  return {
+    pairs: t, xMean, rMean, sxx, sxy, slope, intercept,
+    forecast: intercept + slope * x[t], gap, leverage: (x[t] - xMean) ** 2 / sxx,
+  };
+}
+
+export interface GainParts {
+  /** ê0 = r − r̄, the mean's forecast error. */
+  meanError: number[];
+  /** ê1 = r − r̂, the model's forecast error. */
+  modelError: number[];
+  /** ê0² − ê1², the model's gain of each date: reward − penalty. */
+  gain: number[];
+  /** 2 ê0 (r̂ − r̄): the Clark–West term cw_t. */
+  reward: number[];
+  /** (r̂ − r̄)², never negative. */
+  penalty: number[];
+}
+
+/** Each date's squared-error gain over the mean, split as ê0² − ê1² = 2ê0(r̂ − r̄) − (r̂ − r̄)². */
+export function squaredErrorGainParts(
+  actual: readonly number[], forecast: readonly number[], benchmark: readonly number[],
+): GainParts {
+  requireSameLength(actual, forecast, benchmark);
+  const out: GainParts = { meanError: [], modelError: [], gain: [], reward: [], penalty: [] };
+  actual.forEach((value, t) => {
+    const e0 = value - benchmark[t];
+    const e1 = value - forecast[t];
+    const gap = forecast[t] - benchmark[t];
+    out.meanError.push(e0);
+    out.modelError.push(e1);
+    out.gain.push(e0 * e0 - e1 * e1);
+    out.reward.push(2 * e0 * gap);
+    out.penalty.push(gap * gap);
+  });
+  return out;
+}
+
+/** R²_OS that no predictability implies with the predictor path held fixed: −Σ lev_t / Σ(1 + 1/t),
+ * the ratio of the expected gain to the expected squared error of the mean. A ratio of expectations,
+ * not the expectation of the ratio, so it is an approximation. pairs[i] is the window size t of date i.
+ */
+export function nullOosR2(leverage: readonly number[], pairs: readonly number[]): number {
+  requireSameLength(leverage, pairs);
+  if (pairs.some((t) => !(t > 0))) throw new RangeError('Window sizes must be positive');
+  const penalty = leverage.reduce((sum, v) => sum + v, 0);
+  const meanError = pairs.reduce((sum, t) => sum + 1 + 1 / t, 0);
+  return -penalty / meanError;
+}
+
+export interface RaceSimulationOptions {
+  /** The predictor path, held fixed in every history; x[t] predicts r[t+1]. */
+  x: readonly number[];
+  /** True intercept and slope: r[t+1] = intercept + slope x[t] + sigma z. */
+  intercept: number;
+  slope: number;
+  sigma: number;
+  minWindow: number;
+  /** Score the forecasts of r[i] with i >= firstScored. */
+  firstScored: number;
+  histories: number;
+  seed: number;
+}
+
+/** R²_OS and the Clark–West statistic of expanding-window races on simulated returns with a known slope.
+ * The predictor is the same fixed path in every history (strictly exogenous: no Stambaugh bias), the
+ * shocks are independent normals from normalRng(seed), drawn history by history and date by date.
+ * Each window's OLS uses running sums, and agrees with expandingForecasts on the same returns.
+ */
+export function simulateOosRaces(options: RaceSimulationOptions): { r2: number[]; clarkWest: number[] } {
+  const { x, intercept, slope, sigma, minWindow, firstScored, histories, seed } = options;
+  requireFinite([...x, intercept, slope, sigma]);
+  if (!(sigma > 0)) throw new RangeError('sigma must be positive');
+  if (!Number.isSafeInteger(minWindow) || minWindow < 3) throw new RangeError('minWindow must be an integer >= 3');
+  if (!Number.isSafeInteger(histories) || histories < 1) throw new RangeError('histories must be a positive integer');
+  if (firstScored <= minWindow || firstScored >= x.length) throw new RangeError('firstScored must leave forecasts to score');
+  const z = normalRng(seed);
+  const n = x.length;
+  const r = new Array<number>(n).fill(0);
+  const out = { r2: [] as number[], clarkWest: [] as number[] };
+  for (let h = 0; h < histories; h++) {
+    for (let t = 1; t < n; t++) r[t] = intercept + slope * x[t - 1] + sigma * z();
+    let sx = 0;
+    let sy = 0;
+    let sxx = 0;
+    let sxy = 0;
+    const actual: number[] = [];
+    const forecast: number[] = [];
+    const benchmark: number[] = [];
+    for (let t = 0; t + 1 < n; t++) {
+      if (t >= minWindow && t + 1 >= firstScored) {
+        const xMean = sx / t;
+        const rMean = sy / t;
+        const b = (sxy - sx * sy / t) / (sxx - sx * sx / t);
+        actual.push(r[t + 1]);
+        forecast.push(rMean + b * (x[t] - xMean));
+        benchmark.push(rMean);
+      }
+      // Add the pair (x[t], r[t+1]): it is known at t + 1, for the next forecast.
+      sx += x[t];
+      sy += r[t + 1];
+      sxx += x[t] * x[t];
+      sxy += x[t] * r[t + 1];
+    }
+    out.r2.push(oosR2(actual, forecast, benchmark));
+    out.clarkWest.push(clarkWest(actual, forecast, benchmark).statistic);
+  }
+  return out;
 }
 
 /** Clark & West (2007): t-statistic of the mean of f = (r - r̄)² - [(r - r̂)² - (r̄ - r̂)²],
@@ -228,9 +386,29 @@ export function certaintyEquivalentGain(
   const { gamma = 3, bounds = [0, 1.5], periodsPerYear } = options;
   requireSameLength(actual, forecast, benchmark, variance);
   if (!(periodsPerYear > 0)) throw new RangeError('periodsPerYear must be positive');
-  const utility = (signal: readonly number[]) => {
-    const portfolio = actual.map((value, t) => meanVarianceWeight(signal[t], variance[t], gamma, bounds) * value);
-    return arithmeticMean(portfolio) - gamma / 2 * sampleVariance(portfolio);
-  };
+  const utility = (signal: readonly number[]) => meanVarianceUtility(actual, signal, variance, gamma, bounds).utility;
   return periodsPerYear * (utility(forecast) - utility(benchmark));
+}
+
+export interface MeanVarianceUtility {
+  /** w_t = r̂_t / (γ σ̂²_t), clipped to the bounds. */
+  weights: number[];
+  /** Mean and sample variance (n − 1) of the portfolio excess returns w_t × actual_t. */
+  mean: number;
+  variance: number;
+  /** ū = mean − (γ/2) variance, per period. */
+  utility: number;
+}
+
+/** The realised mean–variance utility of the investor who holds meanVarianceWeight(signal[t], variance[t]). */
+export function meanVarianceUtility(
+  actual: readonly number[], signal: readonly number[], variance: readonly number[],
+  gamma = 3, bounds: readonly [number, number] = [0, 1.5],
+): MeanVarianceUtility {
+  requireSameLength(actual, signal, variance);
+  const weights = signal.map((value, t) => meanVarianceWeight(value, variance[t], gamma, bounds));
+  const portfolio = actual.map((value, t) => weights[t] * value);
+  const mean = arithmeticMean(portfolio);
+  const v = sampleVariance(portfolio);
+  return { weights, mean, variance: v, utility: mean - gamma / 2 * v };
 }

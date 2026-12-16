@@ -1,11 +1,11 @@
-import { Line, Point, Polygon } from 'mafs';
+import { Line, Polygon } from 'mafs';
 import { useEffect, useMemo, useState } from 'react';
 import { arithmeticMean } from '../../lib/finance/returns';
 import { histogram } from '../../lib/stats/moments';
 import {
   biasCorrectedSlope, kendallBias, rejectionRate, stambaughBias, upperCriticalValue,
 } from '../../lib/stats/stambaugh';
-import { Button, Segmented, Slider } from '../ui/controls';
+import { Button, Slider } from '../ui/controls';
 import { RichText } from '../ui/Tex';
 import { WidgetFrame } from '../ui/WidgetFrame';
 import { useTweened } from './animation';
@@ -18,9 +18,6 @@ const T_HEIGHT = 210;
 const BINS = 40;
 const NOMINAL = 1.645;
 const SIZE = 0.05;
-const SCATTER_HEIGHT = 360;
-
-export type StambaughView = 'histograms' | 'scatter';
 
 const num = (v: number, digits = 3) => `${v < 0 ? '−' : ''}${Math.abs(v).toFixed(digits)}`;
 const pct = (v: number, digits = 1) => `${(v * 100).toFixed(digits)}%`;
@@ -38,14 +35,11 @@ function densityBars(values: number[]) {
  * predictable (b = 0). Top: the histogram of the OLS slope bHat, with the analytic
  * Stambaugh bias. Bottom: the histogram of its t-statistic, with the textbook one-sided
  * 5% cut-off and the simulated one. A preset sets phi, corr(u, v) and T to the estimates
- * on goyal-welch-annual and marks the data's slope and t-statistic, and the gap between them, the bias-adjusted
- * slope (12.9). The "scatter" view draws each sample as a point (φ̂ − φ, b̂ − b) around the line of slope
- * β_{u,v} = corr(u, v) σ_u/σ_v through the origin, with the average of the cloud on that line, (12.5) and (12.6).
+ * on goyal-welch-annual and marks the data's slope and t-statistic.
  */
-export default function StambaughBias({ initialPhi = 0.95, initialCorr = 0, initialT = 100, initialPreset = false, initialView = 'histograms' }: {
-  initialPhi?: number; initialCorr?: number; initialT?: number; initialPreset?: boolean; initialView?: StambaughView;
+export default function StambaughBias({ initialPhi = 0.95, initialCorr = 0, initialT = 100, initialPreset = false }: {
+  initialPhi?: number; initialCorr?: number; initialT?: number; initialPreset?: boolean;
 }) {
-  const [chart, setChart] = useState<StambaughView>(initialView);
   const { fit, failed } = useDataFit();
   const [params, setParams] = useState<Params>({ T: initialT, phi: initialPhi, corr: initialCorr, seed: DEFAULT_SEED });
   const [showData, setShowData] = useState(false);
@@ -85,8 +79,6 @@ export default function StambaughBias({ initialPhi = 0.95, initialCorr = 0, init
       meanB: arithmeticMean(b),
       kendall: kendallBias(phi, T),
       meanPhiGap: arithmeticMean(sim.slopes.map((s) => s.phiHat)) - phi,
-      beta: corr * sigmaU / sigmaV,
-      points: sim.slopes.map((s) => [s.phiHat - phi, s.bHat] as [number, number]),
       critical: upperCriticalValue(t, SIZE),
       size: rejectionRate(t, NOMINAL),
       aboveB: rejectionRate(b, fit.bHat),
@@ -105,37 +97,7 @@ export default function StambaughBias({ initialPhi = 0.95, initialCorr = 0, init
   const bTop = useTweened(view ? Math.max(...view.bBars.map((x) => x.height)) * 2 : 1);
   const tTop = useTweened(view ? Math.max(...view.tBars.map((x) => x.height)) * 2 : 1);
 
-  const atPreset = !!view && !!fit && view.T === fit.T && view.phi === fit.phiHat && view.corr === fit.corr;
-  const adjustedY = bTop * 0.9;
-
-  let scatter = null;
-  if (view && fit) {
-    const [px0, px1] = extent(view.points.map(([x]) => x));
-    const [py0, py1] = extent(view.points.map(([, y]) => y));
-    const sx: [number, number] = [Math.min(px0, 0), Math.max(px1, 0)];
-    // Head room above the cloud keeps the axis title clear of the points and the line.
-    const sy: [number, number] = [Math.min(py0, 0), Math.max(py1, 0) + 0.15 * (Math.max(py1, 0) - Math.min(py0, 0))];
-    const line = (x: number) => view.beta * x;
-    // Keep the line inside the plotted box: move each end in to where the line leaves the vertical range.
-    const inside = (x: number) => (view.beta === 0 ? x : Math.min(Math.max(line(x), sy[0]), sy[1]) / view.beta);
-    const [l0, l1] = [inside(sx[0]), inside(sx[1])].sort((p, q) => p - q);
-    scatter = (
-      <PlotFrame x={sx} y={sy} height={SCATTER_HEIGHT} xTicks={niceTicks(sx[0], sx[1], 5)} yTicks={niceTicks(sy[0], sy[1], 5)}
-        formatX={(v) => num(v, 2)} formatY={(v) => num(v, 2)} baseline={0} marginLeft={52}
-        xLabel="φ̂ − φ in each sample" yLabel="b̂ − b in each sample">
-        <Line.Segment point1={[0, sy[0]]} point2={[0, sy[1]]} color="var(--axis)" weight={1.5} />
-        {view.points.map(([x, y], i) => (
-          <Point key={i} x={x} y={y} color="var(--c-model)" opacity={0.3} svgCircleProps={{ r: 1.8 }} />
-        ))}
-        <Line.Segment point1={[l0, line(l0)]} point2={[l1, line(l1)]} color="var(--text)" weight={2} style="dashed" />
-        <Label x={l0 + 0.12 * (l1 - l0)} y={line(l0 + 0.12 * (l1 - l0))} attach={view.beta < 0 ? 'ne' : 'se'} attachDistance={8} size={12} color="var(--text)">slope β = {num(view.beta, 2)}</Label>
-        <Point x={view.meanPhiGap} y={view.meanB} color="var(--c-model)" svgCircleProps={{ r: 6.5, style: { fill: 'var(--bg-inset)', strokeWidth: 3, stroke: 'var(--c-model)' } }} />
-        <Label x={view.meanPhiGap} y={view.meanB} attach={view.beta < 0 ? 'sw' : 'nw'} attachDistance={10} size={12} color="var(--c-model)">average</Label>
-      </PlotFrame>
-    );
-  }
-
-  const plot = view && fit ? chart === 'scatter' ? scatter : (
+  const plot = view && fit ? (
     <div>
       <PlotFrame
         x={[b0, b1]}
@@ -160,15 +122,6 @@ export default function StambaughBias({ initialPhi = 0.95, initialCorr = 0, init
           <>
             <Line.Segment point1={[fit.bHat, 0]} point2={[fit.bHat, bTop * 0.54]} color="var(--c-data)" weight={2.5} style="dashed" />
             <Label x={fit.bHat} y={bTop * 0.54} attach="e" attachDistance={4} size={12} color="var(--c-data)">data</Label>
-            {atPreset && (
-              <>
-                {/* The bias-adjusted slope (12.9) is the gap from the bias line to the data line: a bracket above both. */}
-                <Line.Segment point1={[view.bias, bTop * 0.66]} point2={[view.bias, adjustedY]} color="var(--c-model)" weight={1} />
-                <Line.Segment point1={[fit.bHat, bTop * 0.54]} point2={[fit.bHat, adjustedY]} color="var(--c-model)" weight={1} />
-                <Line.Segment point1={[view.bias, adjustedY]} point2={[fit.bHat, adjustedY]} color="var(--c-model)" weight={2.5} />
-                <Label x={fit.bHat} y={adjustedY} attach="e" attachDistance={6} size={12} color="var(--c-model)">adjusted slope</Label>
-              </>
-            )}
           </>
         )}
       </PlotFrame>
@@ -210,20 +163,14 @@ export default function StambaughBias({ initialPhi = 0.95, initialCorr = 0, init
     <WidgetFrame
       title="How a persistent predictor fools the predictive regression"
       ariaLabel={
-        view && chart === 'scatter'
-          ? `${SAMPLES} simulated samples of ${view.T} years with persistence ${num(view.phi, 3)} and shock correlation ${num(view.corr, 2)}, each a point: the error of the estimated persistence across, the estimated slope up, with a true slope of 0. The points scatter around a dashed line through the origin with slope ${num(view.beta, 2)}. Their average, ${num(view.meanPhiGap)} across and ${num(view.meanB)} up, sits on that line.`
-          : view
+        view
           ? `Two histograms of ${SAMPLES} simulated samples of ${view.T} years in which returns are not predictable, with persistence ${num(view.phi, 3)} and shock correlation ${num(view.corr, 2)}. Top: the estimated slopes, averaging ${num(view.meanB)} against a true slope of 0 and an analytic bias of ${num(view.bias)}. Bottom: their t-statistics; ${pct(view.size)} exceed the textbook cut-off 1.645, and the simulated 5% cut-off is ${num(view.critical, 2)}.${marks ? ` The data's slope ${num(fit.bHat)} and t-statistic ${num(fit.tStat, 2)} are marked.` : ''}`
           : 'Histograms of simulated slopes and t-statistics. The simulation is loading.'
       }
-      plotHeight={chart === 'scatter' ? SCATTER_HEIGHT : B_HEIGHT + T_HEIGHT}
+      plotHeight={B_HEIGHT + T_HEIGHT}
       plot={plot}
       controls={
         <>
-          <Segmented label="View" value={chart} onChange={setChart} options={[
-            { value: 'histograms', label: 'histograms' },
-            { value: 'scatter', label: 'slope against persistence' },
-          ]} />
           <Slider label="Persistence $\phi$" value={params.phi} min={0} max={0.999} step={0.001} onChange={set('phi')} format={(v) => num(v, 3)} />
           <Slider label="Shock correlation $\operatorname{corr}(u, v)$" value={params.corr} min={-0.99} max={0.99} step={0.01} onChange={set('corr')} format={(v) => num(v, 2)} />
           <Slider label="Sample length $T$" value={params.T} min={20} max={500} step={1} onChange={set('T')} format={(v) => `${v} years`} />
@@ -232,27 +179,7 @@ export default function StambaughBias({ initialPhi = 0.95, initialCorr = 0, init
         </>
       }
       readout={
-        view && fit && chart === 'scatter' ? (
-          <>
-            <p style={{ margin: '0 0 0.5rem' }}>
-              <span style={{ color: 'var(--c-model)' }}>● one sample · ◯ their average</span>
-              {' · '}– – slope <RichText>{'$\\beta_{u,v}$'}</RichText> through 0
-              {pending && <> · updating…</>}
-            </p>
-            <dl className="readout-grid">
-              <dt><RichText>{'$\\beta_{u,v} = \\operatorname{corr}(u, v)\\,\\sigma_u/\\sigma_v$'}</RichText></dt>
-              <dd>{num(view.beta)}</dd>
-              <dt><RichText>{'Average of $\\hat\\phi - \\phi$'}</RichText></dt>
-              <dd style={{ color: 'var(--c-model)' }}>{num(view.meanPhiGap)}</dd>
-              <dt><RichText>{'$\\beta_{u,v}$ × that average'}</RichText></dt>
-              <dd>{num(view.beta * view.meanPhiGap)}</dd>
-              <dt><RichText>{'Average of $\\hat b - b$'}</RichText></dt>
-              <dd style={{ color: 'var(--c-model)' }}>{num(view.meanB)}</dd>
-              <dt>Samples, seed</dt>
-              <dd>{SAMPLES.toLocaleString('en-US')}, {view.seed}</dd>
-            </dl>
-          </>
-        ) : view && fit ? (
+        view && fit ? (
           <>
             <p style={{ margin: '0 0 0.5rem' }}>
               <span style={{ color: 'var(--c-prob)' }}>▮ bars: simulated samples</span>
