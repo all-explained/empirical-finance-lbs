@@ -10,7 +10,7 @@ import { dogTailShares } from '../src/lib/finance/news';
 import { longRunCoefficient } from '../src/lib/finance/presentValue';
 import { ols } from '../src/lib/stats/ols';
 import {
-  DEFAULT_SEED, DOG_SAMPLES, dogDraws, dogInputs, presentValueSample, sampleNews,
+  DEFAULT_SEED, DOG_SAMPLES, NEWS_YEAR, REVISION_HORIZON, dogDraws, dogInputs, presentValueSample, sampleNews, sampleRevisions,
 } from '../src/components/plots/newsSample';
 import { presentValueData } from '../src/components/plots/presentValueSample';
 
@@ -71,5 +71,66 @@ describe('chapter 11 prose numbers', () => {
     expect(percent(tails(post, 0.95).bd, 1)).toBe('7.4');
     expect([fixed(post.rho * 0.99 - 1, 3), percent(tails(post, 0.99).bd, 1)]).toEqual(['-0.041', '73.6']);
     expect(percent(tails(full, dogInputs(full).estimates.phi).bd, 1)).toBe('4.2');
+  });
+
+  test('VAR figure, the rows of (11.5) and (11.6), and the revision widget', () => {
+    const { fit, weights } = sampleNews(post);
+    expect(fit.intercept.map((v) => fixed(v, 3))).toEqual(['0.268', '-0.219']);
+    expect(fit.A.flat().map((v) => fixed(v, 3))).toEqual(['0.061', '0.051', '0.268', '0.948']);
+    expect(weights.cashFlow.map((v) => fixed(v, 2))).toEqual(['1.28', '0.78']);
+    expect(NEWS_YEAR).toBe(2008);
+    expect(REVISION_HORIZON).toBe(40);
+    const rev = sampleRevisions(post, NEWS_YEAR);
+    expect([rev.revision[0], rev.revision[1], rev.revision[2], rev.revision[10]].map((v) => fixed(v, 3)))
+      .toEqual(['-0.523', '-0.006', '0.017', '0.014']);
+    expect(fixed(rev.cumulative[REVISION_HORIZON], 2)).toBe('0.23');
+    const shock2008 = rev.after[0] - rev.before[0];
+    expect(fixed(shock2008, 3)).toBe('-0.523');
+  });
+
+  test('three slopes widget and the null slope (11.10)', () => {
+    const { estimates: e } = dogInputs(post);
+    expect([fixed(post.rho * e.phi, 3), fixed(1 - post.rho * e.phi, 3)]).toEqual(['0.895', '0.105']);
+    expect([fixed(post.rho, 6), fixed(e.phi, 6)]).toEqual(['0.968914', '0.923883']);
+    // The arithmetic as printed in the toggle.
+    expect([fixed(0.968914 * 0.923883, 6), fixed(0.895163 - 1, 6)]).toEqual(['0.895163', '-0.104837']);
+    expect(fixed(post.rho * e.phi - 1, 6)).toBe('-0.104837');
+  });
+
+  test('worked example: the 2008 news by hand', () => {
+    const { fit } = sampleNews(post);
+    const at = (y: number) => post.years.indexOf(y);
+    // Inputs, as printed.
+    expect(fixed(post.rho, 6)).toBe('0.968914');
+    expect(fit.intercept.map((v) => fixed(v, 6))).toEqual(['0.267820', '-0.218718']);
+    expect(fit.A.flat().map((v) => fixed(v, 6))).toEqual(['0.061011', '0.051213', '0.268161', '0.948256']);
+    expect([post.r[at(2007)], post.dp[at(2007)], post.r[at(2008)], post.dp[at(2008)]].map((v) => fixed(v, 6)))
+      .toEqual(['0.053394', '-3.969311', '-0.454955', '-3.460068']);
+    expect(percent(Math.exp(-0.454955) - 1, 1)).toBe('-36.6');
+    // The arithmetic as printed, line by line.
+    expect([fixed(0.061011 * 0.053394, 6), fixed(0.051213 * -3.969311, 6), fixed(0.267820 + 0.003258 - 0.203280, 6)])
+      .toEqual(['0.003258', '-0.203280', '0.067798']);
+    expect([fixed(0.268161 * 0.053394, 6), fixed(0.948256 * -3.969311, 6), fixed(-0.218718 + 0.014318 - 3.763923, 6)])
+      .toEqual(['0.014318', '-3.763923', '-3.968323']);
+    expect([fixed(-0.454955 - 0.067798, 6), fixed(-3.460068 + 3.968323, 6)]).toEqual(['-0.522753', '0.508255']);
+    expect([0.061011, 0.051213, 0.268161, 0.948256].map((a) => fixed(0.968914 * a, 6)))
+      .toEqual(['0.059114', '0.049621', '0.259825', '0.918779']);
+    expect([fixed(1 - 0.059114, 6), fixed(1 - 0.918779, 6)]).toEqual(['0.940886', '0.081221']);
+    expect([fixed(0.940886 * 0.081221, 6), fixed(0.049621 * 0.259825, 6), fixed(0.076420 - 0.012893, 6)])
+      .toEqual(['0.076420', '0.012893', '0.063527']);
+    expect([fixed(0.059114 * 0.081221, 6), fixed(0.049621 * 0.259825, 6), fixed(0.004801 + 0.012893, 6)])
+      .toEqual(['0.004801', '0.012893', '0.017694']);
+    expect([fixed(0.059114 * 0.049621, 6), fixed(0.049621 * 0.940886, 6), fixed(0.002933 + 0.046688, 6)])
+      .toEqual(['0.002933', '0.046688', '0.049621']);
+    expect([fixed(0.017694 / 0.063527, 6), fixed(0.049621 / 0.063527, 6)]).toEqual(['0.278527', '0.781101']);
+    expect([fixed(0.278527 * -0.522753, 6), fixed(0.781101 * 0.508255, 6), fixed(-0.145601 + 0.396998, 6)])
+      .toEqual(['-0.145601', '0.396998', '0.251397']);
+    expect([fixed(-0.522753 + 0.251397, 6), fixed(-0.271356 - 0.251397, 6)]).toEqual(['-0.271356', '-0.522753']);
+    // Against the library's full-precision values.
+    const news = sampleNews(post);
+    const t = news.years.indexOf(2008);
+    expect(news.weights.discountRate.map((v) => fixed(v, 4))).toEqual(['0.2785', '0.7811']);
+    expect([news.unexpected[t], news.discountRate[t], news.cashFlow[t]].map((v) => fixed(v, 4))).toEqual(['-0.5228', '0.2514', '-0.2714']);
+    expect([fixed(-0.271356, 3), fixed(-0.251397, 3), fixed(-0.522753, 3)]).toEqual(['-0.271', '-0.251', '-0.523']);
   });
 });

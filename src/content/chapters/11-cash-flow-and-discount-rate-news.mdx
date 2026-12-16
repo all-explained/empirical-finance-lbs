@@ -5,29 +5,38 @@ chapter: 11
 difficulty: 2
 prerequisites: [10]
 summary: "Each surprise in stock returns is news about future dividends or news about future returns, and the dividends that did not move tell us that returns must."
+standard: true
 ---
 
 import NewsDecomposition from '../../components/plots/NewsDecomposition';
+import NewsRevision from '../../components/plots/NewsRevision';
+import NewsSumsDiagram from '../../components/plots/NewsSumsDiagram';
+import ThreeSlopes from '../../components/plots/ThreeSlopes';
 import DogThatDidNotBark from '../../components/plots/DogThatDidNotBark';
+import { MatrixShapes } from '../../components/plots/MatrixShapes';
 import Callout from '../../components/ui/Callout.astro';
-import { Quiz } from '../../components/ui/Quiz';
+import Derivation from '../../components/ui/Derivation.astro';
+import Step from '../../components/ui/Step.astro';
+import SymbolTable from '../../components/ui/SymbolTable.astro';
+import WorkedExample from '../../components/ui/WorkedExample.astro';
 
-<Callout type="note" title="What you need from Chapter 10">
+<Callout type="note" title="What you need from Chapters 5 and 10">
 [Chapter 10](/empirical-finance-lbs/chapters/10-campbell-shiller-decomposition/) derives the first two of the
 three tools this chapter uses. Here is the short version.
 
-- **The return identity.** Write $pd_t = p_t - d_t$ for the log price–dividend ratio and $\Delta d_{t+1}$ for log
-  dividend growth. Then the log return is, to a very good approximation,
-  $\Ret{r_{t+1}} \approx \kappa + \rho\,pd_{t+1} + \Delta d_{t+1} - pd_t$. The constant $\rho$ is just below 1. It
-  is $\rho = e^{\overline{pd}}/(1 + e^{\overline{pd}})$, where $\overline{pd}$ is the average of $pd_t$. This is
-  accounting, not a model of investors.
+- **The return identity.** Write $\Signal{pd_t} = p_t - d_t$ for the log price–dividend ratio and $\Delta d_{t+1}$
+  for log dividend growth. Then the log return is, to a very good approximation,
+  $\Ret{r_{t+1}} \approx \kappa + \rho\,\Signal{pd_{t+1}} + \Delta d_{t+1} - \Signal{pd_t}$ (Chapter 10's equation
+  10.4). The constant $\rho$ is just below 1: $\rho = e^{\overline{pd}}/(1 + e^{\overline{pd}})$, where
+  $\overline{pd}$ is the average of $pd_t$. This is accounting, not a model of investors.
 - **Solved forward,** the identity says
-  $pd_t = \tfrac{\kappa}{1-\rho} + \sum_{j \ge 1} \rho^{j-1}(\Delta d_{t+j} - \Ret{r_{t+j}})$. A high price compared
-  with dividends must come before high dividend growth or low returns. (A third way out, a price that grows
-  without limit, is ruled out here.)
+  $\Signal{pd_t} = \tfrac{\kappa}{1-\rho} + \sum_{j \ge 1} \rho^{j-1}(\Delta d_{t+j} - \Ret{r_{t+j}})$ (Chapter 10's
+  equation 10.7). A high price compared with dividends must come before high dividend growth or low returns. (A
+  third way out, a price that grows without limit, is ruled out here.)
 - **A VAR(1)** from [Chapter 5](/empirical-finance-lbs/chapters/05-persistence-ar1-and-var/) stacks several series
-  in a vector $z_t$: $z_{t+1} = c + A z_t + \Err{\varepsilon_{t+1}}$. Its forecasts are
-  $\mathbb{E}_t[z_{t+k}] - \mu = A^k (z_t - \mu)$, where $\mu$ is the long-run mean.
+  in a column $\vv{x}_t$: $\vv{x}_{t+1} = \vv\mu_x + \mm{A}\vv{x}_t + \Err{\vv\varepsilon_{t+1}}$. Its forecasts
+  are $\mathbb{E}_t[\vv{x}_{t+k}] - \mathbb{E}[\vv{x}] = \mm{A}^k(\vv{x}_t - \mathbb{E}[\vv{x}])$, where
+  $\mathbb{E}[\vv{x}] = (\mm{I} - \mm{A})^{-1}\vv\mu_x$ is the long-run mean (Chapter 5's equations 5.15 and 5.16).
 </Callout>
 
 ## <span class="section-tag">Hook</span> What did the market learn in 2008?
@@ -80,173 +89,347 @@ expected returns from now on mean a lower price today.</Callout>
 
 ## <span class="section-tag">Formalisation</span> From the identity to news, and a test
 
-### Step 1: the news identity
+Each result below comes with a picture of what it does. The algebra behind it sits in a **Derivation** toggle just
+after it: open it to follow every step, or skip it on a first reading.
 
-Start from the return identity of
-[Chapter 10](/empirical-finance-lbs/chapters/10-campbell-shiller-decomposition/), written with the price–dividend ratio $pd_t$:
+<SymbolTable>
 
-$$
-\Ret{r_{t+1}} = \kappa + \Delta d_{t+1} + \rho\,pd_{t+1} - pd_t.
-$$
+| Symbol | Meaning | Size or units | Colour |
+|---|---|---|---|
+| $p_t$, $d_t$; $\Signal{pd_t}$, $\Signal{dp_t}$ | Log price at the end of year $t$ and log dividends paid during it; the log price–dividend ratio $p_t - d_t$ and its negative $d_t - p_t$ | log units | <span class="c-signal">signal</span> for the ratios |
+| $\Ret{r_{t+1}}$, $\Delta d_{t+1}$ | Total log return and log dividend growth during year $t+1$ | log units a year | <span class="c-return">return</span>; none |
+| $\rho$, $\kappa$ | Chapter 10's slope and intercept of the tangent line, with $0 < \rho < 1$ | number | none |
+| $j$ | Years after year $t+1$; $j = 0$ is year $t+1$ itself | count | none |
+| $\mathbb{E}_t$, $\mathbb{E}_{t+1}$ | Forecast with what is known at the end of year $t$, of year $t+1$ | — | none |
+| $\Factor{N_{CF,t+1}}$, $\Ret{N_{DR,t+1}}$ | Cash-flow news and discount-rate news that arrive during year $t+1$ | log units | <span class="c-factor">factor</span>, <span class="c-return">return</span>, as in the bar charts |
+| $\vv{x}_t$ | The VAR's state: the return and the dividend–price ratio of year $t$, $(\Ret{r_t}, \Signal{dp_t})'$ | $2 \times 1$ | none |
+| $\vv\mu_x$, $\mm{A}$, $A_{jk}$ | The VAR's intercepts, its matrix, and the entry in row $j$, column $k$ | $2 \times 1$, $2 \times 2$ | none |
+| $\Err{\vv\varepsilon_{t+1}}$; $\varepsilon_{1,t+1}$, $\varepsilon_{2,t+1}$ | The VAR's shock, and its entries: the surprise in the return and in $dp$ | $2 \times 1$ | <span class="c-error">error</span> |
+| $\mathbb{E}[\vv{x}]$, $\tilde{\vv{x}}_t$ | Long-run mean of the state, and the gap $\vv{x}_t - \mathbb{E}[\vv{x}]$ | $2 \times 1$ | none |
+| $\mm{I}$, $\vv{e}_1$ | The identity matrix; the column $(1, 0)'$, so $\vv{e}_1'\vv{v}$ is the first entry of $\vv{v}$ | $2 \times 2$, $2 \times 1$ | none |
+| $b_r$, $b_d$, $\phi$; $a_r$, $a_d$, $a_{dp}$ | One-year slopes on $dp_t$ of $r_{t+1}$, $\Delta d_{t+1}$ and $dp_{t+1}$, and their intercepts | number | none |
+| $\Err{\varepsilon^r_{t+1}}$, $\Err{\varepsilon^d_{t+1}}$, $\Err{\varepsilon^{dp}_{t+1}}$ | Errors of those three regressions | log units | <span class="c-error">error</span> |
+| $\Model{\hat{\mm{A}}}$, $\hat b_r$, $\hat\phi$, $\hat N_{DR}$, … | The same quantities estimated on data: a hat marks an estimate | as above | <span class="c-model">model</span> when coloured |
 
-Now replace $pd_{t+1}$ with its forward solution. Multiply that solution by $\rho$ and shift the index, so that
-$\rho\,pd_{t+1} = \tfrac{\rho\kappa}{1-\rho} + \sum_{j \ge 1} \rho^{j}(\Delta d_{t+1+j} - \Ret{r_{t+1+j}})$. Put it
-into the identity and collect the dividend terms:
+</SymbolTable>
 
-$$
-\begin{aligned}
-\Ret{r_{t+1}} = \frac{\kappa}{1-\rho} &+ \sum_{j \ge 0} \rho^{j}\,\Delta d_{t+1+j} \\
-&- \sum_{j \ge 1} \rho^{j}\,\Ret{r_{t+1+j}} - pd_t.
-\end{aligned}
-$$
+### The news identity
 
-The constant comes from $\kappa + \tfrac{\rho\kappa}{1-\rho} = \tfrac{\kappa}{1-\rho}$. This equation holds in every
-year. So it also holds for forecasts. Take the forecast made at the end of year $t+1$, $\mathbb{E}_{t+1}$, and
-subtract the forecast made one year earlier, $\mathbb{E}_t$. That difference is the **news** that arrived during
-year $t+1$. Three things happen:
-
-- The constant and $pd_t$ are known at $t$. Both forecasts agree on them, so they drop out.
-- $\Ret{r_{t+1}}$ is known at $t+1$, so $\mathbb{E}_{t+1}\Ret{r_{t+1}} = \Ret{r_{t+1}}$. The left side becomes the
-  surprise $\Ret{r_{t+1}} - \mathbb{E}_t\Ret{r_{t+1}}$.
-- On the right, each sum becomes the change in its forecast.
-
-The result is the **news identity**:
-
-$$
-\Ret{r_{t+1}} - \mathbb{E}_t\Ret{r_{t+1}} = N_{CF,t+1} - N_{DR,t+1},
-$$
+Take the return identity of Chapter 10 and replace next year's ratio $\Signal{pd_{t+1}}$ by its forward solution.
+What is left is this year's return written with all future dividends and all future returns. That holds every year,
+so it holds for forecasts too. Compare the forecast made at the end of year $t+1$ with the one made a year earlier.
+The difference is the **news** that arrived during year $t+1$, and it gives the **news identity**:
 
 $$
-\begin{aligned}
-N_{CF,t+1} &= (\mathbb{E}_{t+1} - \mathbb{E}_t)\sum_{j \ge 0} \rho^j\,\Delta d_{t+1+j}, \\
-N_{DR,t+1} &= (\mathbb{E}_{t+1} - \mathbb{E}_t)\sum_{j \ge 1} \rho^j\,\Ret{r_{t+1+j}}.
-\end{aligned}
+\undernote{\Ret{r_{t+1}} - \mathbb{E}_t\Ret{r_{t+1}}}{unexpected return} = \Factor{\undernote{N_{CF,t+1}}{cash-flow news}} - \Ret{\undernote{N_{DR,t+1}}{discount-rate news}}, \eqtag{11.1}
 $$
 
-$N_{CF}$ is cash-flow news and $N_{DR}$ is discount-rate news. (With a subscript, $N$ is news. Alone, $N$ is still
-the number of assets.) Campbell and Shiller (1988, p. 4) built the linear identity behind this split. It says the
-log dividend–price ratio is a constant plus the discounted sum of expected future returns minus dividend growth.
-
-### Step 2: measuring the news with a VAR
-
-The news identity needs forecasts of all future returns. A VAR(1) gives them. Stack the log return and the log
-dividend–price ratio in $z_t = (\Ret{r_t}, \Signal{dp_t})'$ and fit $z_{t+1} = c + A z_t + \Err{\varepsilon_{t+1}}$.
-The long-run mean is $\mu = (I - A)^{-1}c$, so $z_{t+1} - \mu = A(z_t - \mu) + \Err{\varepsilon_{t+1}}$.
-
-How does the forecast of $z_{t+1+j}$ change between $t$ and $t+1$? At $t+1$ it is $\mu + A^{j}(z_{t+1} - \mu)$. At
-$t$ it is $\mu + A^{j+1}(z_t - \mu)$. Subtract:
-
 $$
-\begin{aligned}
-&(\mathbb{E}_{t+1} - \mathbb{E}_t)\,z_{t+1+j} \\
-&\quad = A^{j}\big[(z_{t+1} - \mu) - A(z_t - \mu)\big] \\
-&\quad = A^{j}\,\Err{\varepsilon_{t+1}}.
-\end{aligned}
+\Factor{N_{CF,t+1}} = (\mathbb{E}_{t+1} - \mathbb{E}_t)\sum_{j \ge 0} \rho^j\,\Delta d_{t+1+j}, \qquad
+\Ret{N_{DR,t+1}} = (\mathbb{E}_{t+1} - \mathbb{E}_t)\sum_{j \ge 1} \rho^j\,\Ret{r_{t+1+j}}. \eqtag{11.2}
 $$
 
-The return is the first entry of $z$. Write $e_1' = (1, 0)$ for the row that picks it. Then
-$(\mathbb{E}_{t+1} - \mathbb{E}_t)\Ret{r_{t+1+j}} = e_1' A^j \Err{\varepsilon_{t+1}}$. Put this into $N_{DR}$ and sum
-the powers of $\rho A$ like a geometric series:
+$\Factor{N_{CF}}$ is cash-flow news: the change in the forecast of all dividend growth, from this year on.
+$\Ret{N_{DR}}$ is discount-rate news: the change in the forecast of all future returns, from next year on. Both sums
+discount year $j$ by $\rho^j$. (With a subscript, $N$ is news. Alone, $N$ is still the number of assets.) The
+picture draws the two sums as rows of bars. The first widget showed (11.1) year by year: the solid bar is
+$\Factor{N_{CF}}$, the light bar $-\Ret{N_{DR}}$, the dot their sum.
+
+<NewsSumsDiagram />
+
+Campbell and Shiller (1988, p. 6) built the linear identity behind this split. It says the log dividend–price ratio
+is a constant plus the discounted sum of expected future returns minus dividend growth. Campbell (1991) turned it
+into the news identity. Like the return identity, (11.1) holds up to the small linearisation error of Chapter 10,
+which we ignore from here.
+
+<Derivation title="Where the news identity (11.1) and the news (11.2) come from">
+<Step tex="\Ret{r_{t+1}} \approx \kappa + \rho\,\Signal{pd_{t+1}} + \Delta d_{t+1} - \Signal{pd_t}" why="the return identity, Chapter 10's equation 10.4" />
+<Step tex="\Signal{pd_{t+1}} = \frac{\kappa}{1 - \rho} + \sum_{j \ge 1}\rho^{j-1}\left(\Delta d_{t+1+j} - \Ret{r_{t+1+j}}\right)" why="the forward solution, Chapter 10's equation 10.7, one year later: add 1 to every date" />
+<Step tex="\rho\,\Signal{pd_{t+1}} = \frac{\rho\kappa}{1 - \rho} + \sum_{j \ge 1}\rho^{j}\left(\Delta d_{t+1+j} - \Ret{r_{t+1+j}}\right)" why="multiply step 2 by $\rho$: $\rho \cdot \rho^{j-1} = \rho^j$" />
+<Step tex="\Ret{r_{t+1}} \approx \kappa + \frac{\rho\kappa}{1 - \rho} + \Delta d_{t+1} + \sum_{j \ge 1}\rho^{j}\Delta d_{t+1+j} - \sum_{j \ge 1}\rho^{j}\Ret{r_{t+1+j}} - \Signal{pd_t}" why="put step 3 into step 1 and split the sum in two" />
+<Step tex="\kappa + \frac{\rho\kappa}{1 - \rho} = \frac{(1 - \rho)\kappa + \rho\kappa}{1 - \rho} = \frac{\kappa}{1 - \rho}" why="put the two constants over the common denominator $1 - \rho$" />
+<Step tex="\Delta d_{t+1} + \sum_{j \ge 1}\rho^{j}\Delta d_{t+1+j} = \sum_{j \ge 0}\rho^{j}\Delta d_{t+1+j}" why="$\Delta d_{t+1}$ is the term $j = 0$ of the sum, because $\rho^0 = 1$" />
+<Step tex="\Ret{r_{t+1}} \approx \frac{\kappa}{1 - \rho} + \sum_{j \ge 0}\rho^{j}\Delta d_{t+1+j} - \sum_{j \ge 1}\rho^{j}\Ret{r_{t+1+j}} - \Signal{pd_t}" why="steps 5 and 6 in step 4: this year's return, written with all future dividends and returns" />
+<Step tex="\Ret{r_{t+1}} = \frac{\kappa}{1 - \rho} + \mathbb{E}_{t+1}\Big[\sum_{j \ge 0}\rho^{j}\Delta d_{t+1+j}\Big] - \mathbb{E}_{t+1}\Big[\sum_{j \ge 1}\rho^{j}\Ret{r_{t+1+j}}\Big] - \Signal{pd_t}" why="take the forecast $\mathbb{E}_{t+1}$ of both sides of step 7, and treat $\approx$ as $=$ from here. $r_{t+1}$ and $pd_t$ are known at the end of $t+1$, so their forecast is themselves; a constant stays" />
+<Step tex="\mathbb{E}_t\Ret{r_{t+1}} = \frac{\kappa}{1 - \rho} + \mathbb{E}_t\Big[\sum_{j \ge 0}\rho^{j}\Delta d_{t+1+j}\Big] - \mathbb{E}_t\Big[\sum_{j \ge 1}\rho^{j}\Ret{r_{t+1+j}}\Big] - \Signal{pd_t}" why="take the forecast $\mathbb{E}_t$ of step 7 instead; $pd_t$ is known at the end of $t$ too" />
+<Step tex="\Ret{r_{t+1}} - \mathbb{E}_t\Ret{r_{t+1}} = (\mathbb{E}_{t+1} - \mathbb{E}_t)\sum_{j \ge 0}\rho^{j}\Delta d_{t+1+j} - (\mathbb{E}_{t+1} - \mathbb{E}_t)\sum_{j \ge 1}\rho^{j}\Ret{r_{t+1+j}}" why="subtract step 9 from step 8: the constant and $pd_t$ cancel; write $(\mathbb{E}_{t+1} - \mathbb{E}_t)\,y$ for $\mathbb{E}_{t+1}[y] - \mathbb{E}_t[y]$" />
+<Step tex="\Ret{r_{t+1}} - \mathbb{E}_t\Ret{r_{t+1}} = \Factor{N_{CF,t+1}} - \Ret{N_{DR,t+1}}" why="name the two changes in forecasts $N_{CF}$ and $N_{DR}$, (11.2). This is (11.1)" />
+</Derivation>
+
+### Measuring the news with a VAR
+
+The news identity needs forecasts of all future returns. A VAR(1) gives them. Stack this year's log return and
+log dividend–price ratio in the state $\vv{x}_t = (\Ret{r_t}, \Signal{dp_t})'$, and let it follow the VAR(1) of
+Chapter 5:
 
 $$
-\begin{aligned}
-N_{DR,t+1} &= e_1' \sum_{j \ge 1} (\rho A)^j\,\Err{\varepsilon_{t+1}} \\
-&= e_1'\rho A (I - \rho A)^{-1}\,\Err{\varepsilon_{t+1}}.
-\end{aligned}
+\dims{\vv{x}_{t+1}}{2 \times 1} = \dims{\vv\mu_x}{2 \times 1} + \dims{\mm{A}}{2 \times 2}\,\dims{\vv{x}_t}{2 \times 1} + \dims{\Err{\vv\varepsilon_{t+1}}}{2 \times 1},
+\qquad \mathbb{E}_t[\Err{\vv\varepsilon_{t+1}}] = \vv{0}. \eqtag{11.3}
 $$
 
-The sum works because $I + \rho A + (\rho A)^2 + \dots = (I - \rho A)^{-1}$ when the powers of $\rho A$ shrink to
-zero. They do here: $\rho < 1$ and the VAR is stable. The surprise in the return is $e_1'\Err{\varepsilon_{t+1}}$.
-So the news identity gives cash-flow news as what is left:
+The shock $\Err{\vv\varepsilon_{t+1}}$ is everything about year $t+1$ that the end of year $t$ did not predict. The
+figure shows (11.3) as fitted on our data, 1927 to 2025, one equation per row.
+
+<MatrixShapes
+  title="The VAR (11.3) on our data"
+  ariaLabel="The VAR fitted on goyal-welch-annual, returns 1927 to 2025. Next year's state, a column of the return and the dividend–price ratio, equals a column of intercepts 0.268 and −0.219, plus the 2 by 2 matrix with rows 0.061, 0.051 and 0.268, 0.948 times this year's state, plus the shock."
+  caption="OLS estimates, one regression per row, on goyal-welch-annual. Row 2 says that $dp$ is persistent (0.948) and rises after a high return (0.268); row 1 says that a high $dp$ forecasts a slightly higher return (0.051)."
+  terms={[
+    { tex: "\\vv{x}_{t+1}", rows: 2, cols: 1, dims: "2 \\times 1", entries: [["\\Ret{r_{t+1}}"], ["\\Signal{dp_{t+1}}"]] },
+    { op: "=" },
+    { tex: "\\Model{\\hat{\\vv\\mu}_x}", rows: 2, cols: 1, dims: "2 \\times 1", color: "var(--c-model)", entries: [["0.268"], ["-0.219"]] },
+    { op: "+" },
+    { tex: "\\Model{\\hat{\\mm{A}}}", rows: 2, cols: 2, dims: "2 \\times 2", color: "var(--c-model)", entries: [["0.061", "0.051"], ["0.268", "0.948"]] },
+    { tex: "\\vv{x}_t", rows: 2, cols: 1, dims: "2 \\times 1", entries: [["\\Ret{r_t}"], ["\\Signal{dp_t}"]] },
+    { op: "+" },
+    { tex: "\\Err{\\hat{\\vv\\varepsilon}_{t+1}}", rows: 2, cols: 1, dims: "2 \\times 1", color: "var(--c-error)", entries: [["\\varepsilon_{1,t+1}"], ["\\varepsilon_{2,t+1}"]] },
+  ]}
+/>
+
+How does one year of news change the forecast of the state $j$ years later? By exactly $\mm{A}^j$ times the shock:
 
 $$
-\begin{aligned}
-N_{CF,t+1} &= \Ret{r_{t+1}} - \mathbb{E}_t\Ret{r_{t+1}} + N_{DR,t+1} \\
-&= \big(e_1' + e_1'\rho A (I - \rho A)^{-1}\big)\Err{\varepsilon_{t+1}}.
-\end{aligned}
+(\mathbb{E}_{t+1} - \mathbb{E}_t)\,\vv{x}_{t+1+j} = \mm{A}^j\,\Err{\vv\varepsilon_{t+1}}, \qquad
+(\mathbb{E}_{t+1} - \mathbb{E}_t)\,\Ret{r_{t+1+j}} = \vv{e}_1'\mm{A}^j\,\Err{\vv\varepsilon_{t+1}}. \eqtag{11.4}
 $$
 
-On goyal-welch-annual, with returns from 1927 to 2025 and $\rho = 0.969$, the row $e_1'\rho A(I - \rho A)^{-1}$ is
-$(0.28, 0.78)$. A surprise rise in $\Signal{dp}$ is mostly a fall in the price. The VAR reads it as news of higher
-future returns, because a high $\Signal{dp}$ forecasts high returns and stays high for years.
+At $j = 0$ this is the shock itself: the surprise of the year. After that, each year multiplies the change by
+$\mm{A}$ once more, so it fades as the VAR forgets. The row $\vv{e}_1' = (1, 0)$ picks the return out of the state.
+The widget draws (11.4) for one year of news: the dashed path is the forecast of future returns made before the news,
+the solid path the one made after it, and the shaded gaps are the changes.
 
-Finally, take the variance of both sides of the news identity:
+<NewsRevision client:visible />
+
+<p class="try-this"><strong>Try this:</strong> on 2008, the shock is −0.523 for the return and +0.508 for $dp$. One
+year ahead, the forecast barely moves (−0.006). Two years ahead it is 0.017 higher, and the gap fades only slowly:
+10 years ahead it is still 0.014. Switch to "weighted sum": the bars are each gap times $\rho^j$, and the running total
+climbs to 0.23 after 40 years, on its way to the 0.251 of (11.5).</p>
+
+<Derivation title="Where the change in the forecast (11.4) comes from">
+<Step tex="\tilde{\vv{x}}_{t+1} = \mm{A}\,\tilde{\vv{x}}_t + \Err{\vv\varepsilon_{t+1}}" why="the VAR (11.3) in gaps from the long-run mean $\mathbb{E}[\vv{x}] = (\mm{I} - \mm{A})^{-1}\vv\mu_x$: Chapter 5's equation 5.15" />
+<Step tex="\mathbb{E}_t[\vv{x}_{t+k}] = \mathbb{E}[\vv{x}] + \mm{A}^k\,\tilde{\vv{x}}_t" why="Chapter 5's equation 5.16, $\mathbb{E}_t[\tilde{\vv{x}}_{t+k}] = \mm{A}^k\tilde{\vv{x}}_t$, with the constant mean added back: $\vv{x}_{t+k} = \mathbb{E}[\vv{x}] + \tilde{\vv{x}}_{t+k}$" />
+<Step tex="\mathbb{E}_{t+1}[\vv{x}_{t+1+j}] = \mathbb{E}[\vv{x}] + \mm{A}^j\,\tilde{\vv{x}}_{t+1}" why="step 2 one year later, $j$ years ahead: the forecast made after the news" />
+<Step tex="\mathbb{E}_t[\vv{x}_{t+1+j}] = \mathbb{E}[\vv{x}] + \mm{A}^{j+1}\,\tilde{\vv{x}}_t" why="step 2 with $k = j + 1$: the forecast of the same year, made before the news" />
+<Step tex="(\mathbb{E}_{t+1} - \mathbb{E}_t)\,\vv{x}_{t+1+j} = \mm{A}^j\,\tilde{\vv{x}}_{t+1} - \mm{A}^{j+1}\,\tilde{\vv{x}}_t" why="subtract step 4 from step 3: the mean cancels" />
+<Step tex="= \mm{A}^j\big(\tilde{\vv{x}}_{t+1} - \mm{A}\,\tilde{\vv{x}}_t\big)" why="$\mm{A}^{j+1} = \mm{A}^j\mm{A}$; take $\mm{A}^j$ out on the left" />
+<Step tex="= \mm{A}^j\,\Err{\vv\varepsilon_{t+1}}" why="by step 1, the bracket is the shock. The left part of (11.4)" />
+<Step tex="\Ret{r_{t+1+j}} = \vv{e}_1'\vv{x}_{t+1+j} = 1 \cdot \Ret{r_{t+1+j}} + 0 \cdot \Signal{dp_{t+1+j}}" why="the return is the first entry of the state; $\vv{e}_1' = (1, 0)$" />
+<Step tex="(\mathbb{E}_{t+1} - \mathbb{E}_t)\,\Ret{r_{t+1+j}} = \vv{e}_1'(\mathbb{E}_{t+1} - \mathbb{E}_t)\,\vv{x}_{t+1+j} = \vv{e}_1'\mm{A}^j\,\Err{\vv\varepsilon_{t+1}}" why="a constant row comes out of a forecast; then step 7. The right part of (11.4)" />
+<Step tex="j = 0: \quad \vv{x}_{t+1} - \mathbb{E}_t[\vv{x}_{t+1}] = \mm{A}^0\,\Err{\vv\varepsilon_{t+1}} = \Err{\vv\varepsilon_{t+1}}" why="$\vv{x}_{t+1}$ is known at the end of $t+1$, and $\mm{A}^0 = \mm{I}$: the change at $j = 0$ is the surprise" />
+</Derivation>
+
+Discount-rate news adds up these changes in the return forecast, each weighted by $\rho^j$. The sum of powers of
+$\rho\mm{A}$ has a closed form, just like the geometric sum of Chapter 10, and
 
 $$
-\begin{aligned}
-&\operatorname{Var}(\Ret{r_{t+1}} - \mathbb{E}_t\Ret{r_{t+1}}) \\
-&\quad = \operatorname{Var}(N_{CF}) + \operatorname{Var}(N_{DR}) \\
-&\qquad - 2\operatorname{Cov}(N_{CF}, N_{DR}).
-\end{aligned}
+\Ret{N_{DR,t+1}} = \dims{\vv{e}_1'}{1 \times 2}\,\rho\mm{A}\,\dims{(\mm{I} - \rho\mm{A})^{-1}}{2 \times 2}\,\Err{\vv\varepsilon_{t+1}}. \eqtag{11.5}
 $$
 
-Divide by the left side to get the three shares in the widget.
+The "weighted sum" view of the widget above adds up the series term by term; (11.5) gives its total at once. The
+shapes show that the product is one number: a row, two square matrices and a column.
+
+<MatrixShapes
+  title="The shapes in (11.5)"
+  ariaLabel="The product in equation 11.5 drawn as boxes: a 1 by 2 row e1 prime, times the 2 by 2 matrix rho A, times the 2 by 2 matrix (I minus rho A) inverse, times the 2 by 1 shock, gives a 1 by 1 number, the discount-rate news."
+  terms={[
+    { tex: "\\Ret{N_{DR}}", rows: 1, cols: 1, dims: "1 \\times 1", color: "var(--c-return)" },
+    { op: "=" },
+    { tex: "\\vv{e}_1'", rows: 1, cols: 2, dims: "1 \\times 2" },
+    { tex: "\\rho\\mm{A}", rows: 2, cols: 2, dims: "2 \\times 2" },
+    { tex: "(\\mm{I} - \\rho\\mm{A})^{-1}", rows: 2, cols: 2, dims: "2 \\times 2" },
+    { tex: "\\Err{\\vv\\varepsilon_{t+1}}", rows: 2, cols: 1, dims: "2 \\times 1", color: "var(--c-error)" },
+  ]}
+/>
+
+<Derivation title="Where discount-rate news (11.5) comes from">
+<Step tex="\Ret{N_{DR,t+1}} = (\mathbb{E}_{t+1} - \mathbb{E}_t)\sum_{j \ge 1}\rho^j\,\Ret{r_{t+1+j}}" why="the definition, (11.2)" />
+<Step tex="= \sum_{j \ge 1}\rho^j\,(\mathbb{E}_{t+1} - \mathbb{E}_t)\,\Ret{r_{t+1+j}}" why="the forecast of a sum is the sum of the forecasts, and the numbers $\rho^j$ come out of each" />
+<Step tex="= \sum_{j \ge 1}\rho^j\,\vv{e}_1'\mm{A}^j\,\Err{\vv\varepsilon_{t+1}}" why="put in the change of each year's return forecast, the right part of (11.4)" />
+<Step tex="= \vv{e}_1'\Big[\sum_{j \ge 1}(\rho\mm{A})^j\Big]\Err{\vv\varepsilon_{t+1}}" why="$\vv{e}_1'$ and the shock are the same in every term, so they come out of the sum; $\rho^j\mm{A}^j = (\rho\mm{A})^j$ because $\rho$ is a number" />
+<Step tex="\sum_{j \ge 1}(\rho\mm{A})^j = \rho\mm{A}\sum_{j \ge 1}(\rho\mm{A})^{j-1} = \rho\mm{A}\sum_{i \ge 0}(\rho\mm{A})^{i}" why="take one factor $\rho\mm{A}$ out of every term on the left, then count from $i = j - 1 = 0$" />
+<Step tex="\sum_{i \ge 0}(\rho\mm{A})^{i} = (\mm{I} - \rho\mm{A})^{-1}" why="the matrix geometric sum, derived in the next toggle" />
+<Step tex="\Ret{N_{DR,t+1}} = \vv{e}_1'\rho\mm{A}(\mm{I} - \rho\mm{A})^{-1}\,\Err{\vv\varepsilon_{t+1}}" why="put steps 5 and 6 into step 4. This is (11.5)" />
+</Derivation>
+
+<Derivation title="The matrix geometric sum $\mm{I} + \mm{B} + \mm{B}^2 + \dots = (\mm{I} - \mm{B})^{-1}$">
+<Step tex="\mm{S}_K = \mm{I} + \mm{B} + \mm{B}^2 + \dots + \mm{B}^K" why="the sum of the first $K + 1$ powers of a square matrix $\mm{B}$; here $\mm{B} = \rho\mm{A}$" />
+<Step tex="\mm{B}\mm{S}_K = \mm{B} + \mm{B}^2 + \dots + \mm{B}^K + \mm{B}^{K+1}" why="multiply every term of step 1 by $\mm{B}$ on the left" />
+<Step tex="\mm{S}_K - \mm{B}\mm{S}_K = \mm{I} - \mm{B}^{K+1}" why="subtract step 2 from step 1: every power from $\mm{B}$ to $\mm{B}^K$ is in both and cancels" />
+<Step tex="(\mm{I} - \mm{B})\,\mm{S}_K = \mm{I} - \mm{B}^{K+1}" why="$\mm{S}_K = \mm{I}\mm{S}_K$; take $\mm{S}_K$ out on the right" />
+<Step tex="\mm{B}^{K+1} = \rho^{K+1}\mm{A}^{K+1} \to \mm{0} \text{ as } K \to \infty" why="$0 < \rho < 1$, and the powers of $\mm{A}$ shrink to zero because the VAR is stable (Chapter 5)" />
+<Step tex="(\mm{I} - \mm{B})\,\mm{S} = \mm{I}, \qquad \mm{S} = \lim_{K \to \infty}\mm{S}_K" why="let $K$ grow in step 4, using step 5" />
+<Step tex="(\mm{I} - \mm{B})\vv{v} = \vv{0} \;\Rightarrow\; \mm{B}^k\vv{v} = \vv{v} \text{ for every } k \;\Rightarrow\; \vv{v} = \vv{0}" why="$\mm{I} - \mm{B}$ has an inverse: if $\mm{B}\vv{v} = \vv{v}$, every power leaves $\vv{v}$ unchanged, which cannot shrink to zero unless $\vv{v} = \vv{0}$ (the argument of Chapter 5)" />
+<Step tex="\mm{S} = (\mm{I} - \mm{B})^{-1}" why="multiply step 6 on the left by $(\mm{I} - \mm{B})^{-1}$, which step 7 shows exists" />
+</Derivation>
+
+The return surprise is the first entry of the shock, $\vv{e}_1'\Err{\vv\varepsilon_{t+1}}$. So the news identity
+gives cash-flow news as what is left:
+
+$$
+\Factor{N_{CF,t+1}} = \big(\vv{e}_1' + \vv{e}_1'\rho\mm{A}(\mm{I} - \rho\mm{A})^{-1}\big)\,\Err{\vv\varepsilon_{t+1}}. \eqtag{11.6}
+$$
+
+So both kinds of news are fixed rows times the same shock. On goyal-welch-annual, with returns from 1927 to 2025
+and $\rho = 0.969$, the two rows are:
+
+<MatrixShapes
+  title="(11.5) and (11.6) on our data: two rows times one shock"
+  ariaLabel="A 2 by 1 column of the two kinds of news equals a 2 by 2 matrix times the 2 by 1 shock. The first row, for discount-rate news, is 0.28 and 0.78. The second row, for cash-flow news, is 1.28 and 0.78."
+  caption="The second row is the first plus $\vv{e}_1' = (1, 0)$. Both rows put 0.78 on the surprise in $dp$, so that surprise cancels in $N_{CF} - N_{DR}$, which is the return surprise alone."
+  terms={[
+    { tex: "\\text{news}", rows: 2, cols: 1, dims: "2 \\times 1", entries: [["\\hat N_{DR}"], ["\\hat N_{CF}"]] },
+    { op: "=" },
+    { tex: "\\text{the two rows}", rows: 2, cols: 2, dims: "2 \\times 2", color: "var(--c-model)", entries: [["0.28", "0.78"], ["1.28", "0.78"]] },
+    { tex: "\\Err{\\hat{\\vv\\varepsilon}_{t+1}}", rows: 2, cols: 1, dims: "2 \\times 1", color: "var(--c-error)", entries: [["\\varepsilon_{1,t+1}"], ["\\varepsilon_{2,t+1}"]] },
+  ]}
+/>
+
+A surprise rise in $\Signal{dp}$ is mostly a fall in the price. The VAR reads it as news of higher future returns,
+because a high $\Signal{dp}$ forecasts high returns and stays high for years. The worked example below computes
+the row $(0.28, 0.78)$ by hand.
+
+<Derivation title="Where cash-flow news (11.6) comes from">
+<Step tex="\Factor{N_{CF,t+1}} = \Ret{r_{t+1}} - \mathbb{E}_t\Ret{r_{t+1}} + \Ret{N_{DR,t+1}}" why="add $N_{DR}$ to both sides of (11.1)" />
+<Step tex="\Ret{r_{t+1}} - \mathbb{E}_t\Ret{r_{t+1}} = \vv{e}_1'\big(\vv{x}_{t+1} - \mathbb{E}_t[\vv{x}_{t+1}]\big) = \vv{e}_1'\Err{\vv\varepsilon_{t+1}}" why="the return is the first entry of the state, and (11.4) at $j = 0$" />
+<Step tex="\Factor{N_{CF,t+1}} = \vv{e}_1'\Err{\vv\varepsilon_{t+1}} + \vv{e}_1'\rho\mm{A}(\mm{I} - \rho\mm{A})^{-1}\Err{\vv\varepsilon_{t+1}}" why="put step 2 and (11.5) into step 1" />
+<Step tex="= \big(\vv{e}_1' + \vv{e}_1'\rho\mm{A}(\mm{I} - \rho\mm{A})^{-1}\big)\Err{\vv\varepsilon_{t+1}}" why="take the shock out on the right. This is (11.6): cash-flow news is measured as what is left" />
+</Derivation>
+
+Finally, take the variance of both sides of the news identity. The variance of a difference is the sum of the
+variances minus twice the covariance:
+
+$$
+\operatorname{Var}(\Ret{r_{t+1}} - \mathbb{E}_t\Ret{r_{t+1}}) = \operatorname{Var}(\Factor{N_{CF}}) + \operatorname{Var}(\Ret{N_{DR}}) - 2\operatorname{Cov}(\Factor{N_{CF}}, \Ret{N_{DR}}). \eqtag{11.7}
+$$
+
+Divide by the left side to get three shares that add up to 1. The "variance shares" view draws them for both of our
+samples.
+
+<NewsDecomposition client:visible view="variance" />
+
+<Derivation title="Where the variance split (11.7) comes from">
+<Step tex="\operatorname{Var}(a - b) = \mathbb{E}\big[(a - b - \mathbb{E}[a - b])^2\big]" why="the definition of a variance, for any two random numbers $a$ and $b$" />
+<Step tex="a - b - \mathbb{E}[a - b] = (a - \mathbb{E}[a]) - (b - \mathbb{E}[b])" why="the expectation of a difference is the difference of the expectations" />
+<Step tex="\mathbb{E}\big[((a - \mathbb{E}a) - (b - \mathbb{E}b))^2\big] = \mathbb{E}\big[(a - \mathbb{E}a)^2\big] - 2\,\mathbb{E}\big[(a - \mathbb{E}a)(b - \mathbb{E}b)\big] + \mathbb{E}\big[(b - \mathbb{E}b)^2\big]" why="square the difference, $(u - v)^2 = u^2 - 2uv + v^2$, and take the expectation term by term" />
+<Step tex="\operatorname{Var}(a - b) = \operatorname{Var}(a) - 2\operatorname{Cov}(a, b) + \operatorname{Var}(b)" why="name the three expectations: two variances and a covariance" />
+<Step tex="\operatorname{Var}(\Ret{r_{t+1}} - \mathbb{E}_t\Ret{r_{t+1}}) = \operatorname{Var}(\Factor{N_{CF}}) + \operatorname{Var}(\Ret{N_{DR}}) - 2\operatorname{Cov}(\Factor{N_{CF}}, \Ret{N_{DR}})" why="step 4 with $a = N_{CF}$ and $b = N_{DR}$, whose difference is the surprise by (11.1). This is (11.7)" />
+<Step tex="1 = \frac{\operatorname{Var}(\Factor{N_{CF}})}{\operatorname{Var}(\text{surprise})} + \frac{\operatorname{Var}(\Ret{N_{DR}})}{\operatorname{Var}(\text{surprise})} + \frac{-2\operatorname{Cov}(\Factor{N_{CF}}, \Ret{N_{DR}})}{\operatorname{Var}(\text{surprise})}" why="divide step 5 by its left side: the three shares of the widget" />
+</Derivation>
 
 ### What the split can and cannot show
 
 Be careful with these shares. First, cash-flow news is not measured directly. It is what is left after the VAR
-forecasts returns. Anything the VAR gets wrong about expected returns lands in $N_{CF}$. Second, the VAR has only
-two variables. Another predictor would change the forecasts, and so the split. Third, the sample matters a lot.
-From 1873 to 2025 the shares are 64.5% for cash flows, 9.8% for discount rates and 25.8% for the covariance. The
-VAR coefficients are estimates, and the widget reports no standard errors for the shares. Read them as a rough
+forecasts returns. Anything the VAR gets wrong about expected returns lands in $\Factor{N_{CF}}$. Second, the VAR
+has only two variables. Another predictor would change the forecasts, and so the split. Third, the sample matters a
+lot. From 1873 to 2025 the shares are 64.5% for cash flows, 9.8% for discount rates and 25.8% for the covariance.
+The VAR coefficients are estimates, and the widget reports no standard errors for the shares. Read them as a rough
 picture, not as precise facts.
 
-### Step 3: one identity, three slopes
+### One identity, three slopes
 
-Now regress each term of the return identity on today's $\Signal{dp_t}$. In $dp$ terms, the identity is
-$\Ret{r_{t+1}} \approx \kappa + \Delta d_{t+1} - \rho\,\Signal{dp_{t+1}} + \Signal{dp_t}$. Run three regressions, each
-with an intercept, on the same years:
+Now regress each term of the return identity on today's $\Signal{dp_t}$. Run three regressions, each with an
+intercept, on the same years:
 
 $$
 \begin{aligned}
 \Ret{r_{t+1}} &= a_r + b_r\,\Signal{dp_t} + \Err{\varepsilon^r_{t+1}}, \\
 \Delta d_{t+1} &= a_d + b_d\,\Signal{dp_t} + \Err{\varepsilon^d_{t+1}}, \\
 \Signal{dp_{t+1}} &= a_{dp} + \phi\,\Signal{dp_t} + \Err{\varepsilon^{dp}_{t+1}}.
-\end{aligned}
+\end{aligned} \eqtag{11.8}
 $$
 
-An OLS slope is linear in the left-hand variable. The slope of a sum is the sum of the slopes, when the right side
-is the same. The constant $\kappa$ has slope 0, and $\Signal{dp_t}$ on itself has slope 1. So the slope of the
-right side of the identity is $b_d - \rho\phi + 1$, and
+The return identity ties the three slopes together, in every sample:
 
 $$
-b_r = 1 - \rho\phi + b_d.
+\undernote{b_r}{return slope} = 1 - \rho\,\undernote{\phi}{persistence} + \undernote{b_d}{dividend slope}. \eqtag{11.9}
 $$
 
-On our data, with returns from 1927 to 2025, $b_r = 0.046$ (standard error 0.038, $t = 1.21$),
-$b_d = -0.059$ (standard error 0.022, $t = -2.75$) and $\phi = 0.924$ (standard error 0.043). These are classical
-OLS standard errors on 99 years. The identity holds to within 0.0002, the linearisation error.
+It is Chapter 10's equation 10.10, rearranged. Here is why it holds. An OLS slope is linear in the left-hand
+variable: the slope of a sum is the sum of the slopes, when the right side is the same. The constant $\kappa$ has
+slope 0, and $\Signal{dp_t}$ on itself has slope 1. The widget shows the three regressions of (11.8) as scatter
+plots, and (11.9) as a waterfall: start at 1, take away $\rho\hat\phi$, add $\hat b_d$, and you land on $\hat b_r$.
 
-### Step 4: the dog that did not bark
+<ThreeSlopes client:visible />
 
-The identity turns the question around. Suppose returns are **not** predictable, so $b_r = 0$. Then the identity
-forces $b_d = \rho\phi - 1$. With our $\rho$ and $\phi$, that is $-0.105$. A high $\Signal{dp}$ would have to
-forecast low dividend growth, and strongly. If returns are not predictable, dividend growth must be.
+<p class="try-this"><strong>Try this:</strong> look at the three scatters in turn. The return cloud is almost flat,
+slope 0.046; dividend growth tilts down a little, −0.059; next year's $dp$ lies close to a line of slope 0.924.
+Then open "the identity": $\rho\hat\phi = 0.895$ eats almost all of the 1, and what is left, 0.105, is shared
+between the two small slopes.</p>
 
-Cochrane (2008, p. 9) builds a world where this null is true. In it, $\Signal{dp}$ is an AR(1) with persistence
-$\phi$. Dividend growth has slope $\rho\phi - 1$ on $\Signal{dp_t}$, and returns follow from the identity. The
-shocks have the covariance seen in the data. He then simulates many samples of the data's length and asks how often
-a sample looks like ours. In Sherlock Holmes's story, the clue was a dog that did not bark in the night. Here the
-clue is the dividend forecast that the null needs and the data do not show.
+On our data, with returns from 1927 to 2025, $\hat b_r = 0.046$ (standard error 0.038, $t = 1.21$),
+$\hat b_d = -0.059$ (standard error 0.022, $t = -2.75$) and $\hat\phi = 0.924$ (standard error 0.043). These are
+classical OLS standard errors on 99 years. The identity holds to within 0.0002, the linearisation error. Cochrane
+(2008, p. 4) stresses that it holds in each sample, not only for the true slopes.
 
-In 2,000 seeded samples with $\phi = 0.924$, the return slope is at least our 0.046 in 34.1% of them. On its own,
-the return forecast is weak evidence. But the dividend slope is at least our $-0.059$ in only 15 of the 2,000
-samples, 0.8%. The null predicts dividend forecasts that the data do not have. Cochrane (2008, p. 11) finds the
-same pattern in CRSP data for 1927 to 2004: about one sample in five beats the return slope, and fewer than one in
-fifty beats the dividend slope.
+<Derivation title="Where the slope identity (11.9) comes from">
+<Step tex="\Ret{r_{t+1}} \approx \kappa + \Delta d_{t+1} - \rho\,\Signal{dp_{t+1}} + \Signal{dp_t}" why="Chapter 10's equation 10.4 with $pd = -dp$: $\rho\,pd_{t+1} = -\rho\,dp_{t+1}$ and $-pd_t = dp_t$" />
+<Step tex="\hat b(y) = \frac{\sum_t (\Signal{dp_t} - \overline{dp})(y_{t+1} - \bar y)}{\sum_t (\Signal{dp_t} - \overline{dp})^2}" why="the OLS slope of any $y_{t+1}$ on $dp_t$ with an intercept, Chapter 3's equation 3.4; bars are means over the same years" />
+<Step tex="\hat b(y + z) = \hat b(y) + \hat b(z), \qquad \hat b(c\,y) = c\,\hat b(y)" why="in step 2 the mean of $y + z$ is $\bar y + \bar z$, so the top splits into two sums over the same bottom; a number $c$ comes out of the top" />
+<Step tex="\hat b(\kappa) = 0, \qquad \hat b(\Signal{dp_t}) = 1" why="a constant never moves from its mean, so its top is zero; with $y_{t+1} = dp_t$ the top equals the bottom" />
+<Step tex="\hat b_r = \hat b(\Ret{r}) \approx 0 + \hat b_d - \rho\,\hat\phi + 1" why="apply steps 3 and 4 to step 1 term by term: $\hat b(\Delta d) = \hat b_d$ and $\hat b(dp_{t+1}) = \hat\phi$ by (11.8)" />
+<Step tex="\hat b_r \approx 1 - \rho\,\hat\phi + \hat b_d" why="reorder. It holds in each sample, up to the slope of the linearisation error on $dp_t$; with true slopes in place of estimates, it is (11.9)" />
+</Derivation>
 
-Our dividend slope is not zero. In Cochrane's data it is 0.008 (Cochrane (2008, p. 8)). On the S&P index dividends of goyal-welch-annual, a high
-$\Signal{dp}$ does forecast somewhat lower dividend growth. The dog growls a little. It just does not bark as loudly
-as the null requires.
+### The dog that did not bark
+
+The identity turns the question around. Suppose returns are **not** predictable, so $b_r = 0$. Then (11.9) forces
+
+$$
+b_d = \rho\phi - 1. \eqtag{11.10}
+$$
+
+With our $\rho$ and $\hat\phi$, that is $-0.105$. A high $\Signal{dp}$ would have to forecast low dividend growth,
+and strongly. If returns are not predictable, dividend growth must be. In the waterfall of the widget above, the
+dashed bar is (11.10): the dividend slope that would bring the return slope down to zero.
+
+<Derivation title="The null's dividend slope (11.10)">
+<Step tex="0 = 1 - \rho\phi + b_d" why="set $b_r = 0$ in (11.9)" />
+<Step tex="b_d = \rho\phi - 1" why="subtract $1 - \rho\phi$ from both sides. This is (11.10)" />
+<Step tex="0.968914 \times 0.923883 - 1 = 0.895163 - 1 = -0.104837" why="with our $\rho$ and $\hat\phi$: rounded, $-0.105$" />
+</Derivation>
+
+Cochrane (2008, p. 10) builds a world where this null is true. In it, $\Signal{dp}$ is an AR(1) with persistence
+$\phi$, dividend growth has the slope of (11.10), and returns follow from the identity:
+
+$$
+\begin{aligned}
+\Signal{dp_{t+1}} &= \phi\,\Signal{dp_t} + \Err{\varepsilon^{dp}_{t+1}}, \\
+\Delta d_{t+1} &= (\rho\phi - 1)\,\Signal{dp_t} + \Err{\varepsilon^d_{t+1}}, \\
+\Ret{r_{t+1}} &= \Err{\varepsilon^d_{t+1}} - \rho\,\Err{\varepsilon^{dp}_{t+1}}.
+\end{aligned} \eqtag{11.11}
+$$
+
+The return in the last line does not depend on $\Signal{dp_t}$ at all: in this world, returns are not
+predictable. The shocks have the covariance seen in the data. He then simulates many samples of the data's length
+and asks how often a sample looks like ours. The playground below draws 2,000 such samples. In Sherlock Holmes's
+story, the clue was a dog that did not bark in the night. Here the clue is the dividend forecast that the null needs
+and the data do not show.
+
+<Derivation title="Why returns are not predictable in the null (11.11)">
+<Step tex="\Ret{r_{t+1}} = \Delta d_{t+1} - \rho\,\Signal{dp_{t+1}} + \Signal{dp_t}" why="the identity of the last derivation, step 1, with $\kappa$ dropped: a constant only moves intercepts. The simulation builds returns this way, so it holds exactly" />
+<Step tex="= (\rho\phi - 1)\Signal{dp_t} + \Err{\varepsilon^d_{t+1}} - \rho\big(\phi\,\Signal{dp_t} + \Err{\varepsilon^{dp}_{t+1}}\big) + \Signal{dp_t}" why="put in the first two lines of (11.11)" />
+<Step tex="= (\rho\phi - 1 - \rho\phi + 1)\,\Signal{dp_t} + \Err{\varepsilon^d_{t+1}} - \rho\,\Err{\varepsilon^{dp}_{t+1}}" why="multiply out and collect the terms in $dp_t$" />
+<Step tex="= \Err{\varepsilon^d_{t+1}} - \rho\,\Err{\varepsilon^{dp}_{t+1}}" why="the bracket is zero. The last line of (11.11): only next year's shocks, which nobody can forecast at $t$, so $b_r = 0$" />
+</Derivation>
+
+In 2,000 seeded samples with $\phi = 0.924$, the data's $\hat\phi$, the return slope is at least our 0.046 in 34.1%
+of them. On its own, the return forecast is weak evidence. But the dividend slope is at least our $-0.059$ in only
+15 of the 2,000 samples, 0.8%. The null predicts dividend forecasts that the data do not have. Cochrane (2008,
+p. 12) finds the same pattern in CRSP data for 1927 to 2004: about one sample in five beats the return slope, and
+fewer than one in fifty beats the dividend slope.
+
+Our dividend slope is not zero. In Cochrane's data it is 0.008 (Cochrane (2008, p. 9)). On the S&P index dividends
+of goyal-welch-annual, a high $\Signal{dp}$ does forecast somewhat lower dividend growth. The dog growls a little.
+It just does not bark as loudly as the null requires.
 
 ## <span class="section-tag">Playground</span> Where does the data sit in the null?
 
-Each grey dot is one simulated sample under the null of no return predictability. Its position shows the two slopes
-that OLS estimates from that sample. The big dot is the data. The dashed lines through it mark the tails: dots to
-the right have a larger return slope, dots above have a larger dividend slope. The other dashed line is
-$b_r = 1 - \rho\phi + b_d$, with the $\phi$ of the null. The identity holds in every sample, but with that
-sample's own estimate $\hat\phi$. A sample lands on the line when $\hat\phi = \phi$. Samples with a smaller $\hat\phi$ lie
-to its right, with a larger return slope.
+Each grey dot is one simulated sample from (11.11). Its position shows the two slopes that OLS estimates from that
+sample. The ring is the null itself, $(0, \rho\phi - 1)$; the big dot is the data. The dashed lines through the data
+mark the tails: dots to the right have a larger return slope, dots above have a larger dividend slope. The other
+dashed line is (11.9), with the $\phi$ of the null. The identity holds in every sample, but with that sample's own
+estimate $\hat\phi$. A sample lands on the line when $\hat\phi = \phi$. Samples with a smaller $\hat\phi$ lie to its
+right, with a larger return slope.
 
 <DogThatDidNotBark client:visible />
 
@@ -255,49 +438,78 @@ above the horizontal dashed line. Now choose $\phi = 0.99$. The null now needs o
 moves up. The share of samples with a larger dividend slope jumps to 73.6%.</p>
 
 <p class="try-this"><strong>Try this too:</strong> switch the sample to 1872–2025 with $\phi$ from the data. There,
-$b_d = -0.088$, and 4.2% of the samples beat it. Press "Re-roll simulation" and watch the shares move a little.</p>
+$\hat b_d = -0.088$, and 4.2% of the samples beat it. Press "Re-roll simulation" and watch the shares move a
+little.</p>
+
+<Derivation title="Why a sample with a small $\hat\phi$ lands right of the line">
+<Step tex="\hat b_r = 1 - \rho\,\hat\phi + \hat b_d" why="(11.9) in one simulated sample, with that sample's own estimates; exact, because the simulation builds returns from the identity" />
+<Step tex="b_r^{\text{line}} = 1 - \rho\,\phi + \hat b_d" why="the dashed line at the sample's dividend slope: (11.9) with the null's $\phi$" />
+<Step tex="\hat b_r - b_r^{\text{line}} = \rho\,(\phi - \hat\phi)" why="subtract step 2 from step 1" />
+<Step tex="\hat\phi < \phi \;\Rightarrow\; \hat b_r > b_r^{\text{line}}" why="$\rho > 0$: a sample whose $dp$ looks less persistent than the null's sits to the right of the line" />
+</Derivation>
 
 The first prompt shows the weak point of the test. It depends on $\phi$. If $\Signal{dp}$ is very persistent, the
 null needs only a small dividend forecast, and our data look normal again. With $\phi = 0.95$, already 7.4% of the
-samples beat the dividend slope. We do not know $\phi$ well: its standard error is 0.043. Cochrane (2008, p. 4)
-answers with the long-run slope $b_r/(1 - \rho\phi)$, which combines the return slope and the persistence. On our
-data it beats the null in 14.6% of the samples at $\phi = 0.924$. That is weaker than the dividend test, so on these
-data the dividend slope carries most of the evidence.
+samples beat the dividend slope. We do not know $\phi$ well: its standard error is 0.043. Cochrane (2008, p. 5)
+answers with the long-run slope $b_r/(1 - \rho\phi)$ of Chapter 10's equation 10.11, which combines the return slope
+and the persistence. On our data it is 0.44, and it beats the null in 14.6% of the samples at $\phi = 0.924$. That is
+weaker than the dividend test, so on these data the dividend slope carries most of the evidence.
 
 <Callout type="warning">The dog test is strong evidence only if $\Signal{dp}$ is not too close to a random walk. Report
 the $\phi$ that the null assumes next to every probability.</Callout>
 
-## <span class="section-tag">Check yourself</span> Three questions
+## <span class="section-tag">Worked example</span> The 2008 news, by hand
 
-<Quiz
-  client:visible
-  question="Returns are not predictable ($b_r = 0$), $\rho = 0.96$ and $\phi = 0.95$. What dividend-growth slope $b_d$ does the identity $b_r = 1 - \rho\phi + b_d$ require?"
-  options={["0", "−0.088", "+0.088", "−0.912"]}
-  answer={1}
-  explanation="Set $b_r = 0$: $b_d = \rho\phi - 1 = 0.912 - 1 = -0.088$. If returns are not predictable, a high $dp$ must forecast lower dividend growth."
-/>
+<WorkedExample title="Splitting the 2008 surprise into cash-flow and discount-rate news">
 
-<Quiz
-  client:visible
-  question="Prices fall sharply, but no forecast of future dividends changes. In the news identity, what happened?"
-  options={["Positive cash-flow news", "Negative cash-flow news", "Positive discount-rate news: expected future returns rose", "Nothing: the identity requires a dividend change"]}
-  answer={2}
-  explanation="With $N_{CF} = 0$, the surprise equals $-N_{DR}$. A fall in price means $N_{DR} > 0$: investors now expect higher returns, and a lower price today delivers them."
-/>
+We start from the VAR (11.3) fitted on goyal-welch-annual, returns 1927 to 2025, and the state at the end of 2007
+and of 2008. We carry six decimals, so that each line is exact arithmetic of the numbers printed before it.
 
-<Quiz
-  client:visible
-  question="Why does the dog test lose power when the null assumes $\phi$ close to 1?"
-  options={["The simulation becomes less accurate", "With $\phi$ near 1, $\rho\phi - 1$ is close to 0, so the null needs almost no dividend forecast and a near-zero $b_d$ is no surprise", "The return slope becomes larger", "OLS cannot estimate $\phi$ near 1"]}
-  answer={1}
-  explanation="The null sets $b_d = \rho\phi - 1$. At $\phi = 0.99$ this is about $-0.04$, so samples with a dividend slope like ours are common. In the widget, the tail share rises from 0.8% to 73.6%."
-/>
+<Step tex="\rho = 0.968914, \qquad \Model{\hat{\vv\mu}_x} = \begin{pmatrix} 0.267820 \\ -0.218718 \end{pmatrix}, \qquad \Model{\hat{\mm{A}}} = \begin{pmatrix} 0.061011 & 0.051213 \\ 0.268161 & 0.948256 \end{pmatrix}" why="$\rho$ at the mean $pd$ of 1926 to 2025, and the OLS estimates of the VAR, one regression per row" />
+<Step tex="\vv{x}_{2007} = \begin{pmatrix} 0.053394 \\ -3.969311 \end{pmatrix}, \qquad \vv{x}_{2008} = \begin{pmatrix} -0.454955 \\ -3.460068 \end{pmatrix}" why="the log return and $dp$ of each year: 2008's return was $e^{-0.454955} - 1 = -36.6\%$" />
+
+First the shock: what the end of 2007 expected for 2008, and how far 2008 landed from it.
+
+<Step tex="0.061011 \times 0.053394 = 0.003258, \qquad 0.051213 \times (-3.969311) = -0.203280" why="row 1 of $\hat{\mm{A}}$ times $\vv{x}_{2007}$, entry by entry" />
+<Step tex="\mathbb{E}_{2007}\Ret{r_{2008}} = 0.267820 + 0.003258 - 0.203280 = 0.067798" why="row 1 of (11.3) without the shock, which has mean zero: the forecast of the 2008 return" />
+<Step tex="0.268161 \times 0.053394 = 0.014318, \qquad 0.948256 \times (-3.969311) = -3.763923" why="row 2 of $\hat{\mm{A}}$ times $\vv{x}_{2007}$" />
+<Step tex="\mathbb{E}_{2007}\Signal{dp_{2008}} = -0.218718 + 0.014318 - 3.763923 = -3.968323" why="row 2: the forecast of $dp$ at the end of 2008" />
+<Step tex="\Err{\hat{\vv\varepsilon}_{2008}} = \begin{pmatrix} -0.454955 - 0.067798 \\ -3.460068 + 3.968323 \end{pmatrix} = \begin{pmatrix} -0.522753 \\ 0.508255 \end{pmatrix}" why="what happened minus what was expected: the return fell short by 0.523, and $dp$ rose by 0.508 more than expected" />
+
+Next the row of (11.5), $\vv{e}_1'\rho\hat{\mm{A}}(\mm{I} - \rho\hat{\mm{A}})^{-1}$.
+
+<Step tex="\rho\Model{\hat{\mm{A}}} = \begin{pmatrix} 0.059114 & 0.049621 \\ 0.259825 & 0.918779 \end{pmatrix}" why="multiply each entry by 0.968914; for example $0.968914 \times 0.061011 = 0.059114$" />
+<Step tex="\mm{I} - \rho\Model{\hat{\mm{A}}} = \begin{pmatrix} 0.940886 & -0.049621 \\ -0.259825 & 0.081221 \end{pmatrix}" why="subtract from the identity: $1 - 0.059114$ and $1 - 0.918779$ on the diagonal, minus signs off it" />
+<Step tex="0.940886 \times 0.081221 = 0.076420, \qquad (-0.049621) \times (-0.259825) = 0.012893" why="the two products of the determinant: the diagonal, and the other two entries" />
+<Step tex="\det(\mm{I} - \rho\Model{\hat{\mm{A}}}) = 0.076420 - 0.012893 = 0.063527" why="the determinant of a $2 \times 2$ matrix, $ad - bc$" />
+<Step tex="(\mm{I} - \rho\Model{\hat{\mm{A}}})^{-1} = \frac{1}{0.063527}\begin{pmatrix} 0.081221 & 0.049621 \\ 0.259825 & 0.940886 \end{pmatrix}" why="the inverse of a $2 \times 2$ matrix (Chapter 3): swap the diagonal, flip the sign of the other two entries, divide by the determinant" />
+<Step tex="\vv{e}_1'\rho\Model{\hat{\mm{A}}} = (0.059114,\ 0.049621)" why="$\vv{e}_1'$ picks the first row" />
+<Step tex="0.059114 \times 0.081221 + 0.049621 \times 0.259825 = 0.004801 + 0.012893 = 0.017694" why="that row times the first column of the matrix in brackets in the inverse" />
+<Step tex="0.059114 \times 0.049621 + 0.049621 \times 0.940886 = 0.002933 + 0.046688 = 0.049621" why="the same row times the second column. It is $0.049621 \times (0.059114 + 0.940886) = 0.049621 \times 1$" />
+<Step tex="\vv{e}_1'\rho\Model{\hat{\mm{A}}}(\mm{I} - \rho\Model{\hat{\mm{A}}})^{-1} = \left(\frac{0.017694}{0.063527},\ \frac{0.049621}{0.063527}\right) = (0.278527,\ 0.781101)" why="divide the two sums by the determinant: the row $(0.28, 0.78)$ of the text" />
+
+Now the news itself.
+
+<Step tex="0.278527 \times (-0.522753) = -0.145601, \qquad 0.781101 \times 0.508255 = 0.396998" why="each entry of the row times the matching entry of the shock" />
+<Step tex="\hat N_{DR,2008} = -0.145601 + 0.396998 = 0.251397" why="(11.5): the row times the shock is the sum of the two products" />
+<Step tex="\hat N_{CF,2008} = -0.522753 + 0.251397 = -0.271356" why="(11.6): the return surprise plus discount-rate news" />
+<Step tex="\hat N_{CF,2008} - \hat N_{DR,2008} = -0.271356 - 0.251397 = -0.522753" why="check (11.1): the two kinds of news add back up to the surprise" />
+
+<Callout type="key" title="What the numbers mean">
+The market fell 0.523 log points more than the end of 2007 expected. About 0.271 of that was news of lower dividends.
+The other 0.251 was news of higher returns to come: the price fell so far below dividends that $dp$ rose by 0.508
+more than expected, and the VAR reads a high $dp$ as a forecast of high returns for years, 0.78 per unit of
+surprise. The split rests on the VAR's forecasts, so a different predictor would move it.
+</Callout>
+
+</WorkedExample>
 
 ## <span class="section-tag">Recap & next up</span> What to remember
 
-- An unexpected return splits exactly into cash-flow news minus discount-rate news. Higher expected returns from now
-  on lower today's price.
-- A VAR(1) measures the news: $N_{DR} = e_1'\rho A(I - \rho A)^{-1}\varepsilon$, and $N_{CF}$ is what is left.
+- An unexpected return splits into cash-flow news minus discount-rate news, up to the linearisation error. Higher
+  expected returns from now on lower today's price.
+- A VAR(1) measures the news: $N_{DR} = \vv{e}_1'\rho\mm{A}(\mm{I} - \rho\mm{A})^{-1}\vv\varepsilon$, and $N_{CF}$ is
+  what is left.
 - On goyal-welch-annual returns from 1927 to 2025, the two kinds of news each have about 40% of the variance. The
   split depends on the sample and the VAR, so read it as rough.
 - The same identity ties three slopes: $b_r = 1 - \rho\phi + b_d$. If returns were not predictable, dividend growth
@@ -312,4 +524,5 @@ of the return forecast that bias can explain.
 
 - Cochrane (2008)
 - Campbell and Shiller (1988)
+- Campbell (1991)
 - Campbell (2018), Ch. 5

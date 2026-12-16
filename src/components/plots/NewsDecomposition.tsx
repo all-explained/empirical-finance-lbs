@@ -5,9 +5,11 @@ import { RichText } from '../ui/Tex';
 import { WidgetFrame } from '../ui/WidgetFrame';
 import { useTweened } from './animation';
 import { extent, niceTicks } from './format';
-import { PlotFrame } from './PlotFrame';
+import { Label, PlotFrame } from './PlotFrame';
 import { usePresentValueData } from './presentValueSample';
-import { PERIOD_OPTIONS, presentValueSample, sampleNews, type Period } from './newsSample';
+import { NEWS_YEAR, PERIOD_OPTIONS, presentValueSample, sampleNews, type Period } from './newsSample';
+
+type View = 'years' | 'variance';
 
 const HEIGHT = 340;
 const pct = (v: number, digits = 0) => `${v < 0 ? '−' : ''}${Math.abs(v * 100).toFixed(digits)}%`;
@@ -26,13 +28,16 @@ function stack(parts: number[]): [number, number][] {
 
 /**
  * Chapter 11: each year's unexpected log return from a VAR(1) in (r, dp) on
- * goyal-welch-annual, split into cash-flow news N_CF and minus discount-rate news −N_DR.
+ * goyal-welch-annual, split into cash-flow news N_CF and minus discount-rate news −N_DR ("years", (11.1) and (11.6)).
+ * The "variance" view splits the variance of the surprises into the three shares of (11.7), for both samples.
  */
-export default function NewsDecomposition() {
+export default function NewsDecomposition({ view: initialView = 'years' }: { view?: View }) {
+  const [view, setView] = useState<View>(initialView);
   const [period, setPeriod] = useState<Period>('1926');
-  const [year, setYear] = useState(2008);
+  const [year, setYear] = useState(NEWS_YEAR);
   const { data, failed } = usePresentValueData();
   const news = useMemo(() => data && sampleNews(presentValueSample(data, period)), [data, period]);
+  const both = useMemo(() => data && PERIOD_OPTIONS.map((o) => ({ label: o.value === '1926' ? 'returns 1927–2025' : 'returns 1873–2025', shares: sampleNews(presentValueSample(data, o.value)).shares })), [data]);
 
   const bars = news ? news.years.map((y, t) => ({
     year: y, total: news.unexpected[t], cf: news.cashFlow[t], dr: -news.discountRate[t],
@@ -46,7 +51,35 @@ export default function NewsDecomposition() {
   const last = news?.years.at(-1) ?? 2025;
   const selected = bars.find((b) => b.year === year) ?? bars.at(-1);
 
-  const plot = news && selected ? (
+  const variancePlot = both ? (
+    <PlotFrame x={[-0.02, 1.02]} y={[0.3, 2.9]} height={HEIGHT} xTicks={[0, 0.2, 0.4, 0.6, 0.8, 1]} yTicks={[]} formatX={(v) => pct(v)}
+      xLabel="share of the variance of the surprises">
+      {both.map((b, i) => {
+        const yc = 2.2 - 1.1 * i;
+        const parts = [
+          { v: b.shares.cashFlow, color: 'var(--c-factor)', opacity: 0.85, name: <>Var(N<tspan fontSize="0.75em" dy="0.3em">CF</tspan><tspan dy="-0.3em">)</tspan></> },
+          { v: b.shares.discountRate, color: 'var(--c-return)', opacity: 0.4, name: <>Var(N<tspan fontSize="0.75em" dy="0.3em">DR</tspan><tspan dy="-0.3em">)</tspan></> },
+          { v: b.shares.covariance, color: 'var(--text)', opacity: 0.2, name: <>−2 Cov</> },
+        ];
+        const spans = stack(parts.map((p) => p.v));
+        return (
+          <g key={b.label}>
+            {parts.map((p, k) => (
+              <g key={k}>
+                <Polygon points={[[spans[k][0], yc - 0.3], [spans[k][1], yc - 0.3], [spans[k][1], yc + 0.3], [spans[k][0], yc + 0.3]]} color={p.color} fillOpacity={p.opacity} weight={1} />
+                <Label x={(spans[k][0] + spans[k][1]) / 2} y={yc} size={12} color="var(--text)">{pct(p.v, 1)}</Label>
+                {/* A narrow segment puts its name under the bar, so neighbouring names never touch on a phone. */}
+                <Label x={(spans[k][0] + spans[k][1]) / 2} y={Math.abs(p.v) < 0.15 ? yc - 0.3 : yc + 0.3} attach={Math.abs(p.v) < 0.15 ? 's' : 'n'} attachDistance={4} size={11} color="var(--text-muted)">{p.name}</Label>
+              </g>
+            ))}
+            <Label x={0} y={yc - 0.3} attach="se" attachDistance={4} size={12} color="var(--text-muted)">{b.label}</Label>
+          </g>
+        );
+      })}
+    </PlotFrame>
+  ) : null;
+
+  const plot = view === 'variance' && variancePlot ? variancePlot : news && selected ? (
     <PlotFrame
       x={[first - 1, last + 1]}
       y={[bottom, top]}
@@ -76,7 +109,9 @@ export default function NewsDecomposition() {
     <WidgetFrame
       title="Why did the market move this year?"
       ariaLabel={
-        news && selected
+        view === 'variance' && both
+          ? `Two stacked bars split the variance of the unexpected returns into Var(N_CF), Var(N_DR) and minus twice their covariance: ${both.map((b) => `for ${b.label}, ${pct(b.shares.cashFlow, 1)}, ${pct(b.shares.discountRate, 1)} and ${pct(b.shares.covariance, 1)}`).join('; ')}.`
+          : news && selected
           ? `Bar chart of each year's unexpected log stock return from ${range}, split into cash-flow news and minus discount-rate news. Cash-flow news has ${pct(news.shares.cashFlow)} of the variance and discount-rate news ${pct(news.shares.discountRate)}. In ${selected.year} the unexpected return was ${pct(selected.total, 1)}: ${pct(selected.cf, 1)} cash-flow news and ${pct(selected.dr, 1)} minus discount-rate news.`
           : 'Bar chart of cash-flow and discount-rate news. The data is loading.'
       }
@@ -84,6 +119,10 @@ export default function NewsDecomposition() {
       plot={plot}
       controls={
         <>
+          <Segmented label="View" value={view} onChange={setView} options={[
+            { value: 'years', label: 'year by year' },
+            { value: 'variance', label: 'variance shares' },
+          ]} />
           <Segmented label="Sample" value={period} onChange={setPeriod} options={PERIOD_OPTIONS} />
           <Slider label="Year" value={selected?.year ?? year} min={first} max={last} onChange={setYear} />
         </>
@@ -92,9 +131,19 @@ export default function NewsDecomposition() {
         news && selected ? (
           <>
             <p style={{ margin: '0 0 0.5rem' }}>
-              <span style={{ color: 'var(--c-factor)' }}>■ solid bars: cash-flow news</span> ·{' '}
-              <span style={{ color: 'var(--c-return)' }}>▒ light bars: minus discount-rate news</span> ·{' '}
-              <span>● dot: unexpected return (their sum)</span>
+              {view === 'variance' ? (
+                <>
+                  <span style={{ color: 'var(--c-factor)' }}>■ <RichText>{'$\\operatorname{Var}(N_{CF})$'}</RichText></span> ·{' '}
+                  <span style={{ color: 'var(--c-return)' }}>▒ <RichText>{'$\\operatorname{Var}(N_{DR})$'}</RichText></span> ·{' '}
+                  <span>□ <RichText>{'$-2\\operatorname{Cov}(N_{CF}, N_{DR})$'}</RichText>, as shares of the variance of the surprises</span>
+                </>
+              ) : (
+                <>
+                  <span style={{ color: 'var(--c-factor)' }}>■ solid bars: cash-flow news</span> ·{' '}
+                  <span style={{ color: 'var(--c-return)' }}>▒ light bars: minus discount-rate news</span> ·{' '}
+                  <span>● dot: unexpected return (their sum)</span>
+                </>
+              )}
             </p>
             <dl className="readout-grid">
               <dt>Unexpected return in {selected.year}</dt>

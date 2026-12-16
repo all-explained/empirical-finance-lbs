@@ -163,9 +163,9 @@ The negative covariance is not a coincidence of our sample. It follows from the 
 <Step tex="r_{t+1} \approx \kappa + \rho\,\Signal{pd_{t+1}} + \Delta d_{t+1} - \Signal{pd_t}" why="Chapter 10's equation 10.4, the straight-line version of the log total return" />
 <Step tex="r_{t+1} \approx \kappa - \rho\,\Signal{dp_{t+1}} + \Delta d_{t+1} + \Signal{dp_t}" why="$pd = -dp$" />
 <Step tex="r_{t+1} \approx (\kappa - \rho\mu_x) + (1 - \rho\phi)\,\Signal{dp_t} + \Delta d_{t+1} - \rho\,\Err{v_{t+1}}" why="put the AR(1) of (12.1), with $x = dp$, in place of $dp_{t+1}$, and group the terms" />
-<Step tex="\Delta d_{t+1} = a_d + b_d\,\Signal{dp_t} + u^d_{t+1}" why="regress dividend growth on $dp_t$, as in Chapter 10; $u^d_{t+1}$ is the part that $dp_t$ cannot forecast" />
-<Step tex="u^r_{t+1} \approx u^d_{t+1} - \rho\,\Err{v_{t+1}}" why="put step 4 into step 3. Constants and $dp_t$ terms are forecast at $t$; what is left is the return's own shock $u^r_{t+1}$" />
-<Step tex="\frac{\operatorname{Cov}(u^r_{t+1}, \Err{v_{t+1}})}{\sigma_v^2} \approx \frac{\operatorname{Cov}(u^d_{t+1}, \Err{v_{t+1}})}{\sigma_v^2} - \rho" why="take the covariance of step 5 with $v_{t+1}$ and divide by $\sigma_v^2 = \operatorname{Cov}(v, v)$" />
+<Step tex="\Delta d_{t+1} = a_d + b_d\,\Signal{dp_t} + \Err{\varepsilon^d_{t+1}}" why="regress dividend growth on $dp_t$, in Chapter 11's names; $\varepsilon^d_{t+1}$ is the part that $dp_t$ cannot forecast" />
+<Step tex="\Err{\varepsilon^r_{t+1}} \approx \Err{\varepsilon^d_{t+1}} - \rho\,\Err{v_{t+1}}" why="put step 4 into step 3. Constants and $dp_t$ terms are forecast at $t$; what is left is the return's shock, Chapter 11's $\varepsilon^r_{t+1}$" />
+<Step tex="\frac{\operatorname{Cov}(\Err{\varepsilon^r_{t+1}}, \Err{v_{t+1}})}{\sigma_v^2} \approx \frac{\operatorname{Cov}(\Err{\varepsilon^d_{t+1}}, \Err{v_{t+1}})}{\sigma_v^2} - \rho" why="take the covariance of step 5 with $v_{t+1}$ and divide by $\sigma_v^2 = \operatorname{Cov}(v, v)$" />
 <Step tex="-0.969 + 0.210 = -0.759" why="on goyal-welch-annual, 1926–2025: $\rho$ from this sample's mean $pd$, and the slope of the dividend-growth residual on $\hat v$" />
 <Step tex="\hat\sigma_{uv}/\hat\sigma_v^2 = -0.776 \text{ (total return)}, \quad -0.781 \text{ (excess return)}" why="the direct estimates; the gap to step 7 is the linearisation error, and the bill rate, known at $t$, barely moves the slope" />
 </Derivation>

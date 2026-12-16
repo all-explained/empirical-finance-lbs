@@ -7,7 +7,7 @@
 import { identity, inverse, matMul, type Matrix } from '../math/linalg';
 import { normalRng } from '../math/rng';
 import { ols } from '../stats/ols';
-import { fitVAR1, type VAR1Fit } from '../stats/var';
+import { fitVAR1, forecastVAR1, type VAR1Fit } from '../stats/var';
 
 function requireFinite(values: readonly number[], name: string): void {
   if (!values.every(Number.isFinite)) throw new RangeError(`${name}: expected finite numbers`);
@@ -84,6 +84,37 @@ export function newsDecomposition(
       covariance: -2 * covariance(cashFlow, discountRate) / total,
     },
   };
+}
+
+export interface ReturnRevisions {
+  /** E_t[r_{t+1+j}] for j = 0 … horizon: the forecasts made one year before the news. */
+  before: number[];
+  /** E_{t+1}[r_{t+1+j}]; at j = 0 it is the realised r_{t+1}. */
+  after: number[];
+  /** after − before = e_1' A^j epsilon_{t+1}: at j = 0 the surprise, then the revisions. */
+  revision: number[];
+  /** rho^j × revision[j], the terms of N_DR (j ≥ 1). */
+  weighted: number[];
+  /** Running sum of weighted[1..j]; cumulative[0] = 0, and it tends to N_DR as the horizon grows. */
+  cumulative: number[];
+}
+
+/** How a year of news changes a VAR(1)'s return forecasts, year by year ahead: equation (11.4) and the sum in (11.5).
+ * xBefore is the state at t, xAfter the state at t+1; the shock is xAfter minus the VAR's forecast of it.
+ */
+export function returnRevisions(
+  fit: Pick<VAR1Fit, 'A' | 'mean'>, xBefore: readonly number[], xAfter: readonly number[], rho: number, horizon: number,
+  returnIndex = 0,
+): ReturnRevisions {
+  if (!Number.isSafeInteger(horizon) || horizon < 1) throw new RangeError('returnRevisions: horizon must be a positive integer');
+  requireFinite([rho], 'returnRevisions');
+  const js = Array.from({ length: horizon + 1 }, (_, j) => j);
+  const before = js.map((j) => forecastVAR1(fit, xBefore, j + 1)[returnIndex]);
+  const after = js.map((j) => forecastVAR1(fit, xAfter, j)[returnIndex]);
+  const revision = js.map((j) => after[j] - before[j]);
+  const weighted = js.map((j) => rho ** j * revision[j]);
+  const cumulative = js.map((j) => weighted.slice(1, j + 1).reduce((sum, value) => sum + value, 0));
+  return { before, after, revision, weighted, cumulative };
 }
 
 export interface DogNullOptions {

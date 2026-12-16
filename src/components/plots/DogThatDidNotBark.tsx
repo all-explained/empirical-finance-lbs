@@ -20,8 +20,9 @@ const num = (v: number, digits = 3) => `${v < 0 ? '−' : ''}${Math.abs(v).toFix
 
 /**
  * Chapter 11: Cochrane's "dog that did not bark". Seeded (b_r, b_d) estimates
- * from samples where returns are not predictable, the identity line
- * b_r = 1 − ρφ + b_d, and the data's estimate with its tail shares.
+ * from samples where returns are not predictable (11.11), the identity line
+ * b_r = 1 − ρφ + b_d (11.9), the null's own point (0, ρφ − 1) (11.10) in the text colour,
+ * and the data's estimate with its tail shares.
  */
 export default function DogThatDidNotBark() {
   const [period, setPeriod] = useState<Period>('1926');
@@ -62,6 +63,8 @@ export default function DogThatDidNotBark() {
       />
       <Line.Segment point1={[inputs.estimates.br, y0]} point2={[inputs.estimates.br, y1]} color="var(--c-data)" weight={1} style="dashed" />
       <Line.Segment point1={[x0, inputs.estimates.bd]} point2={[x1, inputs.estimates.bd]} color="var(--c-data)" weight={1} style="dashed" />
+      <Point x={0} y={sample.rho * phi - 1} color="var(--text)" svgCircleProps={{ r: 6 }} />
+      <Label x={0} y={sample.rho * phi - 1} attach="sw" attachDistance={9} size={13} color="var(--text)">null</Label>
       <Point x={inputs.estimates.br} y={inputs.estimates.bd} color="var(--c-data)" svgCircleProps={{ r: 6 }} />
       <Label x={inputs.estimates.br} y={inputs.estimates.bd} attach="ne" attachDistance={10} size={13} color="var(--c-data)">data</Label>
     </PlotFrame>
@@ -101,6 +104,7 @@ export default function DogThatDidNotBark() {
             <p style={{ margin: '0 0 0.5rem' }}>
               <span>· grey dots: {DOG_SAMPLES} null samples</span> ·{' '}
               <span style={{ color: 'var(--c-model)' }}>– – dashed line: <RichText>{'$b_r = 1 - \\rho\\phi + b_d$'}</RichText></span> ·{' '}
+              <span>● plain dot: the null (0, ρφ − 1)</span> ·{' '}
               <span style={{ color: 'var(--c-data)' }}>● big dot: the data</span>
             </p>
             <dl className="readout-grid">
